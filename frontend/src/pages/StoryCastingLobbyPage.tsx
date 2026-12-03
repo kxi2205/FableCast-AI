@@ -1,0 +1,541 @@
+import {
+  BookOpen,
+  Clapperboard,
+  Edit3,
+  Play,
+  RotateCcw,
+  Search,
+  Sparkles,
+  UserCheck,
+  X,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { api } from "../lib/api";
+import type {
+  CharacterCard,
+  NarrativeMode,
+  StoryDetail,
+  StoryRole,
+  UserPersona,
+} from "../types";
+
+const NARRATIVE_MODES: { id: NarrativeMode; label: string; desc: string }[] = [
+  {
+    id: "split_scene",
+    label: "Split Scene",
+    desc: "Each character speaks in their own bubble, followed by clean Plot & Action continuation cards.",
+  },
+  {
+    id: "user_led_plot",
+    label: "User-Led Plot",
+    desc: "You steer the plot & stage directions; cast characters strictly react in-character.",
+  },
+  {
+    id: "classic_rp",
+    label: "Classic RP",
+    desc: "Single combined narrative bubble blending *actions* and dialogue.",
+  },
+];
+
+function avatarFor(name: string, url?: string) {
+  return (
+    url ||
+    `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(name)}&backgroundColor=1e1b4b`
+  );
+}
+
+export function StoryCastingLobbyPage() {
+  const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const [story, setStory] = useState<StoryDetail | null>(null);
+  const [castableBots, setCastableBots] = useState<CharacterCard[]>([]);
+  const [personas, setPersonas] = useState<UserPersona[]>([]);
+
+  // Casting state: roleId -> botId | null
+  const [assignments, setAssignments] = useState<Record<string, string | null>>({});
+  const [userRoleId, setUserRoleId] = useState<string | null>(null);
+  const [selectedPersonaId, setSelectedPersonaId] = useState<string>("");
+  const [narrativeMode, setNarrativeMode] = useState<NarrativeMode>("split_scene");
+
+  // Bot picker modal
+  const [pickingRole, setPickingRole] = useState<StoryRole | null>(null);
+  const [botSearch, setBotSearch] = useState("");
+
+  // Manuscript reader toggle
+  const [previewChapterIdx, setPreviewChapterIdx] = useState<number | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [launching, setLaunching] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!id) return;
+    setLoading(true);
+    Promise.all([
+      api.getStory(id),
+      api.discoverCharacters({ castable_only: true }),
+      user ? api.myCharacters() : Promise.resolve([]),
+    ])
+      .then(([s, pubBots, myBots]) => {
+        setStory(s);
+        // Merge public castable bots + user's own bots (deduplicated)
+        const map = new Map<string, CharacterCard>();
+        for (const b of [...myBots, ...pubBots]) {
+          if (b.allow_story_casting) map.set(b.id, b);
+        }
+        setCastableBots(Array.from(map.values()));
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load story."))
+      .finally(() => setLoading(false));
+  }, [id, user]);
+
+  useEffect(() => {
+    if (!user) return;
+    api
+      .listPersonas()
+      .then((list) => {
+        setPersonas(list);
+        const def = list.find((p) => p.is_default);
+        if (def) setSelectedPersonaId(def.id);
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const botsById = new Map(castableBots.map((b) => [b.id, b]));
+
+  const assignBotToRole = (roleId: string, botId: string | null) => {
+    setAssignments((prev) => ({ ...prev, [roleId]: botId }));
+    if (botId && userRoleId === roleId) {
+      setUserRoleId(null);
+    }
+    setPickingRole(null);
+  };
+
+  const toggleUserRole = (roleId: string) => {
+    if (userRoleId === roleId) {
+      setUserRoleId(null);
+    } else {
+      setUserRoleId(roleId);
+      setAssignments((prev) => ({ ...prev, [roleId]: null }));
+    }
+  };
+
+  const handleLaunchStory = async () => {
+    if (!story) return;
+    if (!user) {
+      navigate("/auth");
+      return;
+    }
+    setLaunching(true);
+    setError("");
+    try {
+      const session = await api.createStoryPlaythrough({
+        story_id: story.id,
+        cast_assignments: assignments,
+        user_role_id: userRoleId,
+        user_persona_id: selectedPersonaId || null,
+        narrative_mode: narrativeMode,
+      });
+      navigate(`/chat/${session.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to start story playthrough.");
+    } finally {
+      setLaunching(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-12">
+        <div className="h-96 animate-pulse rounded-3xl bg-[#12121c]" />
+      </div>
+    );
+  }
+
+  if (!story) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <p className="text-lg font-bold text-white">{error || "Story not found"}</p>
+        <Link to="/stories" className="mt-3 inline-block text-sm text-violet-400 hover:underline">
+          ← Back to Stories
+        </Link>
+      </div>
+    );
+  }
+
+  const filteredBots = castableBots.filter((b) => {
+    const q = botSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      b.name.toLowerCase().includes(q) ||
+      b.tagline.toLowerCase().includes(q) ||
+      b.tags.some((t) => t.toLowerCase().includes(q))
+    );
+  });
+
+  const recastCount = Object.values(assignments).filter(Boolean).length;
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 space-y-6">
+      {/* Story Overview Header */}
+      <div className="rounded-3xl border border-white/10 bg-[#12121c] p-6 sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-3xl">
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-violet-500/15 px-3 py-0.5 text-xs font-semibold capitalize text-violet-200">
+                {story.genre}
+              </span>
+              <span className="text-xs text-zinc-400">
+                by @{story.author?.username || "author"} • {story.chapters.length} chapter(s) •{" "}
+                {story.play_count} playthroughs
+              </span>
+            </div>
+            <h1 className="mt-3 text-3xl font-extrabold text-white">{story.title}</h1>
+            <p className="mt-2.5 text-sm leading-relaxed text-zinc-300">{story.synopsis}</p>
+          </div>
+
+          {story.can_edit && (
+            <Link
+              to={`/stories/edit/${story.id}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/30 bg-violet-500/10 px-3.5 py-2 text-xs font-semibold text-violet-200 hover:bg-violet-500/20"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              Edit in Story Studio
+            </Link>
+          )}
+        </div>
+
+        {story.world_lore && (
+          <div className="mt-5 rounded-2xl border border-white/5 bg-[#0c0c14] p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+              World &amp; Setting
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-zinc-300">{story.world_lore}</p>
+          </div>
+        )}
+
+        {/* Original Chapters Preview Pills */}
+        {story.chapters.length > 0 && (
+          <div className="mt-5">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+              Read Original Manuscript
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {story.chapters.map((ch, idx) => (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => setPreviewChapterIdx(previewChapterIdx === idx ? null : idx)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                    previewChapterIdx === idx
+                      ? "border-violet-500 bg-violet-600/20 text-white"
+                      : "border-white/10 bg-[#0b0b12] text-zinc-300 hover:bg-white/5"
+                  }`}
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-violet-300" />
+                  Ch {ch.chapter_number}: {ch.title}
+                </button>
+              ))}
+            </div>
+
+            {previewChapterIdx !== null && story.chapters[previewChapterIdx] && (
+              <div className="mt-3 max-h-72 overflow-y-auto rounded-2xl border border-white/10 bg-[#0b0b12] p-5 font-editorial text-base leading-relaxed text-zinc-200">
+                <h3 className="mb-2 text-lg font-bold text-white">
+                  {story.chapters[previewChapterIdx].title}
+                </h3>
+                <div
+                  className="tiptap-doc space-y-3"
+                  dangerouslySetInnerHTML={{
+                    __html: story.chapters[previewChapterIdx].content_html,
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Role Casting Board */}
+      <div className="rounded-3xl border border-white/10 bg-[#12121c] p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="inline-flex items-center gap-2 text-xl font-extrabold text-white">
+              <Clapperboard className="h-5 w-5 text-amber-300" />
+              Cast Your Characters
+            </h2>
+            <p className="mt-1 text-xs text-zinc-400">
+              Swap any recastable role with a Character Bot from across the platform — their true
+              personality stays intact and bends the plot organically. Unfilled roles use the
+              author&apos;s defaults.
+            </p>
+          </div>
+          {recastCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setAssignments({});
+                setUserRoleId(null);
+              }}
+              className="inline-flex items-center gap-1 rounded-xl border border-white/10 px-3 py-1.5 text-xs text-zinc-400 hover:text-white"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset to Defaults
+            </button>
+          )}
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+          {story.roles.map((role) => {
+            const assignedBotId = assignments[role.id] || null;
+            const assignedBot = assignedBotId ? botsById.get(assignedBotId) : null;
+            const isUserSlot = userRoleId === role.id;
+
+            return (
+              <div
+                key={role.id}
+                className={`flex flex-col justify-between rounded-2xl border p-5 transition ${
+                  assignedBot
+                    ? "border-amber-400/40 bg-amber-500/[0.05]"
+                    : isUserSlot
+                      ? "border-violet-500/50 bg-violet-500/10"
+                      : "border-white/10 bg-[#0d0d16]"
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      {role.role_name}
+                    </span>
+                    {assignedBot ? (
+                      <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                        Recast Bot
+                      </span>
+                    ) : isUserSlot ? (
+                      <span className="rounded-full bg-violet-500/25 px-2 py-0.5 text-[10px] font-bold text-violet-200">
+                        Played by You
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-zinc-500">Author Default</span>
+                    )}
+                  </div>
+
+                  {/* Active Actor Display */}
+                  <div className="mt-3.5 flex items-center gap-3">
+                    <img
+                      src={
+                        isUserSlot
+                          ? avatarFor(user?.display_name || "You")
+                          : assignedBot
+                            ? avatarFor(assignedBot.name, assignedBot.avatar_url)
+                            : avatarFor(role.character_name)
+                      }
+                      alt={role.character_name}
+                      className="h-12 w-12 rounded-xl border border-white/10 bg-zinc-900 object-cover"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="truncate text-base font-bold text-white">
+                        {isUserSlot
+                          ? `${user?.display_name || "You"} (in ${role.character_name}'s role)`
+                          : assignedBot
+                            ? assignedBot.name
+                            : role.character_name}
+                      </h3>
+                      <p className="line-clamp-1 text-xs text-zinc-400">
+                        {assignedBot
+                          ? `Replacing default ${role.character_name} • ${assignedBot.tagline}`
+                          : role.default_personality || role.role_description}
+                      </p>
+                    </div>
+                  </div>
+
+                  {role.role_description && (
+                    <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+                      {role.role_description}
+                    </p>
+                  )}
+                </div>
+
+                {/* Role Actions */}
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
+                  {role.is_recastable ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBotSearch("");
+                          setPickingRole(role);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-400/25"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {assignedBot ? "Swap Bot" : "Cast a Platform Bot"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleUserRole(role.id)}
+                        className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                          isUserSlot
+                            ? "border-violet-400 bg-violet-600 text-white"
+                            : "border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
+                        }`}
+                      >
+                        <UserCheck className="h-3.5 w-3.5" />
+                        {isUserSlot ? "Playing This Role" : "Play as This Role"}
+                      </button>
+
+                      {assignedBot && (
+                        <button
+                          type="button"
+                          onClick={() => assignBotToRole(role.id, null)}
+                          className="ml-auto text-xs text-zinc-500 hover:text-zinc-200"
+                        >
+                          Use Default
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-[11px] text-zinc-500">
+                      Locked to author&apos;s default character
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Narrative Mode + Launch */}
+        <div className="mt-7 space-y-4 border-t border-white/10 pt-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {NARRATIVE_MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setNarrativeMode(m.id)}
+                className={`rounded-2xl border p-3.5 text-left transition ${
+                  narrativeMode === m.id
+                    ? "border-violet-500 bg-violet-500/15"
+                    : "border-white/10 bg-[#0d0d16] hover:border-white/20"
+                }`}
+              >
+                <p className="text-sm font-bold text-white">{m.label}</p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">{m.desc}</p>
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {user && personas.length > 0 ? (
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-semibold text-zinc-400">Your Persona:</label>
+                <select
+                  value={selectedPersonaId}
+                  onChange={(e) => setSelectedPersonaId(e.target.value)}
+                  className="rounded-xl border border-white/10 bg-[#0b0b12] px-3 py-2 text-xs text-white outline-none"
+                >
+                  <option value="">Account Name ({user.display_name})</option>
+                  {personas.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div />
+            )}
+
+            <button
+              type="button"
+              onClick={handleLaunchStory}
+              disabled={launching}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500 disabled:opacity-60"
+            >
+              <Play className="h-4 w-4" />
+              {launching
+                ? "Raising the Curtain..."
+                : user
+                  ? "Launch Interactive Story"
+                  : "Sign in to Play"}
+            </button>
+          </div>
+          {error && <p className="text-xs text-rose-300">{error}</p>}
+        </div>
+      </div>
+
+      {/* Platform Bot Casting Picker Modal */}
+      {pickingRole && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121c] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+              <div>
+                <h3 className="text-base font-extrabold text-white">
+                  Cast a Character Bot as {pickingRole.role_name}
+                </h3>
+                <p className="text-xs text-zinc-400">
+                  Replacing default character: {pickingRole.character_name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickingRole(null)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="border-b border-white/10 px-6 py-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <input
+                  value={botSearch}
+                  onChange={(e) => setBotSearch(e.target.value)}
+                  placeholder="Search platform character bots by name or tag..."
+                  className="w-full rounded-xl border border-white/10 bg-[#0b0b12] py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-violet-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-6">
+              {filteredBots.map((bot) => (
+                <button
+                  key={bot.id}
+                  type="button"
+                  onClick={() => assignBotToRole(pickingRole.id, bot.id)}
+                  className="flex w-full items-center gap-3.5 rounded-2xl border border-white/10 bg-[#0d0d16] p-3.5 text-left transition hover:border-amber-400/50 hover:bg-[#151523]"
+                >
+                  <img
+                    src={avatarFor(bot.name, bot.avatar_url)}
+                    alt={bot.name}
+                    className="h-12 w-12 shrink-0 rounded-xl border border-white/10 object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-white">{bot.name}</span>
+                      <span className="text-[11px] font-semibold text-amber-300">Cast →</span>
+                    </div>
+                    <p className="line-clamp-1 text-xs text-violet-200/90">{bot.tagline}</p>
+                    <p className="mt-0.5 line-clamp-1 text-[11px] text-zinc-400">
+                      {bot.short_description}
+                    </p>
+                  </div>
+                </button>
+              ))}
+              {filteredBots.length === 0 && (
+                <p className="py-8 text-center text-xs text-zinc-500">
+                  No matching castable character bots found.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

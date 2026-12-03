@@ -1,0 +1,304 @@
+import os
+import tempfile
+from pathlib import Path
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+# Use an isolated temporary SQLite database for tests
+_tmp_dir = tempfile.mkdtemp(prefix="fablecast_test_")
+os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{(Path(_tmp_dir) / 'test.db').as_posix()}"
+os.environ["LLM_PROVIDER"] = "demo"
+
+from app.core.database import AsyncSessionLocal, engine, init_db  # noqa: E402
+from app.main import app  # noqa: E402
+from app.services.seed import seed_starter_data  # noqa: E402
+
+
+@pytest.fixture(scope="session", autouse=True)
+async def setup_test_db():
+    await init_db()
+    async with AsyncSessionLocal() as db:
+        await seed_starter_data(db)
+    yield
+    await engine.dispose()
+
+
+@pytest.fixture
+async def client():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac
+
+
+async def test_health_and_starter_discover(client: AsyncClient):
+    res = await client.get("/api/health")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["app_name"] == "Fablecast AI"
+    assert body["active_llm_provider"] == "demo"
+
+    disc = await client.get("/api/characters/discover")
+    assert disc.status_code == 200
+    bots = disc.json()
+    assert len(bots) >= 4
+    assert any(b["name"] == "Caelum Vance" for b in bots)
+
+
+async def test_auth_personas_character_studio_and_multimode_chat(client: AsyncClient):
+    # 1. Signup
+    signup = await client.post(
+        "/api/auth/signup",
+        json={
+            "username": "founder_khush",
+            "email": "founder@fablecast.ai",
+            "password": "supersecretpassword",
+            "display_name": "Khush",
+        },
+    )
+    assert signup.status_code == 201
+    token = signup.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 2. Create User Persona
+    persona = await client.post(
+        "/api/personas",
+        headers=headers,
+        json={
+            "name": "Aria of Dusk",
+            "description": "A sharp-tongued runaway archivist carrying a stolen cipher ring.",
+            "is_default": True,
+        },
+    )
+    assert persona.status_code == 201
+    persona_id = persona.json()["id"]
+
+    # 3. Create Character Bot (Basic + Advanced CCv2 fields)
+    bot_res = await client.post(
+        "/api/characters",
+        headers=headers,
+        json={
+            "name": "Lord Cassian",
+            "tagline": "Brooding velvet-voiced rival duke.",
+            "short_description": "Aristocratic rival with a secret soft spot.",
+            "greeting": "So you finally showed up, {{user}}.",
+            "alternate_greetings": ["Put the dagger away, {{user}}. We have a treaty to sign."],
+            "personality_traits": "Witty, guarded, dramatic, secretly honorable",
+            "backstory": "Lost his northern estate during the Winter Rebellion.",
+            "scenario": "A moonlit conservatory during the royal masquerade.",
+            "speaking_style": "Crisp, teasing, aristocratic.",
+            "tags": ["romance", "fantasy", "male-lead"],
+            "visibility": "public",
+            "definition_public": True,
+            "allow_story_casting": True,
+        },
+    )
+    assert bot_res.status_code == 201
+    bot_id = bot_res.json()["id"]
+
+    # 4. Export & re-import as Character Card V2
+    exported = await client.get(f"/api/characters/{bot_id}/export-ccv2", headers=headers)
+    assert exported.status_code == 200
+    ccv2 = exported.json()
+    assert ccv2["spec"] == "chara_card_v2"
+    assert ccv2["data"]["name"] == "Lord Cassian"
+
+    imported = await client.post(
+        "/api/characters/import-ccv2",
+        headers=headers,
+        json={"card_json": ccv2, "visibility": "private"},
+    )
+    assert imported.status_code == 201
+    assert imported.json()["name"] == "Lord Cassian"
+
+    # 5. Start Split Scene Chat (uses default persona + alternate greeting #1)
+    chat_res = await client.post(
+        "/api/chats",
+        headers=headers,
+        json={
+            "character_id": bot_id,
+            "narrative_mode": "split_scene",
+            "user_persona_id": persona_id,
+            "greeting_index": 1,
+        },
+    )
+    assert chat_res.status_code == 201
+    chat = chat_res.json()
+    session_id = chat["id"]
+    # Opening should have scene narration bubble + character speech bubble with {{user}} expanded to Aria of Dusk
+    assert len(chat["messages"]) == 2
+    assert chat["messages"][0]["message_type"] == "narration"
+    assert "Aria of Dusk" in chat["messages"][1]["content"]
+
+    # 6. Send message in Split Scene mode -> emits separated Speech + Narration bubbles
+    send_res = await client.post(
+        f"/api/chats/{session_id}/messages",
+        headers=headers,
+        json={"content": "Why did you summon me here?", "message_type": "speech"},
+    )
+    assert send_res.status_code == 200
+    blocks = send_res.json()["assistant_messages"]
+    assert len(blocks) == 2
+    assert blocks[0]["message_type"] == "speech"
+    assert blocks[1]["message_type"] == "narration"
+
+    # 7. Switch Narrative Mode to User-Led Plot and Classic RP
+    patch_res = await client.patch(
+        f"/api/chats/{session_id}",
+        headers=headers,
+        json={"narrative_mode": "classic_rp"},
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["narrative_mode"] == "classic_rp"
+
+    send_classic = await client.post(
+        f"/api/chats/{session_id}/messages",
+        headers=headers,
+        json={"content": "*I slide the ring onto the table.* Explain yourself.", "message_type": "classic_rp"},
+    )
+    assert send_classic.status_code == 200
+    classic_blocks = send_classic.json()["assistant_messages"]
+    assert len(classic_blocks) == 1
+    assert classic_blocks[0]["message_type"] == "classic_rp"
+
+    # 8. Regenerate last turn
+    regen = await client.post(f"/api/chats/{session_id}/regenerate", headers=headers)
+    assert regen.status_code == 200
+    assert len(regen.json()) >= 1
+
+
+async def test_story_studio_hybrid_cast_detection_and_recasting(client: AsyncClient):
+    # 1. Seeded showcase story appears in Discover
+    disc = await client.get("/api/stories/discover")
+    assert disc.status_code == 200
+    stories = disc.json()
+    assert any(s["title"] == "The Clockwork Masquerade" for s in stories)
+
+    # 2. Sign in as author
+    login = await client.post(
+        "/api/auth/login",
+        json={"identifier": "founder_khush", "password": "supersecretpassword"},
+    )
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    # 3. Create new story draft (auto-creates Chapter 1)
+    create_res = await client.post(
+        "/api/stories",
+        headers=headers,
+        json={
+            "title": "Ashes of the Velvet Throne",
+            "synopsis": "A rebel courier and an exiled prince collide during a royal eclipse.",
+            "genre": "fantasy",
+            "world_lore": "Every century the Red Eclipse weakens the imperial wards.",
+            "tags": ["fantasy", "eclipse"],
+        },
+    )
+    assert create_res.status_code == 201
+    story = create_res.json()
+    story_id = story["id"]
+    chapter_id = story["chapters"][0]["id"]
+
+    # 4. Save rich Tiptap HTML in Chapter 1
+    ch_update = await client.patch(
+        f"/api/stories/{story_id}/chapters/{chapter_id}",
+        headers=headers,
+        json={
+            "title": "The Eclipse Gate",
+            "content_html": (
+                "<p>Rain hammered the obsidian courtyard as <strong>Damien</strong> stepped out from the shadows. "
+                "<em>Damien whispered</em> to the courier waiting by the lantern.</p>"
+                "<p>&ldquo;You are late,&rdquo; <u>Lyra</u> said softly, hiding the royal seal inside her cloak. "
+                "Lyra smiled when she heard Captain Vane approaching from the staircase.</p>"
+            ),
+        },
+    )
+    assert ch_update.status_code == 200
+    assert "Damien" in ch_update.json()["content_text"]
+
+    # 5. Author manually adds Lyra in Live Cast Panel
+    role_res = await client.post(
+        f"/api/stories/{story_id}/roles",
+        headers=headers,
+        json={
+            "slot_type": "female_lead",
+            "role_name": "Female Lead",
+            "character_name": "Lyra",
+            "role_description": "A daring rebel courier carrying the stolen imperial seal.",
+            "default_personality": "Clever, bold, street-smart",
+            "is_recastable": True,
+        },
+    )
+    assert role_res.status_code == 201
+    lyra_role_id = role_res.json()["id"]
+
+    # 6. Run Incremental Chapter Cast Scan -> detects Damien without duplicating Lyra
+    scan_res = await client.post(
+        f"/api/stories/{story_id}/chapters/{chapter_id}/scan-cast",
+        headers=headers,
+    )
+    assert scan_res.status_code == 200
+    scan_data = scan_res.json()
+    assert len(scan_data["plot_beats"]) >= 1
+    role_names = [r["character_name"] for r in scan_data["roles"]]
+    assert "Lyra" in role_names
+    assert any("Damien" in n for n in role_names)
+
+    # 7. Prepare Publish Review & Confirm Cast + Publish
+    review = await client.post(f"/api/stories/{story_id}/prepare-publish", headers=headers)
+    assert review.status_code == 200
+    roles_for_confirm = [
+        {
+            "id": r["id"],
+            "slot_type": "male_lead" if "Damien" in r["character_name"] else r["slot_type"],
+            "role_name": "Male Lead" if "Damien" in r["character_name"] else r["role_name"],
+            "character_name": r["character_name"],
+            "role_description": r["role_description"],
+            "default_personality": r["default_personality"],
+            "is_recastable": True,
+            "keep": True,
+        }
+        for r in review.json()["roles"]
+    ]
+    pub = await client.post(
+        f"/api/stories/{story_id}/publish",
+        headers=headers,
+        json={"roles": roles_for_confirm},
+    )
+    assert pub.status_code == 200
+    assert pub.json()["status"] == "published"
+
+    # 8. Recast Caelum Vance into Damien's Male Lead slot, leaving Lyra as author's default!
+    bots = (await client.get("/api/characters/discover")).json()
+    caelum = next(b for b in bots if b["name"] == "Caelum Vance")
+    damien_role = next(r for r in pub.json()["roles"] if "Damien" in r["character_name"])
+
+    play_res = await client.post(
+        "/api/chats/story",
+        headers=headers,
+        json={
+            "story_id": story_id,
+            "cast_assignments": {damien_role["id"]: caelum["id"]},
+            "narrative_mode": "split_scene",
+        },
+    )
+    assert play_res.status_code == 201
+    play = play_res.json()
+    assert play["mode"] == "story_playthrough"
+    cast_by_role = {c["role_id"]: c for c in play["active_cast"]}
+    assert cast_by_role[damien_role["id"]]["active_name"] == "Caelum Vance"
+    assert cast_by_role[damien_role["id"]]["is_recast"] is True
+    assert cast_by_role[lyra_role_id]["active_name"] == "Lyra"
+    assert cast_by_role[lyra_role_id]["is_recast"] is False
+
+    # 9. Send a turn in the recast story playthrough
+    turn = await client.post(
+        f"/api/chats/{play['id']}/messages",
+        headers=headers,
+        json={"content": "I reveal the imperial seal under the lantern light.", "message_type": "narration"},
+    )
+    assert turn.status_code == 200
+    blocks = turn.json()["assistant_messages"]
+    assert len(blocks) >= 2
+    assert any(b["message_type"] == "speech" for b in blocks)
+    assert any(b["message_type"] == "narration" for b in blocks)

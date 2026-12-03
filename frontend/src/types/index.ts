@@ -1,0 +1,243 @@
+export type Visibility = "public" | "unlisted" | "private";
+export type ContentRating = "everyone" | "teen" | "mature";
+export type NarrativeMode = "split_scene" | "user_led_plot" | "classic_rp";
+export type RoleSlotType = "male_lead" | "female_lead" | "supporting" | "antagonist" | "custom";
+
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  display_name: string;
+  avatar_url: string;
+  bio: string;
+  created_at: string;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
+export interface UserPersona {
+  id: string;
+  user_id: string;
+  name: string;
+  avatar_url: string;
+  description: string;
+  is_default: boolean;
+  created_at: string;
+}
+
+export interface LorebookEntry {
+  keywords: string[];
+  title: string;
+  content: string;
+}
+
+export interface CreatorSummary {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string;
+}
+
+export interface CharacterCard {
+  id: string;
+  creator_id: string;
+  creator?: CreatorSummary | null;
+  name: string;
+  tagline: string;
+  avatar_url: string;
+  short_description: string;
+  greeting: string;
+  alternate_greetings: string[];
+  tags: string[];
+  content_rating: ContentRating;
+  visibility: Visibility;
+  definition_public: boolean;
+  allow_story_casting: boolean;
+  chat_count: number;
+  cast_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CharacterDetail extends CharacterCard {
+  personality_traits: string;
+  backstory: string;
+  appearance: string;
+  scenario: string;
+  speaking_style: string;
+  example_dialogues: string;
+  character_definition: string;
+  system_rules: string;
+  lorebook_entries: LorebookEntry[];
+  can_edit: boolean;
+}
+
+export interface CharacterFormPayload {
+  name: string;
+  tagline: string;
+  avatar_url: string;
+  short_description: string;
+  greeting: string;
+  alternate_greetings: string[];
+  personality_traits: string;
+  backstory: string;
+  appearance: string;
+  scenario: string;
+  speaking_style: string;
+  example_dialogues: string;
+  character_definition: string;
+  system_rules: string;
+  lorebook_entries: LorebookEntry[];
+  tags: string[];
+  content_rating: ContentRating;
+  visibility: Visibility;
+  definition_public: boolean;
+  allow_story_casting: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  session_id: string;
+  turn_group_id: string;
+  sequence_index: number;
+  sender_type: "user" | "character" | "narrator" | "system";
+  message_type: "speech" | "narration" | "classic_rp" | "system";
+  speaker_name: string;
+  role_id?: string | null;
+  character_bot_id?: string | null;
+  content: string;
+  created_at: string;
+}
+
+export interface ChatCharacterSummary {
+  id: string;
+  name: string;
+  tagline: string;
+  avatar_url: string;
+  allow_story_casting: boolean;
+}
+
+export interface ChatStorySummary {
+  id: string;
+  title: string;
+  genre: string;
+  synopsis: string;
+  chapter_count: number;
+}
+
+export interface ActiveCastMember {
+  role_id: string;
+  slot_type: RoleSlotType | string;
+  role_name: string;
+  default_character_name: string;
+  active_name: string;
+  avatar_url: string;
+  is_recast: boolean;
+  is_user_role: boolean;
+  character_bot_id?: string | null;
+}
+
+export interface ChatSessionSummary {
+  id: string;
+  mode: "character_chat" | "story_playthrough" | string;
+  narrative_mode: NarrativeMode;
+  character_id?: string | null;
+  character?: ChatCharacterSummary | null;
+  story_id?: string | null;
+  story?: ChatStorySummary | null;
+  user_persona_id?: string | null;
+  user_role_id?: string | null;
+  title: string;
+  greeting_index: number;
+  current_chapter_index: number;
+  created_at: string;
+  updated_at: string;
+  last_message_preview: string;
+}
+
+export interface ChatSessionDetail extends ChatSessionSummary {
+  messages: ChatMessage[];
+  active_cast: ActiveCastMember[];
+  active_provider: string;
+}
+
+export interface SendMessageResponse {
+  user_message: ChatMessage;
+  assistant_messages: ChatMessage[];
+  provider_used: string;
+}
+
+export interface StoryChapter {
+  id: string;
+  story_id: string;
+  chapter_number: number;
+  title: string;
+  content_html: string;
+  content_text: string;
+  extracted_plot_beats: string[];
+  last_scanned_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StoryRole {
+  id: string;
+  story_id: string;
+  slot_type: RoleSlotType;
+  role_name: string;
+  character_name: string;
+  aliases: string[];
+  role_description: string;
+  plot_function: string;
+  default_personality: string;
+  default_backstory: string;
+  is_recastable: boolean;
+  source: "author" | "ai_detected" | string;
+  is_confirmed: boolean;
+  sort_order: number;
+}
+
+export interface StoryCard {
+  id: string;
+  author_id: string;
+  author?: CreatorSummary | null;
+  title: string;
+  synopsis: string;
+  genre: string;
+  cover_url: string;
+  tags: string[];
+  source_type: string;
+  status: "draft" | "published" | string;
+  play_count: number;
+  chapter_count: number;
+  roles: StoryRole[];
+  created_at: string;
+  updated_at: string;
+  published_at?: string | null;
+}
+
+export interface StoryDetail extends StoryCard {
+  world_lore: string;
+  chapters: StoryChapter[];
+  can_edit: boolean;
+}
+
+export interface CastScanResult {
+  chapter_id: string;
+  provider_used: string;
+  newly_added_count: number;
+  updated_count: number;
+  plot_beats: string[];
+  roles: StoryRole[];
+}
+
+export interface PublishReview {
+  story_id: string;
+  chapters_scanned: number;
+  unconfirmed_count: number;
+  roles: StoryRole[];
+}

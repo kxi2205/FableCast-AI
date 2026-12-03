@@ -1,0 +1,663 @@
+import uuid
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.core.security import get_current_user
+from app.models.character import CharacterBot
+from app.models.chat import ChatSession, Message
+from app.models.story import Story
+from app.models.user import User, UserPersona
+from app.schemas.chat import (
+    ActiveCastMemberOut,
+    ChatCharacterSummary,
+    ChatSessionCreate,
+    ChatSessionDetail,
+    ChatSessionSummary,
+    ChatSessionUpdate,
+    ChatStorySummary,
+    MessageOut,
+    SendMessageRequest,
+    SendMessageResponse,
+    StoryPlaythroughCreate,
+)
+from app.services.llm_router import generate_character_reply
+from app.services.prompt_builder import (
+    build_character_system_prompt,
+    expand_macros,
+    format_history_for_llm,
+)
+from app.services.story_engine import (
+    generate_story_opening,
+    generate_story_turn,
+    resolve_story_cast,
+)
+
+router = APIRouter(prefix="/api/chats", tags=["chats"])
+
+
+async def _resolve_persona(
+    db: AsyncSession, user: User, persona_id: Optional[str]
+) -> Optional[UserPersona]:
+    if persona_id:
+        res = await db.execute(
+            select(UserPersona).where(
+                UserPersona.id == persona_id, UserPersona.user_id == user.id
+            )
+        )
+        return res.scalar_one_or_none()
+    res = await db.execute(
+        select(UserPersona).where(
+            UserPersona.user_id == user.id, UserPersona.is_default.is_(True)
+        )
+    )
+    return res.scalar_one_or_none()
+
+
+async def _load_bots_for_cast(
+    db: AsyncSession, cast_assignments: dict[str, Optional[str]]
+) -> dict[str, CharacterBot]:
+    bot_ids = [bid for bid in cast_assignments.values() if bid]
+    if not bot_ids:
+        return {}
+    res = await db.execute(select(CharacterBot).where(CharacterBot.id.in_(bot_ids)))
+    return {b.id: b for b in res.scalars().all()}
+
+
+def _serialize_summary(session: ChatSession) -> ChatSessionSummary:
+    last_preview = ""
+    if session.messages:
+        last_preview = session.messages[-1].content[:120]
+
+    story_summary = None
+    if session.story:
+        story_summary = ChatStorySummary(
+            id=session.story.id,
+            title=session.story.title,
+            genre=session.story.genre,
+            synopsis=session.story.synopsis,
+            chapter_count=len(session.story.chapters or []),
+        )
+
+    return ChatSessionSummary(
+        id=session.id,
+        mode=session.mode,
+        narrative_mode=session.narrative_mode,
+        character_id=session.character_id,
+        character=(
+            ChatCharacterSummary.model_validate(session.character)
+            if session.character
+            else None
+        ),
+        story_id=session.story_id,
+        story=story_summary,
+        user_persona_id=session.user_persona_id,
+        user_role_id=session.user_role_id,
+        title=session.title,
+        greeting_index=session.greeting_index,
+        current_chapter_index=session.current_chapter_index or 0,
+        created_at=session.created_at,
+        updated_at=session.updated_at,
+        last_message_preview=last_preview,
+    )
+
+
+@router.get("", response_model=list[ChatSessionSummary])
+async def list_chats(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(ChatSession)
+        .options(
+            selectinload(ChatSession.character),
+            selectinload(ChatSession.story).selectinload(Story.chapters),
+            selectinload(ChatSession.messages),
+        )
+        .where(ChatSession.user_id == current_user.id)
+        .order_by(ChatSession.updated_at.desc())
+        .limit(50)
+    )
+    return [_serialize_summary(s) for s in result.scalars().all()]
+
+
+@router.post("", response_model=ChatSessionDetail, status_code=status.HTTP_201_CREATED)
+async def create_chat(
+    payload: ChatSessionCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    bot_res = await db.execute(
+        select(CharacterBot).where(CharacterBot.id == payload.character_id)
+    )
+    bot = bot_res.scalar_one_or_none()
+    if not bot:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Character not found.")
+    if bot.visibility == "private" and bot.creator_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Character is private.")
+
+    persona = await _resolve_persona(db, current_user, payload.user_persona_id)
+    user_name = persona.name if persona else current_user.display_name
+
+    greetings = [bot.greeting] + list(bot.alternate_greetings or [])
+    g_index = payload.greeting_index if 0 <= payload.greeting_index < len(greetings) else 0
+    opening_text = expand_macros(greetings[g_index], bot.name, user_name)
+
+    session = ChatSession(
+        user_id=current_user.id,
+        mode="character_chat",
+        narrative_mode=payload.narrative_mode,
+        character_id=bot.id,
+        user_persona_id=persona.id if persona else None,
+        title=f"Chat with {bot.name}",
+        greeting_index=g_index,
+    )
+    db.add(session)
+    await db.flush()
+
+    turn_id = str(uuid.uuid4())
+    if payload.narrative_mode == "split_scene" and bot.scenario:
+        db.add(
+            Message(
+                session_id=session.id,
+                turn_group_id=turn_id,
+                sequence_index=0,
+                sender_type="narrator",
+                message_type="narration",
+                speaker_name="Scene",
+                content=expand_macros(bot.scenario, bot.name, user_name),
+            )
+        )
+        db.add(
+            Message(
+                session_id=session.id,
+                turn_group_id=turn_id,
+                sequence_index=1,
+                sender_type="character",
+                message_type="speech",
+                speaker_name=bot.name,
+                character_bot_id=bot.id,
+                content=opening_text,
+            )
+        )
+    else:
+        db.add(
+            Message(
+                session_id=session.id,
+                turn_group_id=turn_id,
+                sequence_index=0,
+                sender_type="character",
+                message_type="classic_rp" if payload.narrative_mode == "classic_rp" else "speech",
+                speaker_name=bot.name,
+                character_bot_id=bot.id,
+                content=opening_text,
+            )
+        )
+
+    bot.chat_count = (bot.chat_count or 0) + 1
+    await db.commit()
+
+    return await get_chat(session.id, current_user=current_user, db=db)
+
+
+@router.post("/story", response_model=ChatSessionDetail, status_code=status.HTTP_201_CREATED)
+async def create_story_playthrough(
+    payload: StoryPlaythroughCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    story_res = await db.execute(
+        select(Story)
+        .options(selectinload(Story.chapters), selectinload(Story.roles))
+        .where(Story.id == payload.story_id)
+    )
+    story = story_res.scalar_one_or_none()
+    if not story:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Story not found.")
+    if story.status != "published" and story.author_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Story is not published.")
+
+    valid_role_ids = {r.id for r in story.roles}
+    cleaned_assignments: dict[str, Optional[str]] = {}
+    for role_id, bot_id in (payload.cast_assignments or {}).items():
+        if role_id in valid_role_ids and bot_id:
+            cleaned_assignments[role_id] = bot_id
+
+    bots_by_id = await _load_bots_for_cast(db, cleaned_assignments)
+    for role_id, bot_id in list(cleaned_assignments.items()):
+        if not bot_id:
+            continue
+        bot = bots_by_id.get(bot_id)
+        if not bot:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assigned character bot not found.")
+        if bot.visibility == "private" and bot.creator_id != current_user.id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"{bot.name} is private.")
+        if not bot.allow_story_casting and bot.creator_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"{bot.name} does not allow story recasting.",
+            )
+        bot.cast_count = (bot.cast_count or 0) + 1
+
+    persona = await _resolve_persona(db, current_user, payload.user_persona_id)
+    user_name = persona.name if persona else current_user.display_name
+    user_role_id = payload.user_role_id if payload.user_role_id in valid_role_ids else None
+
+    cast = resolve_story_cast(
+        story=story,
+        cast_assignments=cleaned_assignments,
+        bots_by_id=bots_by_id,
+        user_role_id=user_role_id,
+        user_display_name=user_name,
+    )
+
+    session = ChatSession(
+        user_id=current_user.id,
+        mode="story_playthrough",
+        narrative_mode=payload.narrative_mode,
+        story_id=story.id,
+        user_persona_id=persona.id if persona else None,
+        user_role_id=user_role_id,
+        title=story.title,
+        cast_assignments=cleaned_assignments,
+        current_chapter_index=0,
+    )
+    db.add(session)
+    await db.flush()
+
+    opening_blocks, _provider = await generate_story_opening(
+        story=story,
+        cast=cast,
+        user=current_user,
+        persona=persona,
+        narrative_mode=payload.narrative_mode,
+    )
+
+    turn_id = str(uuid.uuid4())
+    for idx, block in enumerate(opening_blocks):
+        db.add(
+            Message(
+                session_id=session.id,
+                turn_group_id=turn_id,
+                sequence_index=idx,
+                sender_type=block.sender_type,
+                message_type=block.message_type,
+                speaker_name=block.speaker_name,
+                role_id=block.role_id,
+                character_bot_id=block.character_bot_id,
+                content=block.content,
+            )
+        )
+
+    story.play_count = (story.play_count or 0) + 1
+    await db.commit()
+
+    return await get_chat(session.id, current_user=current_user, db=db)
+
+
+@router.get("/{session_id}", response_model=ChatSessionDetail)
+async def get_chat(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(ChatSession)
+        .options(
+            selectinload(ChatSession.character),
+            selectinload(ChatSession.story).selectinload(Story.chapters),
+            selectinload(ChatSession.story).selectinload(Story.roles),
+            selectinload(ChatSession.messages),
+        )
+        .where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+    )
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    active_cast_out: list[ActiveCastMemberOut] = []
+    if session.mode == "story_playthrough" and session.story:
+        persona = await _resolve_persona(db, current_user, session.user_persona_id)
+        user_name = persona.name if persona else current_user.display_name
+        bots_by_id = await _load_bots_for_cast(db, session.cast_assignments or {})
+        resolved = resolve_story_cast(
+            story=session.story,
+            cast_assignments=session.cast_assignments or {},
+            bots_by_id=bots_by_id,
+            user_role_id=session.user_role_id,
+            user_display_name=user_name,
+        )
+        active_cast_out = [
+            ActiveCastMemberOut(
+                role_id=m.role.id,
+                slot_type=m.role.slot_type,
+                role_name=m.role.role_name,
+                default_character_name=m.role.character_name,
+                active_name=m.active_name,
+                avatar_url=m.avatar_url,
+                is_recast=m.is_recast,
+                is_user_role=m.is_user_role,
+                character_bot_id=m.bot.id if m.bot else None,
+            )
+            for m in resolved
+        ]
+
+    summary = _serialize_summary(session).model_dump()
+    settings = get_settings()
+    return ChatSessionDetail(
+        **summary,
+        messages=[MessageOut.model_validate(m) for m in session.messages],
+        active_cast=active_cast_out,
+        active_provider=settings.active_llm_provider,
+    )
+
+
+@router.patch("/{session_id}", response_model=ChatSessionDetail)
+async def update_chat(
+    session_id: str,
+    payload: ChatSessionUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(ChatSession).where(
+            ChatSession.id == session_id, ChatSession.user_id == current_user.id
+        )
+    )
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    if payload.narrative_mode is not None:
+        session.narrative_mode = payload.narrative_mode
+    if payload.title is not None:
+        session.title = payload.title.strip()
+    if payload.current_chapter_index is not None:
+        session.current_chapter_index = payload.current_chapter_index
+    if "user_persona_id" in payload.model_fields_set:
+        if payload.user_persona_id:
+            persona = await _resolve_persona(db, current_user, payload.user_persona_id)
+            if not persona:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Persona not found.")
+            session.user_persona_id = persona.id
+        else:
+            session.user_persona_id = None
+
+    session.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    return await get_chat(session.id, current_user=current_user, db=db)
+
+
+@router.post("/{session_id}/messages", response_model=SendMessageResponse)
+async def send_message(
+    session_id: str,
+    payload: SendMessageRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(ChatSession)
+        .options(
+            selectinload(ChatSession.character),
+            selectinload(ChatSession.story).selectinload(Story.chapters),
+            selectinload(ChatSession.story).selectinload(Story.roles),
+            selectinload(ChatSession.messages),
+        )
+        .where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+    )
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    persona = await _resolve_persona(db, current_user, session.user_persona_id)
+    user_name = persona.name if persona else current_user.display_name
+
+    user_msg = Message(
+        session_id=session.id,
+        turn_group_id=str(uuid.uuid4()),
+        sequence_index=0,
+        sender_type="user",
+        message_type=payload.message_type,
+        speaker_name=user_name,
+        role_id=session.user_role_id,
+        content=payload.content.strip(),
+    )
+    db.add(user_msg)
+    await db.flush()
+
+    all_messages = list(session.messages) + [user_msg]
+    reply_turn_id = str(uuid.uuid4())
+    assistant_msgs: list[Message] = []
+
+    if session.mode == "story_playthrough":
+        if not session.story:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Story is no longer available.")
+        bots_by_id = await _load_bots_for_cast(db, session.cast_assignments or {})
+        cast = resolve_story_cast(
+            story=session.story,
+            cast_assignments=session.cast_assignments or {},
+            bots_by_id=bots_by_id,
+            user_role_id=session.user_role_id,
+            user_display_name=user_name,
+        )
+        story_blocks, provider_used = await generate_story_turn(
+            story=session.story,
+            cast=cast,
+            user=current_user,
+            persona=persona,
+            recent_messages=all_messages,
+            user_message=user_msg.content,
+            narrative_mode=session.narrative_mode,
+            current_chapter_index=session.current_chapter_index or 0,
+        )
+        for idx, block in enumerate(story_blocks):
+            msg = Message(
+                session_id=session.id,
+                turn_group_id=reply_turn_id,
+                sequence_index=idx,
+                sender_type=block.sender_type,
+                message_type=block.message_type,
+                speaker_name=block.speaker_name,
+                role_id=block.role_id,
+                character_bot_id=block.character_bot_id,
+                content=block.content,
+            )
+            db.add(msg)
+            assistant_msgs.append(msg)
+    else:
+        if not session.character:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The character for this chat is no longer available.",
+            )
+        bot = session.character
+        system_prompt = build_character_system_prompt(
+            bot=bot,
+            user=current_user,
+            persona=persona,
+            narrative_mode=session.narrative_mode,
+            recent_messages=all_messages,
+            latest_input=user_msg.content,
+        )
+        history = format_history_for_llm(all_messages)
+        gen = await generate_character_reply(
+            bot=bot,
+            user_name=user_name,
+            user_message=user_msg.content,
+            system_prompt=system_prompt,
+            history=history,
+            narrative_mode=session.narrative_mode,
+        )
+        provider_used = gen.provider_used
+        for idx, block in enumerate(gen.blocks):
+            msg = Message(
+                session_id=session.id,
+                turn_group_id=reply_turn_id,
+                sequence_index=idx,
+                sender_type=block.sender_type,
+                message_type=block.message_type,
+                speaker_name=block.speaker_name,
+                character_bot_id=bot.id if block.sender_type == "character" else None,
+                content=block.content,
+            )
+            db.add(msg)
+            assistant_msgs.append(msg)
+
+    session.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(user_msg)
+    for m in assistant_msgs:
+        await db.refresh(m)
+
+    return SendMessageResponse(
+        user_message=MessageOut.model_validate(user_msg),
+        assistant_messages=[MessageOut.model_validate(m) for m in assistant_msgs],
+        provider_used=provider_used,
+    )
+
+
+@router.post("/{session_id}/regenerate", response_model=list[MessageOut])
+async def regenerate_last_turn(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(ChatSession)
+        .options(
+            selectinload(ChatSession.character),
+            selectinload(ChatSession.story).selectinload(Story.chapters),
+            selectinload(ChatSession.story).selectinload(Story.roles),
+            selectinload(ChatSession.messages),
+        )
+        .where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+    )
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    messages = list(session.messages)
+    if not any(m.sender_type == "user" for m in messages):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Send a message first before regenerating a reply.",
+        )
+
+    last_msg = messages[-1]
+    if last_msg.sender_type != "user":
+        target_group = last_msg.turn_group_id
+        await db.execute(
+            delete(Message).where(
+                Message.session_id == session.id, Message.turn_group_id == target_group
+            )
+        )
+        messages = [m for m in messages if m.turn_group_id != target_group]
+
+    last_user = next((m for m in reversed(messages) if m.sender_type == "user"), None)
+    if not last_user:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No user prompt found.")
+
+    persona = await _resolve_persona(db, current_user, session.user_persona_id)
+    user_name = persona.name if persona else current_user.display_name
+    reply_turn_id = str(uuid.uuid4())
+    new_msgs: list[Message] = []
+
+    if session.mode == "story_playthrough" and session.story:
+        bots_by_id = await _load_bots_for_cast(db, session.cast_assignments or {})
+        cast = resolve_story_cast(
+            story=session.story,
+            cast_assignments=session.cast_assignments or {},
+            bots_by_id=bots_by_id,
+            user_role_id=session.user_role_id,
+            user_display_name=user_name,
+        )
+        story_blocks, _ = await generate_story_turn(
+            story=session.story,
+            cast=cast,
+            user=current_user,
+            persona=persona,
+            recent_messages=messages,
+            user_message=last_user.content,
+            narrative_mode=session.narrative_mode,
+            current_chapter_index=session.current_chapter_index or 0,
+        )
+        for idx, block in enumerate(story_blocks):
+            msg = Message(
+                session_id=session.id,
+                turn_group_id=reply_turn_id,
+                sequence_index=idx,
+                sender_type=block.sender_type,
+                message_type=block.message_type,
+                speaker_name=block.speaker_name,
+                role_id=block.role_id,
+                character_bot_id=block.character_bot_id,
+                content=block.content,
+            )
+            db.add(msg)
+            new_msgs.append(msg)
+    elif session.character:
+        bot = session.character
+        system_prompt = build_character_system_prompt(
+            bot=bot,
+            user=current_user,
+            persona=persona,
+            narrative_mode=session.narrative_mode,
+            recent_messages=messages,
+            latest_input=last_user.content,
+        )
+        history = format_history_for_llm(messages)
+        gen = await generate_character_reply(
+            bot=bot,
+            user_name=user_name,
+            user_message=last_user.content,
+            system_prompt=system_prompt,
+            history=history,
+            narrative_mode=session.narrative_mode,
+        )
+        for idx, block in enumerate(gen.blocks):
+            msg = Message(
+                session_id=session.id,
+                turn_group_id=reply_turn_id,
+                sequence_index=idx,
+                sender_type=block.sender_type,
+                message_type=block.message_type,
+                speaker_name=block.speaker_name,
+                character_bot_id=bot.id if block.sender_type == "character" else None,
+                content=block.content,
+            )
+            db.add(msg)
+            new_msgs.append(msg)
+    else:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Target character or story unavailable.")
+
+    session.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    for m in new_msgs:
+        await db.refresh(m)
+
+    return [MessageOut.model_validate(m) for m in new_msgs]
+
+
+@router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_chat(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(ChatSession).where(
+            ChatSession.id == session_id, ChatSession.user_id == current_user.id
+        )
+    )
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    await db.delete(session)
+    await db.commit()

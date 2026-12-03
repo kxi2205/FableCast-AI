@@ -1,0 +1,461 @@
+import json
+import re
+from dataclasses import dataclass
+from typing import Optional
+
+from app.models.character import CharacterBot
+from app.models.chat import Message
+from app.models.story import Story, StoryRole
+from app.models.user import User, UserPersona
+from app.services.llm_router import generate_raw_text
+from app.services.prompt_builder import expand_macros, format_history_for_llm
+
+
+@dataclass
+class ResolvedCastMember:
+    role: StoryRole
+    bot: Optional[CharacterBot]
+    is_user_role: bool
+    active_name: str
+    avatar_url: str
+    is_recast: bool
+
+
+@dataclass
+class StoryOutputBlock:
+    sender_type: str  # character | narrator
+    message_type: str  # speech | narration | classic_rp
+    speaker_name: str
+    role_id: Optional[str]
+    character_bot_id: Optional[str]
+    content: str
+
+
+def resolve_story_cast(
+    story: Story,
+    cast_assignments: dict[str, Optional[str]],
+    bots_by_id: dict[str, CharacterBot],
+    user_role_id: Optional[str],
+    user_display_name: str,
+) -> list[ResolvedCastMember]:
+    resolved: list[ResolvedCastMember] = []
+    for role in story.roles:
+        is_user = user_role_id == role.id
+        assigned_bot_id = cast_assignments.get(role.id) if not is_user else None
+        bot = bots_by_id.get(assigned_bot_id) if assigned_bot_id else None
+
+        if is_user:
+            active_name = user_display_name
+            avatar = f"https://api.dicebear.com/9.x/avataaars/svg?seed={user_display_name}&backgroundColor=312e81"
+        elif bot:
+            active_name = bot.name
+            avatar = (
+                bot.avatar_url
+                or f"https://api.dicebear.com/9.x/avataaars/svg?seed={bot.name}&backgroundColor=1e1b4b"
+            )
+        else:
+            active_name = role.character_name
+            avatar = f"https://api.dicebear.com/9.x/avataaars/svg?seed={role.character_name}&backgroundColor=27272a"
+
+        resolved.append(
+            ResolvedCastMember(
+                role=role,
+                bot=bot,
+                is_user_role=is_user,
+                active_name=active_name,
+                avatar_url=avatar,
+                is_recast=bot is not None,
+            )
+        )
+    return resolved
+
+
+def build_story_system_prompt(
+    story: Story,
+    cast: list[ResolvedCastMember],
+    user: User,
+    persona: Optional[UserPersona],
+    narrative_mode: str,
+    current_chapter_index: int,
+) -> str:
+    user_name = persona.name if persona else user.display_name
+    chapters = story.chapters or []
+    active_chapter = (
+        chapters[current_chapter_index]
+        if 0 <= current_chapter_index < len(chapters)
+        else (chapters[0] if chapters else None)
+    )
+
+    sections: list[str] = [
+        f'You are the Interactive Story Director and Cast Ensemble for "{story.title}" on Fablecast AI.',
+        "CORE DIRECTIVE — PERSONALITY-DRIVEN PLOT ADAPTATION:\n"
+        "- Some roles in this story have been RECAST with guest character bots from across the platform, while unfilled roles use the author's default characters.\n"
+        "- Every RECAST character MUST stay 100% faithful to their OWN personality, morals, flaws, backstory, and speaking style.\n"
+        "- If a recast character's authentic personality would make them react differently than the original story script expects, ORGANICALLY ADAPT the scene, dialogue, and downstream plot beats so the story evolves logically around who they truly are!",
+    ]
+
+    if story.synopsis:
+        sections.append(f"## Story Synopsis ({story.genre.title()})\n{story.synopsis}")
+    if story.world_lore:
+        sections.append(f"## World & Lore\n{story.world_lore}")
+
+    if active_chapter:
+        chapter_info = [f"Active Chapter: Chapter {active_chapter.chapter_number} — {active_chapter.title}"]
+        if active_chapter.extracted_plot_beats:
+            beats_str = "\n".join(f"- {b}" for b in active_chapter.extracted_plot_beats)
+            chapter_info.append(f"Original Plot Anchor Beats (adapt organically to the cast!):\n{beats_str}")
+        if active_chapter.content_text:
+            chapter_info.append(f"Original Scene Excerpt (for tone & setting reference):\n{active_chapter.content_text[:3500]}")
+        sections.append("## Story Plot Anchor\n" + "\n\n".join(chapter_info))
+
+    # Build Active Cast Dossiers
+    cast_lines: list[str] = []
+    for member in cast:
+        role = member.role
+        slot_label = role.role_name or role.slot_type.replace("_", " ").title()
+        if member.is_user_role:
+            persona_desc = f" ({persona.description})" if persona and persona.description else ""
+            cast_lines.append(
+                f"- [{slot_label} — PLAYED BY THE USER: {user_name}{persona_desc}]\n"
+                f"  Role in Story: {role.role_description or role.plot_function}\n"
+                f"  CRITICAL: Never speak or act on behalf of {user_name}."
+            )
+        elif member.bot:
+            bot = member.bot
+            cast_lines.append(
+                f"- [{slot_label} — RECAST WITH GUEST CHARACTER: {bot.name} (replacing default '{role.character_name}')]\n"
+                f"  Story Role & Plot Function: {role.role_description} {role.plot_function}\n"
+                f"  Guest Personality (MUST MAINTAIN): {expand_macros(bot.personality_traits or bot.short_description, bot.name, user_name)}\n"
+                f"  Guest Backstory: {expand_macros(bot.backstory, bot.name, user_name)}\n"
+                f"  Guest Speaking Style: {expand_macros(bot.speaking_style, bot.name, user_name)}\n"
+                f"  Guest Rules: {expand_macros(bot.system_rules, bot.name, user_name)}"
+            )
+        else:
+            cast_lines.append(
+                f"- [{slot_label} — AUTHOR DEFAULT CHARACTER: {role.character_name}]\n"
+                f"  Story Role & Plot Function: {role.role_description} {role.plot_function}\n"
+                f"  Personality: {role.default_personality}\n"
+                f"  Backstory: {role.default_backstory}"
+            )
+
+    if not any(m.is_user_role for m in cast):
+        persona_desc = f" — {persona.description}" if persona and persona.description else ""
+        cast_lines.append(
+            f"- [Reader / Participant — THE USER: {user_name}{persona_desc}]\n"
+            f"  CRITICAL: Never speak or make choices for {user_name}."
+        )
+
+    sections.append("## Active Cast\n" + "\n\n".join(cast_lines))
+
+    ai_names = [m.active_name for m in cast if not m.is_user_role]
+    names_hint = ", ".join(ai_names) if ai_names else "Narrator"
+
+    if narrative_mode == "split_scene":
+        sections.append(
+            "## Output Format — Split Scene Mode (STRICT JSON)\n"
+            "Keep spoken lines and plot narration cleanly separated! Do NOT dump everything into one giant bubble.\n"
+            f"Available AI speakers: {names_hint}.\n"
+            "Return ONLY a valid JSON array of 2 to 4 ordered blocks mixing crisp character speech bubbles and plot/action continuation bubbles:\n"
+            "[\n"
+            '  {"type": "speech", "speaker": "Exact Active Character Name", "content": "Spoken dialogue only (no asterisks)."},\n'
+            '  {"type": "narration", "content": "Clean third-person plot/action beat showing movement, reactions, and how the plot adapts and unfolds."}\n'
+            "]"
+        )
+    elif narrative_mode == "user_led_plot":
+        sections.append(
+            "## Output Format — User-Led Plot Mode (STRICT JSON)\n"
+            f"{user_name} is the Director controlling plot pacing and their own actions.\n"
+            f"NEVER narrate {user_name}'s actions or jump the story ahead without {user_name}.\n"
+            f"Available AI speakers: {names_hint}.\n"
+            "Return ONLY a valid JSON array of 1 to 2 blocks with ONLY the cast character(s)' immediate spoken reaction and an optional brief physical reaction:\n"
+            "[\n"
+            '  {"type": "speech", "speaker": "Exact Active Character Name", "content": "Spoken dialogue only."},\n'
+            '  {"type": "narration", "content": "Brief immediate physical reaction of the cast character(s) only."}\n'
+            "]"
+        )
+    else:
+        sections.append(
+            "## Output Format — Classic Roleplay Mode\n"
+            "Write a cohesive scene reply blending *italicized narration/actions* and character dialogue naturally. Do NOT output JSON."
+        )
+
+    return "\n\n".join(sections)
+
+
+def _match_speaker_to_cast(
+    speaker_name: str, cast: list[ResolvedCastMember]
+) -> Optional[ResolvedCastMember]:
+    s = speaker_name.strip().lower()
+    for m in cast:
+        if m.is_user_role:
+            continue
+        if m.active_name.lower() == s or m.role.character_name.lower() == s:
+            return m
+    for m in cast:
+        if m.is_user_role:
+            continue
+        if s in m.active_name.lower() or m.active_name.lower().split()[0] == s:
+            return m
+    return next((m for m in cast if not m.is_user_role), None)
+
+
+def _parse_story_blocks(
+    raw_text: str, cast: list[ResolvedCastMember], narrative_mode: str
+) -> list[StoryOutputBlock]:
+    cleaned = raw_text.strip()
+    primary = next((m for m in cast if not m.is_user_role), None)
+
+    if narrative_mode == "classic_rp":
+        return [
+            StoryOutputBlock(
+                sender_type="character" if primary else "narrator",
+                message_type="classic_rp",
+                speaker_name=primary.active_name if primary else "Narrator",
+                role_id=primary.role.id if primary else None,
+                character_bot_id=primary.bot.id if primary and primary.bot else None,
+                content=cleaned,
+            )
+        ]
+
+    candidate = cleaned
+    fence = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", cleaned, flags=re.DOTALL)
+    if fence:
+        candidate = fence.group(1)
+    else:
+        bracket = re.search(r"\[.*\]", cleaned, flags=re.DOTALL)
+        if bracket:
+            candidate = bracket.group(0)
+
+    try:
+        parsed = json.loads(candidate)
+        if isinstance(parsed, list):
+            blocks: list[StoryOutputBlock] = []
+            for item in parsed:
+                if not isinstance(item, dict):
+                    continue
+                btype = str(item.get("type", "speech")).lower().strip()
+                content = str(item.get("content", "")).strip()
+                if not content:
+                    continue
+                if btype == "narration":
+                    blocks.append(
+                        StoryOutputBlock(
+                            sender_type="narrator",
+                            message_type="narration",
+                            speaker_name="Scene",
+                            role_id=None,
+                            character_bot_id=None,
+                            content=content,
+                        )
+                    )
+                else:
+                    raw_speaker = str(item.get("speaker") or "").strip()
+                    matched = _match_speaker_to_cast(raw_speaker, cast)
+                    blocks.append(
+                        StoryOutputBlock(
+                            sender_type="character",
+                            message_type="speech",
+                            speaker_name=matched.active_name if matched else (raw_speaker or "Character"),
+                            role_id=matched.role.id if matched else None,
+                            character_bot_id=matched.bot.id if matched and matched.bot else None,
+                            content=content.strip('"'),
+                        )
+                    )
+            if blocks:
+                return blocks
+    except (json.JSONDecodeError, TypeError):
+        pass
+
+    return [
+        StoryOutputBlock(
+            sender_type="narrator",
+            message_type="narration",
+            speaker_name="Scene",
+            role_id=None,
+            character_bot_id=None,
+            content=cleaned or "...",
+        )
+    ]
+
+
+def _demo_story_blocks(
+    story: Story,
+    cast: list[ResolvedCastMember],
+    user_name: str,
+    user_message: str,
+    narrative_mode: str,
+) -> list[StoryOutputBlock]:
+    ai_cast = [m for m in cast if not m.is_user_role]
+    lead = ai_cast[0] if ai_cast else None
+    second = ai_cast[1] if len(ai_cast) > 1 else None
+
+    snippet = user_message.strip()[:85]
+    if narrative_mode == "classic_rp" and lead:
+        return [
+            StoryOutputBlock(
+                sender_type="character",
+                message_type="classic_rp",
+                speaker_name=lead.active_name,
+                role_id=lead.role.id,
+                character_bot_id=lead.bot.id if lead.bot else None,
+                content=(
+                    f"*{lead.active_name} steps into the scene of {story.title}, reacting unmistakably true to their own nature.* "
+                    f'"If we are playing this your way, {user_name}, then "{snippet}" just changed everything on the board."'
+                ),
+            )
+        ]
+
+    blocks: list[StoryOutputBlock] = []
+    if lead:
+        recast_note = (
+            "I don't care how this script was supposed to go—I do things my own way."
+            if lead.is_recast
+            else "We don't have much time before the others notice."
+        )
+        blocks.append(
+            StoryOutputBlock(
+                sender_type="character",
+                message_type="speech",
+                speaker_name=lead.active_name,
+                role_id=lead.role.id,
+                character_bot_id=lead.bot.id if lead.bot else None,
+                content=f'{user_name}, "{snippet}" changes the entire plan. {recast_note}',
+            )
+        )
+
+    blocks.append(
+        StoryOutputBlock(
+            sender_type="narrator",
+            message_type="narration",
+            speaker_name="Scene",
+            role_id=None,
+            character_bot_id=None,
+            content=(
+                f"Across the room in {story.title}, the atmosphere shifts sharply as "
+                f"{lead.active_name if lead else 'the cast'} bends the unfolding scene to match their own instincts."
+                + (
+                    f" {second.active_name} catches the change immediately and moves to intercept."
+                    if second and narrative_mode != "user_led_plot"
+                    else ""
+                )
+            ),
+        )
+    )
+
+    if second and narrative_mode == "split_scene":
+        blocks.append(
+            StoryOutputBlock(
+                sender_type="character",
+                message_type="speech",
+                speaker_name=second.active_name,
+                role_id=second.role.id,
+                character_bot_id=second.bot.id if second.bot else None,
+                content=f"Easy now, {lead.active_name if lead else user_name}. Let's hear what {user_name} has planned before we tear up the whole ballroom.",
+            )
+        )
+
+    return blocks
+
+
+async def generate_story_turn(
+    story: Story,
+    cast: list[ResolvedCastMember],
+    user: User,
+    persona: Optional[UserPersona],
+    recent_messages: list[Message],
+    user_message: str,
+    narrative_mode: str,
+    current_chapter_index: int = 0,
+) -> tuple[list[StoryOutputBlock], str]:
+    user_name = persona.name if persona else user.display_name
+    system_prompt = build_story_system_prompt(
+        story=story,
+        cast=cast,
+        user=user,
+        persona=persona,
+        narrative_mode=narrative_mode,
+        current_chapter_index=current_chapter_index,
+    )
+    history = format_history_for_llm(recent_messages, limit=24)
+
+    raw, provider = await generate_raw_text(
+        system_prompt=system_prompt,
+        history=history,
+        max_tokens=900,
+        temperature=0.85,
+    )
+    if raw:
+        return _parse_story_blocks(raw, cast, narrative_mode), provider
+
+    return _demo_story_blocks(story, cast, user_name, user_message, narrative_mode), "demo"
+
+
+async def generate_story_opening(
+    story: Story,
+    cast: list[ResolvedCastMember],
+    user: User,
+    persona: Optional[UserPersona],
+    narrative_mode: str,
+) -> tuple[list[StoryOutputBlock], str]:
+    user_name = persona.name if persona else user.display_name
+    first_ch = story.chapters[0] if story.chapters else None
+    ai_cast = [m for m in cast if not m.is_user_role]
+    lead = ai_cast[0] if ai_cast else None
+
+    # Build an immersive opening scene directly anchored in Chapter 1 + Active Cast
+    recast_names = [f"{m.active_name} as {m.role.role_name}" for m in cast if m.is_recast]
+    recast_summary = ", ".join(recast_names) if recast_names else "the author's original cast"
+
+    prompt_trigger = (
+        f"Begin Chapter 1 of '{story.title}' right now. "
+        f"Active cast includes {recast_summary}. "
+        f"Set the opening scene vividly and have 1-2 cast characters deliver their opening dialogue in-character, "
+        f"inviting {user_name} directly into the moment."
+    )
+    system_prompt = build_story_system_prompt(
+        story=story,
+        cast=cast,
+        user=user,
+        persona=persona,
+        narrative_mode=narrative_mode,
+        current_chapter_index=0,
+    )
+    raw, provider = await generate_raw_text(
+        system_prompt=system_prompt,
+        history=[{"role": "user", "content": prompt_trigger}],
+        max_tokens=750,
+        temperature=0.85,
+    )
+    if raw:
+        return _parse_story_blocks(raw, cast, narrative_mode), provider
+
+    # Clean deterministic fallback opening for Demo / Offline mode
+    opening_narration = (
+        first_ch.content_text[:360].strip()
+        if first_ch and first_ch.content_text
+        else (story.synopsis or f"The curtains rise on {story.title}.")
+    )
+    blocks: list[StoryOutputBlock] = [
+        StoryOutputBlock(
+            sender_type="narrator",
+            message_type="narration",
+            speaker_name="Scene",
+            role_id=None,
+            character_bot_id=None,
+            content=opening_narration,
+        )
+    ]
+    if lead:
+        blocks.append(
+            StoryOutputBlock(
+                sender_type="character",
+                message_type="speech" if narrative_mode != "classic_rp" else "classic_rp",
+                speaker_name=lead.active_name,
+                role_id=lead.role.id,
+                character_bot_id=lead.bot.id if lead.bot else None,
+                content=(
+                    f"We're right on schedule, {user_name}—though something tells me tonight isn't going to follow anyone's script."
+                ),
+            )
+        )
+    return blocks, "demo"

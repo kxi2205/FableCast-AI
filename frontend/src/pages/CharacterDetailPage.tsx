@@ -1,0 +1,335 @@
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clapperboard,
+  Download,
+  Edit3,
+  MessageSquarePlus,
+  Sparkles,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { api } from "../lib/api";
+import type { CharacterDetail, NarrativeMode, UserPersona } from "../types";
+
+const NARRATIVE_MODES: { id: NarrativeMode; label: string; desc: string }[] = [
+  {
+    id: "split_scene",
+    label: "Split Scene",
+    desc: "Clean separated Character Speech bubbles + Plot/Action narration cards.",
+  },
+  {
+    id: "user_led_plot",
+    label: "User-Led Plot",
+    desc: "You steer the plot & stage directions; the bot only replies with its own reactions.",
+  },
+  {
+    id: "classic_rp",
+    label: "Classic RP",
+    desc: "Single combined bubble mixing *actions* and spoken dialogue.",
+  },
+];
+
+export function CharacterDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const [bot, setBot] = useState<CharacterDetail | null>(null);
+  const [personas, setPersonas] = useState<UserPersona[]>([]);
+  const [selectedPersonaId, setSelectedPersonaId] = useState<string>("");
+  const [narrativeMode, setNarrativeMode] = useState<NarrativeMode>("split_scene");
+  const [greetingIndex, setGreetingIndex] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!id) return;
+    setLoading(true);
+    api
+      .getCharacter(id)
+      .then((data) => setBot(data))
+      .catch((err) => setError(err instanceof Error ? err.message : "Character not found."))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  useEffect(() => {
+    if (!user) return;
+    api
+      .listPersonas()
+      .then((list) => {
+        setPersonas(list);
+        const def = list.find((p) => p.is_default);
+        if (def) setSelectedPersonaId(def.id);
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const handleStartChat = async () => {
+    if (!bot) return;
+    if (!user) {
+      navigate("/auth");
+      return;
+    }
+    setStarting(true);
+    setError("");
+    try {
+      const session = await api.createChat({
+        character_id: bot.id,
+        narrative_mode: narrativeMode,
+        user_persona_id: selectedPersonaId || null,
+        greeting_index: greetingIndex,
+      });
+      navigate(`/chat/${session.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start chat.");
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const handleExportCCv2 = async () => {
+    if (!bot) return;
+    try {
+      const card = await api.exportCCv2(bot.id);
+      const blob = new Blob([JSON.stringify(card, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${bot.name.toLowerCase().replace(/\s+/g, "_")}_ccv2.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not export card.");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-12">
+        <div className="h-80 animate-pulse rounded-3xl bg-[#12121c]" />
+      </div>
+    );
+  }
+
+  if (!bot) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <p className="text-lg font-bold text-white">{error || "Character not found"}</p>
+        <Link to="/" className="mt-4 inline-block text-sm text-violet-400 hover:underline">
+          ← Back to Discover
+        </Link>
+      </div>
+    );
+  }
+
+  const allGreetings = [bot.greeting, ...(bot.alternate_greetings || [])];
+  const avatarSrc =
+    bot.avatar_url ||
+    `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(bot.name)}&backgroundColor=1e1b4b`;
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <div className="rounded-3xl border border-white/10 bg-[#12121c] p-6 sm:p-8">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+          <img
+            src={avatarSrc}
+            alt={bot.name}
+            className="h-24 w-24 shrink-0 rounded-2xl border border-white/10 bg-zinc-900 object-cover"
+          />
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{bot.name}</h1>
+                <p className="text-xs text-zinc-400">
+                  Created by @{bot.creator?.username || "creator"} • {bot.chat_count.toLocaleString()} chats
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {bot.allow_story_casting && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200">
+                    <Clapperboard className="h-3.5 w-3.5" />
+                    Story-Castable
+                  </span>
+                )}
+                {(bot.can_edit || bot.definition_public) && (
+                  <button
+                    type="button"
+                    onClick={handleExportCCv2}
+                    className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export CCv2
+                  </button>
+                )}
+                {bot.can_edit && (
+                  <Link
+                    to={`/studio/edit/${bot.id}`}
+                    className="inline-flex items-center gap-1 rounded-xl border border-violet-400/30 bg-violet-500/10 px-3 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/20"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    Edit Bot
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {bot.tagline && (
+              <p className="mt-2 text-sm font-semibold text-violet-200">{bot.tagline}</p>
+            )}
+            {bot.short_description && (
+              <p className="mt-2 text-sm leading-relaxed text-zinc-300">{bot.short_description}</p>
+            )}
+
+            {bot.tags.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {bot.tags.map((t) => (
+                  <span
+                    key={t}
+                    className="rounded-md bg-white/5 px-2.5 py-0.5 text-xs font-medium text-zinc-300"
+                  >
+                    #{t}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Opening Greeting Swiper */}
+        <div className="mt-7 rounded-2xl border border-white/10 bg-[#0b0b12] p-5">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              Opening Scenario {greetingIndex + 1} of {allGreetings.length}
+            </span>
+            {allGreetings.length > 1 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setGreetingIndex((i) => (i - 1 + allGreetings.length) % allGreetings.length)
+                  }
+                  className="rounded-lg border border-white/10 p-1 text-zinc-300 hover:bg-white/10"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGreetingIndex((i) => (i + 1) % allGreetings.length)}
+                  className="rounded-lg border border-white/10 p-1 text-zinc-300 hover:bg-white/10"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+          </div>
+          <p className="mt-3 font-editorial text-base italic leading-relaxed text-zinc-200">
+            &ldquo;{allGreetings[greetingIndex]}&rdquo;
+          </p>
+        </div>
+
+        {/* Launch Chat Configuration */}
+        <div className="mt-6 space-y-4">
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              Choose Narrative Chat Style
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {NARRATIVE_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setNarrativeMode(m.id)}
+                  className={`rounded-2xl border p-3.5 text-left transition ${
+                    narrativeMode === m.id
+                      ? "border-violet-500 bg-violet-500/15"
+                      : "border-white/10 bg-[#0d0d16] hover:border-white/20"
+                  }`}
+                >
+                  <p className="text-sm font-bold text-white">{m.label}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-400">{m.desc}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {user && personas.length > 0 ? (
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-semibold text-zinc-400">Chat as Persona:</label>
+                <select
+                  value={selectedPersonaId}
+                  onChange={(e) => setSelectedPersonaId(e.target.value)}
+                  className="rounded-xl border border-white/10 bg-[#0b0b12] px-3 py-2 text-xs font-medium text-white outline-none"
+                >
+                  <option value="">Account Name ({user.display_name})</option>
+                  {personas.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} {p.is_default ? "(Default)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div />
+            )}
+
+            <button
+              type="button"
+              onClick={handleStartChat}
+              disabled={starting}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500 disabled:opacity-60"
+            >
+              <MessageSquarePlus className="h-4 w-4" />
+              {starting
+                ? "Opening Scene..."
+                : user
+                  ? `Start Chat with ${bot.name}`
+                  : "Sign in to Chat"}
+            </button>
+          </div>
+          {error && <p className="text-xs text-rose-300">{error}</p>}
+        </div>
+
+        {/* Public Dossier if definition_public or owner */}
+        {(bot.personality_traits || bot.backstory || bot.speaking_style) && (
+          <div className="mt-8 grid grid-cols-1 gap-4 border-t border-white/10 pt-6 sm:grid-cols-2">
+            {bot.personality_traits && (
+              <div className="rounded-2xl border border-white/5 bg-[#0d0d16] p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-violet-300">
+                  Personality
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">
+                  {bot.personality_traits}
+                </p>
+              </div>
+            )}
+            {bot.speaking_style && (
+              <div className="rounded-2xl border border-white/5 bg-[#0d0d16] p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                  Speaking Style
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">
+                  {bot.speaking_style}
+                </p>
+              </div>
+            )}
+            {bot.backstory && (
+              <div className="rounded-2xl border border-white/5 bg-[#0d0d16] p-4 sm:col-span-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  Backstory
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">{bot.backstory}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

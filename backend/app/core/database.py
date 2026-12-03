@@ -1,0 +1,61 @@
+from collections.abc import AsyncGenerator
+from pathlib import Path
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
+
+from app.core.config import BACKEND_ROOT, get_settings
+
+settings = get_settings()
+
+# Ensure local SQLite data folder exists
+(BACKEND_ROOT / "data").mkdir(parents=True, exist_ok=True)
+(BACKEND_ROOT / "data" / "uploads").mkdir(parents=True, exist_ok=True)
+
+connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
+
+engine = create_async_engine(
+    settings.database_url,
+    echo=False,
+    connect_args=connect_args,
+)
+
+AsyncSessionLocal = async_sessionmaker(
+    bind=engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    async with AsyncSessionLocal() as session:
+        yield session
+
+
+from sqlalchemy import text
+
+
+async def init_db() -> None:
+    # Import all models so SQLAlchemy registers metadata before create_all
+    from app.models import character, chat, story, user  # noqa: F401
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+        # Lightweight additive migration for existing local SQLite databases
+        if settings.database_url.startswith("sqlite"):
+            for table, col_name, col_def in [
+                ("chat_sessions", "story_id", "VARCHAR(36)"),
+                ("chat_sessions", "user_role_id", "VARCHAR(36)"),
+                ("chat_sessions", "current_chapter_index", "INTEGER DEFAULT 0"),
+                ("messages", "role_id", "VARCHAR(36)"),
+            ]:
+                cols = await conn.execute(text(f"PRAGMA table_info({table})"))
+                existing = {row[1] for row in cols.fetchall()}
+                if col_name not in existing:
+                    await conn.execute(
+                        text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
+                    )

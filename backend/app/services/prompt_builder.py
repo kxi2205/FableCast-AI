@@ -1,0 +1,132 @@
+import re
+from typing import Optional
+
+from app.models.character import CharacterBot
+from app.models.chat import Message
+from app.models.user import User, UserPersona
+
+
+def expand_macros(text: str, char_name: str, user_name: str) -> str:
+    if not text:
+        return ""
+    text = re.sub(r"\{\{\s*char\s*\}\}", char_name, text, flags=re.IGNORECASE)
+    text = re.sub(r"\{\{\s*user\s*\}\}", user_name, text, flags=re.IGNORECASE)
+    return text
+
+
+def find_triggered_lorebook(bot: CharacterBot, recent_messages: list[Message], latest_input: str) -> list[dict]:
+    entries = bot.lorebook_entries or []
+    if not entries:
+        return []
+    haystack = " ".join(
+        [latest_input] + [m.content for m in recent_messages[-6:]]
+    ).lower()
+    matched: list[dict] = []
+    for entry in entries:
+        keywords = entry.get("keywords") or []
+        if any(str(kw).strip().lower() in haystack for kw in keywords if str(kw).strip()):
+            matched.append(entry)
+    return matched[:5]
+
+
+def build_character_system_prompt(
+    bot: CharacterBot,
+    user: User,
+    persona: Optional[UserPersona],
+    narrative_mode: str,
+    recent_messages: list[Message],
+    latest_input: str,
+) -> str:
+    user_name = persona.name if persona else user.display_name
+    char_name = bot.name
+
+    def _m(val: str) -> str:
+        return expand_macros(val, char_name, user_name)
+
+    sections: list[str] = [
+        f"You are roleplaying as {char_name} inside Fablecast AI.",
+        "Stay 100% faithful to this character's personality, morals, flaws, and voice at all times. Never break character or mention being an AI.",
+    ]
+
+    if bot.short_description:
+        sections.append(f"## Overview\n{_m(bot.short_description)}")
+    if bot.personality_traits:
+        sections.append(f"## Personality & Psychology\n{_m(bot.personality_traits)}")
+    if bot.appearance:
+        sections.append(f"## Appearance\n{_m(bot.appearance)}")
+    if bot.backstory:
+        sections.append(f"## Backstory\n{_m(bot.backstory)}")
+    if bot.scenario:
+        sections.append(f"## Current Scenario\n{_m(bot.scenario)}")
+    if bot.speaking_style:
+        sections.append(f"## Speaking Style\n{_m(bot.speaking_style)}")
+    if bot.character_definition:
+        sections.append(f"## Deep Character Definition\n{_m(bot.character_definition)}")
+    if bot.example_dialogues:
+        sections.append(f"## Example Dialogues (Match This Voice)\n{_m(bot.example_dialogues)}")
+    if bot.system_rules:
+        sections.append(f"## Hard Behavioral Rules\n{_m(bot.system_rules)}")
+
+    triggered_lore = find_triggered_lorebook(bot, recent_messages, latest_input)
+    if triggered_lore:
+        lore_lines = [
+            f"- {entry.get('title') or 'Lore'}: {_m(str(entry.get('content', '')))}"
+            for entry in triggered_lore
+        ]
+        sections.append("## Relevant Lorebook Memory\n" + "\n".join(lore_lines))
+
+    if persona and persona.description:
+        sections.append(f"## About {user_name} (The User's Persona)\n{_m(persona.description)}")
+    else:
+        sections.append(f"## User Name\nThe user is known as {user_name}.")
+
+    if narrative_mode == "split_scene":
+        sections.append(
+            "## Output Format — Split Scene Mode (STRICT JSON)\n"
+            "Do NOT merge spoken dialogue and plot narration into one giant paragraph.\n"
+            "Return ONLY a valid JSON array of 1 to 3 ordered blocks separating spoken lines from plot/action continuation:\n"
+            "[\n"
+            f'  {{"type": "speech", "speaker": "{char_name}", "content": "Exact spoken words only (no asterisks or stage directions)."}},\n'
+            '  {"type": "narration", "content": "Clean third-person plot/action beat describing physical movement, expressions, atmosphere, and how the scene moves forward."}\n'
+            "]\n"
+            "Keep speech crisp and authentic to the character, and keep narration vivid, clean, and concise."
+        )
+    elif narrative_mode == "user_led_plot":
+        sections.append(
+            "## Output Format — User-Led Plot Mode (STRICT JSON)\n"
+            f"{user_name} is the Director and controls the plot and their own actions.\n"
+            f"NEVER narrate what {user_name} says, feels, decides, or does next, and NEVER jump the plot ahead.\n"
+            "Return ONLY a valid JSON array with 1 speech block (and at most 1 brief reaction narration block strictly about what "
+            f"{char_name} physically does in immediate reaction):\n"
+            "[\n"
+            f'  {{"type": "speech", "speaker": "{char_name}", "content": "Exact spoken words only."}},\n'
+            f'  {{"type": "narration", "content": "Brief immediate physical reaction of {char_name} only."}}\n'
+            "]"
+        )
+    else:
+        sections.append(
+            "## Output Format — Classic Roleplay Mode\n"
+            "Reply in a single immersive character message blending *italicized actions* and \"spoken dialogue\" naturally in-character. "
+            "Do NOT output JSON."
+        )
+
+    return "\n\n".join(sections)
+
+
+def format_history_for_llm(messages: list[Message], limit: int = 24) -> list[dict[str, str]]:
+    trimmed = messages[-limit:]
+    formatted: list[dict[str, str]] = []
+    for msg in trimmed:
+        role = "user" if msg.sender_type == "user" else "assistant"
+        if msg.message_type == "narration" and role == "assistant":
+            text = f"[Scene Action]: {msg.content}"
+        elif msg.message_type == "speech" and role == "assistant":
+            text = f"{msg.speaker_name}: \"{msg.content}\""
+        else:
+            text = msg.content
+        # Merge consecutive messages of the same role cleanly for strict chat APIs
+        if formatted and formatted[-1]["role"] == role:
+            formatted[-1]["content"] += "\n" + text
+        else:
+            formatted.append({"role": role, "content": text})
+    return formatted

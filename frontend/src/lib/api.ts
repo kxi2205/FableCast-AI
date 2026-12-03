@@ -1,0 +1,262 @@
+import type {
+  AuthResponse,
+  CastScanResult,
+  CharacterCard,
+  CharacterDetail,
+  CharacterFormPayload,
+  ChatMessage,
+  ChatSessionDetail,
+  ChatSessionSummary,
+  NarrativeMode,
+  PublishReview,
+  RoleSlotType,
+  SendMessageResponse,
+  StoryCard,
+  StoryChapter,
+  StoryDetail,
+  StoryRole,
+  User,
+  UserPersona,
+} from "../types";
+
+const TOKEN_KEY = "fablecast_token";
+const API_BASE = import.meta.env.VITE_API_BASE || "";
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token: string | null) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string> | undefined),
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+  });
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const detail = data?.detail || `Request failed (${res.status})`;
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+  return data as T;
+}
+
+export const api = {
+  // Health
+  health: () =>
+    request<{ status: string; app_name: string; tagline: string; active_llm_provider: string }>(
+      "/api/health"
+    ),
+
+  // Auth
+  signup: (body: { username: string; email: string; password: string; display_name?: string }) =>
+    request<AuthResponse>("/api/auth/signup", { method: "POST", body: JSON.stringify(body) }),
+  login: (body: { identifier: string; password: string }) =>
+    request<AuthResponse>("/api/auth/login", { method: "POST", body: JSON.stringify(body) }),
+  me: () => request<User>("/api/auth/me"),
+
+  // Personas
+  listPersonas: () => request<UserPersona[]>("/api/personas"),
+  createPersona: (body: { name: string; avatar_url?: string; description?: string; is_default?: boolean }) =>
+    request<UserPersona>("/api/personas", { method: "POST", body: JSON.stringify(body) }),
+  updatePersona: (id: string, body: Partial<{ name: string; avatar_url: string; description: string; is_default: boolean }>) =>
+    request<UserPersona>(`/api/personas/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deletePersona: (id: string) => request<void>(`/api/personas/${id}`, { method: "DELETE" }),
+
+  // Characters
+  discoverCharacters: (params?: { q?: string; tag?: string; castable_only?: boolean; sort?: "popular" | "newest" }) => {
+    const sp = new URLSearchParams();
+    if (params?.q) sp.set("q", params.q);
+    if (params?.tag) sp.set("tag", params.tag);
+    if (params?.castable_only) sp.set("castable_only", "true");
+    if (params?.sort) sp.set("sort", params.sort);
+    const qs = sp.toString();
+    return request<CharacterCard[]>(`/api/characters/discover${qs ? `?${qs}` : ""}`);
+  },
+  myCharacters: () => request<CharacterCard[]>("/api/characters/mine"),
+  getCharacter: (id: string) => request<CharacterDetail>(`/api/characters/${id}`),
+  createCharacter: (body: CharacterFormPayload) =>
+    request<CharacterDetail>("/api/characters", { method: "POST", body: JSON.stringify(body) }),
+  updateCharacter: (id: string, body: Partial<CharacterFormPayload>) =>
+    request<CharacterDetail>(`/api/characters/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteCharacter: (id: string) => request<void>(`/api/characters/${id}`, { method: "DELETE" }),
+  importCCv2: (card_json: Record<string, unknown>, visibility: "public" | "unlisted" | "private" = "private") =>
+    request<CharacterDetail>("/api/characters/import-ccv2", {
+      method: "POST",
+      body: JSON.stringify({ card_json, visibility, allow_story_casting: true }),
+    }),
+  exportCCv2: (id: string) => request<Record<string, unknown>>(`/api/characters/${id}/export-ccv2`),
+
+  // Chats & Story Playthroughs
+  listChats: () => request<ChatSessionSummary[]>("/api/chats"),
+  createChat: (body: {
+    character_id: string;
+    narrative_mode?: NarrativeMode;
+    user_persona_id?: string | null;
+    greeting_index?: number;
+  }) => request<ChatSessionDetail>("/api/chats", { method: "POST", body: JSON.stringify(body) }),
+  createStoryPlaythrough: (body: {
+    story_id: string;
+    cast_assignments: Record<string, string | null>;
+    user_role_id?: string | null;
+    user_persona_id?: string | null;
+    narrative_mode?: NarrativeMode;
+  }) =>
+    request<ChatSessionDetail>("/api/chats/story", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  getChat: (id: string) => request<ChatSessionDetail>(`/api/chats/${id}`),
+  updateChat: (
+    id: string,
+    body: {
+      narrative_mode?: NarrativeMode;
+      user_persona_id?: string | null;
+      title?: string;
+      current_chapter_index?: number;
+    }
+  ) => request<ChatSessionDetail>(`/api/chats/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  sendMessage: (
+    sessionId: string,
+    body: { content: string; message_type?: "speech" | "narration" | "classic_rp" }
+  ) =>
+    request<SendMessageResponse>(`/api/chats/${sessionId}/messages`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  regenerateTurn: (sessionId: string) =>
+    request<ChatMessage[]>(`/api/chats/${sessionId}/regenerate`, { method: "POST" }),
+  deleteChat: (sessionId: string) => request<void>(`/api/chats/${sessionId}`, { method: "DELETE" }),
+
+  // Stories, Chapters & Hybrid Cast Studio
+  discoverStories: (params?: { q?: string; genre?: string; sort?: "popular" | "newest" }) => {
+    const sp = new URLSearchParams();
+    if (params?.q) sp.set("q", params.q);
+    if (params?.genre && params.genre !== "all") sp.set("genre", params.genre);
+    if (params?.sort) sp.set("sort", params.sort);
+    const qs = sp.toString();
+    return request<StoryCard[]>(`/api/stories/discover${qs ? `?${qs}` : ""}`);
+  },
+  myStories: () => request<StoryCard[]>("/api/stories/mine"),
+  getStory: (id: string) => request<StoryDetail>(`/api/stories/${id}`),
+  createStory: (body: {
+    title: string;
+    synopsis?: string;
+    genre?: string;
+    world_lore?: string;
+    tags?: string[];
+  }) => request<StoryDetail>("/api/stories", { method: "POST", body: JSON.stringify(body) }),
+  updateStory: (
+    id: string,
+    body: Partial<{
+      title: string;
+      synopsis: string;
+      genre: string;
+      cover_url: string;
+      world_lore: string;
+      tags: string[];
+    }>
+  ) => request<StoryDetail>(`/api/stories/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteStory: (id: string) => request<void>(`/api/stories/${id}`, { method: "DELETE" }),
+
+  addChapter: (storyId: string, body: { title: string; content_html?: string }) =>
+    request<StoryChapter>(`/api/stories/${storyId}/chapters`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateChapter: (
+    storyId: string,
+    chapterId: string,
+    body: Partial<{ title: string; content_html: string; chapter_number: number }>
+  ) =>
+    request<StoryChapter>(`/api/stories/${storyId}/chapters/${chapterId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deleteChapter: (storyId: string, chapterId: string) =>
+    request<void>(`/api/stories/${storyId}/chapters/${chapterId}`, { method: "DELETE" }),
+  scanChapterCast: (storyId: string, chapterId: string) =>
+    request<CastScanResult>(`/api/stories/${storyId}/chapters/${chapterId}/scan-cast`, {
+      method: "POST",
+    }),
+
+  addRole: (
+    storyId: string,
+    body: {
+      slot_type: RoleSlotType;
+      role_name: string;
+      character_name: string;
+      aliases?: string[];
+      role_description?: string;
+      plot_function?: string;
+      default_personality?: string;
+      default_backstory?: string;
+      is_recastable?: boolean;
+    }
+  ) =>
+    request<StoryRole>(`/api/stories/${storyId}/roles`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateRole: (
+    storyId: string,
+    roleId: string,
+    body: Partial<{
+      slot_type: RoleSlotType;
+      role_name: string;
+      character_name: string;
+      role_description: string;
+      plot_function: string;
+      default_personality: string;
+      default_backstory: string;
+      is_recastable: boolean;
+      is_confirmed: boolean;
+    }>
+  ) =>
+    request<StoryRole>(`/api/stories/${storyId}/roles/${roleId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deleteRole: (storyId: string, roleId: string) =>
+    request<void>(`/api/stories/${storyId}/roles/${roleId}`, { method: "DELETE" }),
+
+  preparePublishStory: (storyId: string) =>
+    request<PublishReview>(`/api/stories/${storyId}/prepare-publish`, { method: "POST" }),
+  publishStory: (
+    storyId: string,
+    roles?: Array<{
+      id: string;
+      slot_type: RoleSlotType;
+      role_name: string;
+      character_name: string;
+      role_description: string;
+      default_personality: string;
+      is_recastable: boolean;
+      keep: boolean;
+    }>
+  ) =>
+    request<StoryDetail>(`/api/stories/${storyId}/publish`, {
+      method: "POST",
+      body: JSON.stringify({ roles }),
+    }),
+};
