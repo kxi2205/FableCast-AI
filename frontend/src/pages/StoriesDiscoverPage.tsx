@@ -1,4 +1,4 @@
-import { BookOpen, Clapperboard, Feather, Play, Search, Users } from "lucide-react";
+import { BookOpen, BookUp, Clapperboard, Feather, Play, Search, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -50,13 +50,22 @@ export function StoriesDiscoverPage() {
           </p>
         </div>
 
-        <Link
-          to={user ? "/stories/new" : "/auth"}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-zinc-950 transition hover:bg-amber-300"
-        >
-          <Feather className="h-4 w-4" />
-          Write &amp; Publish a Story
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to={user ? "/stories/import" : "/auth"}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-zinc-100 transition hover:bg-white/10"
+          >
+            <BookUp className="h-4 w-4 text-violet-300" />
+            Import Book / Novel
+          </Link>
+          <Link
+            to={user ? "/stories/new" : "/auth"}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-zinc-950 transition hover:bg-amber-300"
+          >
+            <Feather className="h-4 w-4" />
+            Write &amp; Publish a Story
+          </Link>
+        </div>
       </section>
 
       {/* Search & Genre Chips */}

@@ -6,6 +6,7 @@ import { CharacterDetailPage } from "./pages/CharacterDetailPage";
 import { CharacterStudioPage } from "./pages/CharacterStudioPage";
 import { ChatPage } from "./pages/ChatPage";
 import { DiscoverPage } from "./pages/DiscoverPage";
+import { ImportBookPage } from "./pages/ImportBookPage";
 import { MyLibraryPage } from "./pages/MyLibraryPage";
 import { PersonasPage } from "./pages/PersonasPage";
 import { StoriesDiscoverPage } from "./pages/StoriesDiscoverPage";
@@ -40,6 +41,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <StoryStudioPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/stories/import"
+          element={
+            <ProtectedRoute>
+              <ImportBookPage />
             </ProtectedRoute>
           }
         />

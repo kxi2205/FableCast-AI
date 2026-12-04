@@ -241,3 +241,29 @@ export interface PublishReview {
   unconfirmed_count: number;
   roles: StoryRole[];
 }
+
+export interface ImportBookResponse {
+  story: StoryDetail;
+  chapters_imported: number;
+  roles_detected: number;
+  chunks_indexed: number;
+  word_count: number;
+}
+
+export interface MemoryChunk {
+  id: string;
+  namespace: string;
+  chunk_type: string;
+  title: string;
+  content: string;
+  embedding_model: string;
+  created_at: string;
+}
+
+export interface SessionMemoryOverview {
+  session_id: string;
+  rolling_summary: string;
+  story_chunks_count: number;
+  character_chunks_count: number;
+  session_memories: MemoryChunk[];
+}

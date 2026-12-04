@@ -1,17 +1,27 @@
 import {
   ArrowLeft,
+  Brain,
   Clapperboard,
   Feather,
   MessageCircle,
+  Pin,
   RefreshCw,
   Send,
+  Trash2,
+  X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ChatBubble } from "../components/ChatBubble";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
-import type { ChatMessage, ChatSessionDetail, NarrativeMode, UserPersona } from "../types";
+import type {
+  ChatMessage,
+  ChatSessionDetail,
+  NarrativeMode,
+  SessionMemoryOverview,
+  UserPersona,
+} from "../types";
 
 const MODE_OPTIONS: { id: NarrativeMode; label: string; hint: string }[] = [
   {
@@ -47,6 +57,21 @@ export function ChatPage() {
   const [regenerating, setRegenerating] = useState(false);
   const [providerUsed, setProviderUsed] = useState("");
   const [error, setError] = useState("");
+
+  // RAG Memory Drawer state
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [memoryOverview, setMemoryOverview] = useState<SessionMemoryOverview | null>(null);
+  const [pinTitle, setPinTitle] = useState("");
+  const [pinContent, setPinContent] = useState("");
+  const [memoryBusy, setMemoryBusy] = useState(false);
+
+  const loadMemory = async (sid: string) => {
+    try {
+      setMemoryOverview(await api.getSessionMemory(sid));
+    } catch {
+      // ignore quietly
+    }
+  };
 
   useEffect(() => {
     if (!sessionId) return;
@@ -162,6 +187,49 @@ export function ChatPage() {
     } finally {
       setSending(false);
     }
+  };
+
+  const handleOpenMemory = async () => {
+    if (!session) return;
+    setMemoryOpen(true);
+    await loadMemory(session.id);
+  };
+
+  const handlePinMemory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session || !pinContent.trim()) return;
+    setMemoryBusy(true);
+    try {
+      await api.pinSessionMemory(session.id, {
+        title: pinTitle.trim() || "Pinned Canon Note",
+        content: pinContent.trim(),
+      });
+      setPinTitle("");
+      setPinContent("");
+      await loadMemory(session.id);
+    } finally {
+      setMemoryBusy(false);
+    }
+  };
+
+  const handleConsolidateMemory = async () => {
+    if (!session) return;
+    setMemoryBusy(true);
+    setError("");
+    try {
+      await api.consolidateSessionMemory(session.id);
+      await loadMemory(session.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not consolidate memory yet.");
+    } finally {
+      setMemoryBusy(false);
+    }
+  };
+
+  const handleDeleteMemory = async (chunkId: string) => {
+    if (!session) return;
+    await api.deleteSessionMemory(session.id, chunkId);
+    await loadMemory(session.id);
   };
 
   const handleRegenerate = async () => {
@@ -294,6 +362,16 @@ export function ChatPage() {
               ))}
             </select>
           )}
+
+          <button
+            type="button"
+            onClick={handleOpenMemory}
+            title="Storyline RAG Memory & Pinned Canon"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0b0b12] px-2.5 py-1.5 text-xs font-semibold text-zinc-300 transition hover:border-violet-500/40 hover:text-white"
+          >
+            <Brain className="h-3.5 w-3.5 text-violet-300" />
+            Memory
+          </button>
         </div>
       </div>
 
@@ -454,6 +532,136 @@ export function ChatPage() {
           </button>
         </div>
       </form>
+
+      {/* RAG Memory & Continuity Drawer */}
+      {memoryOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm">
+          <div className="flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#12121c] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+              <div className="flex items-center gap-2">
+                <Brain className="h-5 w-5 text-violet-300" />
+                <div>
+                  <h2 className="text-sm font-extrabold text-white">Storyline Memory (RAG)</h2>
+                  <p className="text-[11px] text-zinc-400">
+                    Keeps plot continuity, book passages &amp; pinned canon consistent.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMemoryOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+              {/* Indexed Knowledge Stats */}
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-xl border border-white/10 bg-[#0b0b12] p-2.5">
+                  <p className="text-base font-extrabold text-amber-300">
+                    {memoryOverview?.story_chunks_count ?? 0}
+                  </p>
+                  <p className="text-[10px] text-zinc-400">Story Chunks</p>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-[#0b0b12] p-2.5">
+                  <p className="text-base font-extrabold text-violet-300">
+                    {memoryOverview?.character_chunks_count ?? 0}
+                  </p>
+                  <p className="text-[10px] text-zinc-400">Cast Lore</p>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-[#0b0b12] p-2.5">
+                  <p className="text-base font-extrabold text-emerald-300">
+                    {memoryOverview?.session_memories.length ?? 0}
+                  </p>
+                  <p className="text-[10px] text-zinc-400">Saved Recaps</p>
+                </div>
+              </div>
+
+              {/* Pin Canon Note */}
+              <form
+                onSubmit={handlePinMemory}
+                className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0c0c14] p-4"
+              >
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
+                  <Pin className="h-3.5 w-3.5 text-amber-300" />
+                  Pin a Canon Memory
+                </p>
+                <input
+                  value={pinTitle}
+                  onChange={(e) => setPinTitle(e.target.value)}
+                  placeholder="Label (e.g., Secret Alliance)"
+                  className="w-full rounded-lg border border-white/10 bg-[#12121c] px-3 py-1.5 text-xs text-white outline-none"
+                />
+                <textarea
+                  rows={2}
+                  required
+                  value={pinContent}
+                  onChange={(e) => setPinContent(e.target.value)}
+                  placeholder="Important plot fact or promise the AI should always remember..."
+                  className="w-full rounded-lg border border-white/10 bg-[#12121c] px-3 py-2 text-xs text-white outline-none"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={memoryBusy}
+                    onClick={handleConsolidateMemory}
+                    className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/10 disabled:opacity-50"
+                  >
+                    Summarize Recent Scene
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={memoryBusy || !pinContent.trim()}
+                    className="rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-violet-500 disabled:opacity-50"
+                  >
+                    Pin Memory
+                  </button>
+                </div>
+              </form>
+
+              {/* Saved Memories List */}
+              <div className="space-y-2.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  Active Continuity Memories
+                </p>
+                {!memoryOverview || memoryOverview.session_memories.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-white/10 p-4 text-center text-xs text-zinc-500">
+                    Memories auto-consolidate every 8 messages, or you can pin key plot facts above.
+                  </p>
+                ) : (
+                  memoryOverview.session_memories.map((m) => (
+                    <div
+                      key={m.id}
+                      className="rounded-xl border border-white/10 bg-[#0c0c14] p-3 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="font-bold text-white">{m.title}</span>
+                          <span className="ml-1.5 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300">
+                            {m.chunk_type === "pinned_note" ? "Pinned" : "Recap"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMemory(m.id)}
+                          className="text-zinc-500 hover:text-rose-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-zinc-300">
+                        {m.content}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

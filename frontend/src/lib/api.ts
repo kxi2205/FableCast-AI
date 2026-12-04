@@ -7,10 +7,13 @@ import type {
   ChatMessage,
   ChatSessionDetail,
   ChatSessionSummary,
+  ImportBookResponse,
+  MemoryChunk,
   NarrativeMode,
   PublishReview,
   RoleSlotType,
   SendMessageResponse,
+  SessionMemoryOverview,
   StoryCard,
   StoryChapter,
   StoryDetail,
@@ -148,6 +151,19 @@ export const api = {
     request<ChatMessage[]>(`/api/chats/${sessionId}/regenerate`, { method: "POST" }),
   deleteChat: (sessionId: string) => request<void>(`/api/chats/${sessionId}`, { method: "DELETE" }),
 
+  // RAG Memory Drawer
+  getSessionMemory: (sessionId: string) =>
+    request<SessionMemoryOverview>(`/api/chats/${sessionId}/memory`),
+  pinSessionMemory: (sessionId: string, body: { title: string; content: string }) =>
+    request<MemoryChunk>(`/api/chats/${sessionId}/memory`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  consolidateSessionMemory: (sessionId: string) =>
+    request<MemoryChunk>(`/api/chats/${sessionId}/memory/consolidate`, { method: "POST" }),
+  deleteSessionMemory: (sessionId: string, chunkId: string) =>
+    request<void>(`/api/chats/${sessionId}/memory/${chunkId}`, { method: "DELETE" }),
+
   // Stories, Chapters & Hybrid Cast Studio
   discoverStories: (params?: { q?: string; genre?: string; sort?: "popular" | "newest" }) => {
     const sp = new URLSearchParams();
@@ -259,4 +275,36 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ roles }),
     }),
+
+  importBook: async (params: {
+    file?: File | null;
+    pastedText?: string;
+    title?: string;
+    genre?: string;
+    synopsis?: string;
+    autoExtractCast?: boolean;
+  }): Promise<ImportBookResponse> => {
+    const token = getStoredToken();
+    const form = new FormData();
+    if (params.file) form.append("file", params.file);
+    if (params.pastedText) form.append("pasted_text", params.pastedText);
+    if (params.title) form.append("title", params.title);
+    form.append("genre", params.genre || "fantasy");
+    if (params.synopsis) form.append("synopsis", params.synopsis);
+    form.append("auto_extract_cast", String(params.autoExtractCast ?? true));
+
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch(`${API_BASE}/api/stories/import`, {
+      method: "POST",
+      headers,
+      body: form,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(data?.detail || `Import failed (${res.status})`);
+    }
+    return data as ImportBookResponse;
+  },
 };
