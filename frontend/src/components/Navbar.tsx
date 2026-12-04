@@ -10,7 +10,6 @@ import {
   MessageSquare,
   ScrollText,
   Search,
-  Sparkles,
   User as UserIcon,
   UserPlus,
   Users,
@@ -62,10 +61,12 @@ export function Navbar() {
       <header className="sticky top-0 z-40 border-b border-violet-500/15 bg-[#0d1021]/90 backdrop-blur-xl">
         <div className="flex h-14 items-center justify-between gap-2.5 px-3 sm:h-16 sm:gap-4 sm:px-6">
           {/* Brand Mark */}
-          <Link to="/" className="flex shrink-0 items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 via-purple-500 to-fuchsia-500 shadow-lg shadow-violet-500/35 sm:h-9 sm:w-9">
-              <Sparkles className="h-4 w-4 text-white sm:h-5 sm:w-5" />
-            </div>
+          <Link to="/" className="flex shrink-0 items-center gap-2.5">
+            <img
+              src="/logo.jpg"
+              alt={BRAND.name}
+              className="h-9 w-9 rounded-xl border border-violet-400/40 object-cover shadow-lg shadow-violet-500/30 sm:h-10 sm:w-10"
+            />
             <span className="hidden text-base font-extrabold tracking-tight text-white sm:block">
               {BRAND.name}
             </span>

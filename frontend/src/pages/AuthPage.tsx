@@ -1,4 +1,3 @@
-import { Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BRAND } from "../config/brand";
@@ -37,11 +36,13 @@ export function AuthPage() {
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md items-center px-4 py-12">
-      <div className="w-full rounded-3xl border border-white/10 bg-[#12121c] p-7 shadow-2xl">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-amber-400">
-            <Sparkles className="h-5 w-5 text-white" />
-          </div>
+      <div className="cosmic-card w-full rounded-3xl p-7 shadow-2xl">
+        <div className="flex items-center gap-3">
+          <img
+            src="/logo.jpg"
+            alt={BRAND.name}
+            className="h-12 w-12 rounded-2xl border border-violet-400/45 object-cover shadow-lg shadow-violet-500/30"
+          />
           <div>
             <h1 className="text-xl font-extrabold text-white">{BRAND.name}</h1>
             <p className="text-xs text-zinc-400">
