@@ -9,6 +9,7 @@ import type {
   ChatSessionSummary,
   ImportBookResponse,
   MemoryChunk,
+  MonetizationConfig,
   MyReactions,
   NarrativeMode,
   PublishedPlaythroughCard,
@@ -339,5 +340,21 @@ export const api = {
     request<ToggleReactionResponse>("/api/community/toggle", {
       method: "POST",
       body: JSON.stringify(body),
+    }),
+
+  // Monetization: Config, Reward Passes, Creator Boosts & Plus Tier
+  getMonetizationConfig: () => request<MonetizationConfig>("/api/monetization/config"),
+  claimRewardUnlock: () =>
+    request<{ reward_credits: number; message: string }>("/api/monetization/reward-unlock", {
+      method: "POST",
+    }),
+  boostCreation: (body: { target_type: "character" | "story"; target_id: string; hours?: number }) =>
+    request<{ target_type: string; target_id: string; featured_until: string; message: string }>(
+      "/api/monetization/boost",
+      { method: "POST", body: JSON.stringify(body) }
+    ),
+  togglePlusDemo: () =>
+    request<{ plan_tier: string; reward_credits: number }>("/api/monetization/toggle-plus-demo", {
+      method: "POST",
     }),
 };

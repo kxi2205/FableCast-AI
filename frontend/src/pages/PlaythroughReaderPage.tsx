@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { AdSlot } from "../components/AdSlot";
+import { BookAffiliateCard } from "../components/BookAffiliateCard";
 import { ChatBubble } from "../components/ChatBubble";
 import { useAuth } from "../context/AuthContext";
 import { useReactions } from "../context/ReactionsContext";
@@ -280,6 +282,14 @@ export function PlaythroughReaderPage() {
                 Chat with {item.character.name} →
               </Link>
             ) : null}
+            {item.story && (
+              <BookAffiliateCard
+                title={item.story.title}
+                affiliateUrl={item.story.book_affiliate_url}
+              />
+            )}
+
+            <AdSlot label="Public Reader Sponsor" />
           </div>
         </aside>
       </div>

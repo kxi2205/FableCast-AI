@@ -4,6 +4,7 @@ import {
   BookUp,
   Clapperboard,
   Feather,
+  Flame,
   Heart,
   Play,
   Users,
@@ -185,6 +186,12 @@ export function StoriesDiscoverPage() {
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
+                        {story.is_featured && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-2.5 py-0.5 text-[10px] font-extrabold text-white">
+                            <Flame className="h-3 w-3 text-amber-300" />
+                            Featured
+                          </span>
+                        )}
                         <span className="rounded-full border border-violet-400/30 bg-violet-500/15 px-2.5 py-0.5 text-[11px] font-bold capitalize text-violet-200">
                           {story.genre}
                         </span>

@@ -1,4 +1,4 @@
-import { Bookmark, Clapperboard, Heart, MessageCircle } from "lucide-react";
+import { Bookmark, Clapperboard, Flame, Heart, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -70,16 +70,24 @@ export function CharacterCard({ bot }: { bot: CharacterCardType }) {
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111326] via-transparent to-black/30" />
 
-        {/* Top-left Castable pill */}
-        {bot.allow_story_casting && (
-          <span
-            title="Can be cast into interactive stories"
-            className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-black/55 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 backdrop-blur-md"
-          >
-            <Clapperboard className="h-3 w-3" />
-            Castable
-          </span>
-        )}
+        {/* Top-left Featured / Castable pills */}
+        <div className="absolute left-2.5 top-2.5 flex flex-col gap-1">
+          {bot.is_featured && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-300/50 bg-gradient-to-r from-violet-600/90 to-fuchsia-600/90 px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-md backdrop-blur-md">
+              <Flame className="h-3 w-3 text-amber-300" />
+              Featured
+            </span>
+          )}
+          {bot.allow_story_casting && (
+            <span
+              title="Can be cast into interactive stories"
+              className="inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-black/55 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 backdrop-blur-md"
+            >
+              <Clapperboard className="h-3 w-3" />
+              Castable
+            </span>
+          )}
+        </div>
 
         {/* Top-right Heart & Bookmark */}
         <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">

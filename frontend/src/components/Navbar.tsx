@@ -4,6 +4,7 @@ import {
   BookUp,
   Clapperboard,
   Compass,
+  Crown,
   Feather,
   LogOut,
   Menu,
@@ -95,6 +96,17 @@ export function Navbar() {
 
           {/* Right User / Auth Controls */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <Link
+              to="/plus"
+              className={`hidden items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition sm:inline-flex ${
+                user?.plan_tier === "plus"
+                  ? "border-amber-400/50 bg-amber-400/15 text-amber-200"
+                  : "border-violet-400/30 bg-violet-500/15 text-violet-200 hover:border-amber-400/50 hover:text-amber-200"
+              }`}
+            >
+              <Crown className="h-3.5 w-3.5 text-amber-300" />
+              {user?.plan_tier === "plus" ? "Plus" : "Go Plus"}
+            </Link>
             {user ? (
               <>
                 <Link

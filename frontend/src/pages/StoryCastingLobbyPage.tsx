@@ -11,6 +11,9 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { AdSlot } from "../components/AdSlot";
+import { BookAffiliateCard } from "../components/BookAffiliateCard";
+import { RewardUnlockModal } from "../components/RewardUnlockModal";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
 import type {
@@ -70,6 +73,8 @@ export function StoryCastingLobbyPage() {
 
   const [loading, setLoading] = useState(true);
   const [launching, setLaunching] = useState(false);
+  const [rewardOpen, setRewardOpen] = useState(false);
+  const [rewardReason, setRewardReason] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -142,7 +147,13 @@ export function StoryCastingLobbyPage() {
       });
       navigate(`/chat/${session.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to start story playthrough.");
+      const msg = err instanceof Error ? err.message : "Failed to start story playthrough.";
+      if (msg.includes("REWARD_OR_PLUS_REQUIRED:")) {
+        setRewardReason(msg.split("REWARD_OR_PLUS_REQUIRED:")[1] || "");
+        setRewardOpen(true);
+      } else {
+        setError(msg);
+      }
     } finally {
       setLaunching(false);
     }
@@ -467,6 +478,20 @@ export function StoryCastingLobbyPage() {
           {error && <p className="text-xs text-rose-300">{error}</p>}
         </div>
       </div>
+
+      {/* Original Book Affiliate + Non-Intrusive Reader AdSlot */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <BookAffiliateCard title={story.title} affiliateUrl={story.book_affiliate_url} />
+        <AdSlot label="Story Page Sponsor" className={story.book_affiliate_url ? "" : "md:col-span-2"} />
+      </div>
+
+      {/* Reward Pass / Plus Unlock Modal for 3+ Recast Roles */}
+      <RewardUnlockModal
+        open={rewardOpen}
+        reason={rewardReason}
+        onClose={() => setRewardOpen(false)}
+        onUnlocked={() => void handleLaunchStory()}
+      />
 
       {/* Platform Bot Casting Picker Modal */}
       {pickingRole && (

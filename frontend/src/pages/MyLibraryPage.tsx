@@ -1,4 +1,4 @@
-import { Clapperboard, Edit3, Feather, MessageSquare, Plus, Trash2 } from "lucide-react";
+import { Clapperboard, Edit3, Feather, Flame, MessageSquare, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
@@ -15,6 +15,18 @@ export function MyLibraryPage() {
   const [stories, setStories] = useState<StoryCard[]>([]);
   const [chats, setChats] = useState<ChatSessionSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [boostMsg, setBoostMsg] = useState("");
+
+  const handleBoost = async (target_type: "character" | "story", target_id: string, name: string) => {
+    setBoostMsg("");
+    try {
+      const res = await api.boostCreation({ target_type, target_id, hours: 24 });
+      setBoostMsg(`"${name}" — ${res.message}`);
+      await load();
+    } catch (err) {
+      setBoostMsg(err instanceof Error ? err.message : "Could not boost right now.");
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -55,6 +67,11 @@ export function MyLibraryPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-10">
+      {boostMsg && (
+        <div className="rounded-2xl border border-amber-400/35 bg-amber-400/10 px-4 py-3 text-xs font-semibold text-amber-200">
+          {boostMsg}
+        </div>
+      )}
       {/* Recent Chats */}
       <section>
         <div className="flex items-center justify-between">
@@ -179,6 +196,16 @@ export function MyLibraryPage() {
                     {story.roles.length} roles • {story.chapter_count} ch
                   </span>
                   <div className="flex items-center gap-1.5">
+                    {story.status === "published" && (
+                      <button
+                        type="button"
+                        onClick={() => handleBoost("story", story.id, story.title)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20"
+                      >
+                        <Flame className="h-3 w-3" />
+                        {story.is_featured ? "Featured" : "Boost"}
+                      </button>
+                    )}
                     <Link
                       to={`/stories/edit/${story.id}`}
                       className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
@@ -252,6 +279,16 @@ export function MyLibraryPage() {
                 <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
                   <span className="text-xs text-zinc-500">{bot.chat_count} chats</span>
                   <div className="flex items-center gap-1.5">
+                    {bot.visibility === "public" && (
+                      <button
+                        type="button"
+                        onClick={() => handleBoost("character", bot.id, bot.name)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20"
+                      >
+                        <Flame className="h-3 w-3" />
+                        {bot.is_featured ? "Featured" : "Boost"}
+                      </button>
+                    )}
                     <Link
                       to={`/studio/edit/${bot.id}`}
                       className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"

@@ -10,6 +10,8 @@ export interface User {
   display_name: string;
   avatar_url: string;
   bio: string;
+  plan_tier: "free" | "plus" | string;
+  reward_credits: number;
   created_at: string;
 }
 
@@ -60,6 +62,8 @@ export interface CharacterCard {
   chat_count: number;
   cast_count: number;
   like_count: number;
+  is_featured?: boolean;
+  featured_until?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -127,6 +131,8 @@ export interface ChatStorySummary {
   title: string;
   genre: string;
   synopsis: string;
+  source_type?: string;
+  book_affiliate_url?: string;
   chapter_count: number;
 }
 
@@ -218,6 +224,9 @@ export interface StoryCard {
   status: "draft" | "published" | string;
   play_count: number;
   like_count: number;
+  is_featured?: boolean;
+  featured_until?: string | null;
+  book_affiliate_url?: string;
   chapter_count: number;
   roles: StoryRole[];
   created_at: string;
@@ -312,4 +321,20 @@ export interface ToggleReactionResponse {
   reaction_type: "like" | "bookmark";
   active: boolean;
   like_count?: number | null;
+}
+
+export interface MonetizationConfig {
+  adsense_client_id: string;
+  amazon_associate_tag: string;
+  plus_checkout_url: string;
+  boost_checkout_url: string;
+  allow_demo_billing: boolean;
+  free_limits: {
+    max_recast_roles: number;
+    max_personas: number;
+    max_pinned_memories: number;
+  };
+  plus_price_display: string;
+  plus_price_inr: string;
+  boost_price_display: string;
 }
