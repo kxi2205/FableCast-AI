@@ -131,13 +131,13 @@ export function StoriesDiscoverPage() {
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex w-full flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible">
           {GENRES.map((g) => (
             <button
               key={g}
               type="button"
               onClick={() => setGenre(g)}
-              className={`rounded-full px-3 py-1 text-xs font-semibold capitalize transition ${
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold capitalize transition ${
                 genre === g
                   ? "bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white"
                   : "border border-violet-400/20 bg-[#14172e] text-zinc-300 hover:border-violet-400/50"

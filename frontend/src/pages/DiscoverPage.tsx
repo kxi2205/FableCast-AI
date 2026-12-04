@@ -132,14 +132,14 @@ export function DiscoverPage() {
         </button>
       </div>
 
-      {/* Tag Filter Pills */}
-      <div className="mt-4 flex flex-wrap gap-2">
+      {/* Tag Filter Pills (horizontally swipeable on mobile) */}
+      <div className="mt-4 flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
         {QUICK_TAGS.map((tag) => (
           <button
             key={tag}
             type="button"
             onClick={() => setSelectedTag(tag)}
-            className={`rounded-full px-3.5 py-1 text-xs font-semibold capitalize transition ${
+            className={`shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold capitalize transition ${
               selectedTag === tag
                 ? "bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-600/30"
                 : "border border-violet-400/20 bg-[#14172e]/80 text-zinc-300 hover:border-violet-400/45 hover:text-white"

@@ -10,6 +10,7 @@ import {
   Pin,
   RefreshCw,
   Send,
+  SlidersHorizontal,
   Trash2,
   Users,
   X,
@@ -69,8 +70,9 @@ export function ChatPage() {
   const [pinContent, setPinContent] = useState("");
   const [memoryBusy, setMemoryBusy] = useState(false);
 
-  // Publish Playthrough Modal
+  // Publish Playthrough Modal & Mobile Scene Drawer
   const [publishOpen, setPublishOpen] = useState(false);
+  const [scenePanelOpen, setScenePanelOpen] = useState(false);
   const [pubTitle, setPubTitle] = useState("");
   const [pubSummary, setPubSummary] = useState("");
   const [publishing, setPublishing] = useState(false);
@@ -322,12 +324,12 @@ export function ChatPage() {
   };
 
   return (
-    <div className="mx-auto grid h-[calc(100vh-4rem)] max-w-[1440px] grid-cols-1 gap-4 px-3 py-3 lg:grid-cols-12 sm:px-5">
+    <div className="mx-auto grid h-[calc(100dvh-3.5rem-3.75rem)] max-w-[1440px] grid-cols-1 gap-3 px-2 py-2 sm:px-5 sm:py-3 md:h-[calc(100dvh-4rem)] lg:grid-cols-12 lg:gap-4">
       {/* Main Chat / Roleplay Column */}
-      <div className="cosmic-card flex min-h-0 flex-col overflow-hidden rounded-3xl lg:col-span-8 xl:col-span-9">
+      <div className="cosmic-card flex min-h-0 flex-col overflow-hidden rounded-2xl sm:rounded-3xl lg:col-span-8 xl:col-span-9">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-500/15 bg-[#12152a]/90 px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-2 border-b border-violet-500/15 bg-[#12152a]/90 px-3 py-2.5 sm:px-5 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <Link
               to={
                 isStory && session.story_id
@@ -336,7 +338,7 @@ export function ChatPage() {
                     ? `/characters/${session.character_id}`
                     : "/"
               }
-              className="rounded-xl border border-violet-400/20 bg-white/5 p-1.5 text-zinc-300 hover:border-violet-400/50 hover:text-white"
+              className="shrink-0 rounded-xl border border-violet-400/20 bg-white/5 p-1.5 text-zinc-300 hover:border-violet-400/50 hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
@@ -344,41 +346,53 @@ export function ChatPage() {
               <img
                 src={defaultAvatar}
                 alt={sceneTitle}
-                className="h-10 w-10 rounded-full border-2 border-violet-400/35 object-cover"
+                className="h-9 w-9 shrink-0 rounded-full border-2 border-violet-400/35 object-cover sm:h-10 sm:w-10"
               />
             )}
-            <div>
-              <h1 className="text-base font-extrabold text-white sm:text-lg">{sceneTitle}</h1>
-              <p className="line-clamp-1 text-xs text-zinc-400">
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-extrabold text-white sm:text-lg">{sceneTitle}</h1>
+              <p className="truncate text-[11px] text-zinc-400 sm:text-xs">
                 {isStory
-                  ? `${session.story?.genre?.toUpperCase() || "STORY"} • ${session.active_cast.length} Cast in Scene`
+                  ? `${session.story?.genre?.toUpperCase() || "STORY"} • ${session.active_cast.length} Cast`
                   : session.character?.tagline || "Interactive roleplay"}
               </p>
             </div>
           </div>
 
-          {/* Mobile / Quick Actions */}
-          <div className="flex items-center gap-2">
+          {/* Quick Actions (Mobile Scene/Cast + Memory + Publish) */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setScenePanelOpen(true)}
+              title="Scene, Cast & Mode Settings"
+              className="inline-flex items-center gap-1 rounded-xl border border-violet-400/25 bg-[#191d3a] p-2 text-xs font-semibold text-violet-100 hover:border-violet-400/60 lg:hidden"
+            >
+              <SlidersHorizontal className="h-4 w-4 text-violet-300" />
+            </button>
+
             <button
               type="button"
               onClick={() => setMemoryOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#191d3a] px-3 py-1.5 text-xs font-semibold text-violet-100 hover:border-violet-400/60"
+              title="Storyline RAG Memory"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#191d3a] p-2 text-xs font-semibold text-violet-100 hover:border-violet-400/60 sm:px-3 sm:py-1.5"
             >
-              <Brain className="h-3.5 w-3.5 text-violet-300" />
-              Memory
+              <Brain className="h-4 w-4 text-violet-300 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">Memory</span>
             </button>
 
             <button
               type="button"
               onClick={() => setPublishOpen(true)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
                 session.is_published
                   ? "border border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
                   : "cosmic-glow-btn text-white"
               }`}
             >
               <Globe className="h-3.5 w-3.5" />
-              {session.is_published ? "Published" : "Publish"}
+              <span className="hidden sm:inline">
+                {session.is_published ? "Published" : "Publish"}
+              </span>
             </button>
           </div>
         </div>
@@ -660,6 +674,102 @@ export function ChatPage() {
           </p>
         </div>
       </aside>
+
+      {/* Mobile Scene, Cast & Narrative Mode Drawer */}
+      {scenePanelOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm lg:hidden"
+          onClick={() => setScenePanelOpen(false)}
+        >
+          <div
+            className="flex h-full w-full max-w-sm flex-col overflow-y-auto border-l border-violet-500/25 bg-[#111428] p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-violet-500/15 pb-3">
+              <h2 className="text-sm font-extrabold text-white">Active Scene &amp; Cast</h2>
+              <button
+                type="button"
+                onClick={() => setScenePanelOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div>
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                Narrative Mode
+              </p>
+              <div className="space-y-1.5">
+                {MODE_OPTIONS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      void handleModeChange(m.id);
+                      setScenePanelOpen(false);
+                    }}
+                    className={`w-full rounded-xl border px-3 py-2 text-left transition ${
+                      session.narrative_mode === m.id
+                        ? "border-violet-400/60 bg-violet-500/20 text-white"
+                        : "border-white/10 bg-[#0e1022] text-zinc-400"
+                    }`}
+                  >
+                    <p className="text-xs font-bold">{m.label}</p>
+                    <p className="text-[10px] opacity-80">{m.hint}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {personas.length > 0 && (
+              <div>
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  Your Persona
+                </p>
+                <select
+                  value={session.user_persona_id || ""}
+                  onChange={(e) => handlePersonaChange(e.target.value)}
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0e1022] px-3 py-2 text-xs text-white outline-none"
+                >
+                  <option value="">Account ({user?.display_name})</option>
+                  {personas.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {isStory && session.active_cast.length > 0 && (
+              <div>
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  Cast in Room
+                </p>
+                <div className="space-y-2">
+                  {session.active_cast.map((c) => (
+                    <div
+                      key={c.role_id}
+                      className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#0e1022] p-2.5"
+                    >
+                      <img
+                        src={c.avatar_url}
+                        alt={c.active_name}
+                        className="h-8 w-8 rounded-full object-cover"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-white">{c.active_name}</p>
+                        <p className="truncate text-[10px] text-zinc-400">{c.role_name}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Publish Playthrough Modal */}
       {publishOpen && (

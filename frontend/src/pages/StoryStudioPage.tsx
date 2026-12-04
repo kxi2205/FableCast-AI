@@ -69,6 +69,7 @@ export function StoryStudioPage() {
   const [roleRecastable, setRoleRecastable] = useState(true);
 
   // Status & Modals
+  const [mobilePane, setMobilePane] = useState<"write" | "chapters" | "cast">("write");
   const [loading, setLoading] = useState(Boolean(id));
   const [saving, setSaving] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -448,10 +449,30 @@ export function StoryStudioPage() {
         </div>
       )}
 
+      {/* Mobile Studio Pane Tabs */}
+      <div className="mb-3 grid grid-cols-3 rounded-xl border border-violet-400/20 bg-[#12152c] p-1 lg:hidden">
+        {[
+          { id: "write" as const, label: "Write" },
+          { id: "chapters" as const, label: `Chapters (${story.chapters.length})` },
+          { id: "cast" as const, label: `Cast (${story.roles.length})` },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setMobilePane(t.id)}
+            className={`rounded-lg py-2 text-xs font-bold transition ${
+              mobilePane === t.id ? "bg-violet-600 text-white" : "text-zinc-400"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       {/* 3-Column Doc Workspace */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left: Chapters & Story Details */}
-        <aside className="space-y-4 lg:col-span-3">
+        <aside className={`${mobilePane === "chapters" ? "block" : "hidden"} space-y-4 lg:col-span-3 lg:block`}>
           <div className="rounded-2xl border border-white/10 bg-[#12121c] p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400">Chapters</h2>
@@ -538,7 +559,7 @@ export function StoryStudioPage() {
         </aside>
 
         {/* Center: Tiptap Rich Document Editor */}
-        <main className="space-y-3 lg:col-span-6">
+        <main className={`${mobilePane === "write" ? "block" : "hidden"} space-y-3 lg:col-span-6 lg:block`}>
           <input
             value={chapterTitle}
             onChange={(e) => setChapterTitle(e.target.value)}
@@ -568,7 +589,7 @@ export function StoryStudioPage() {
         </main>
 
         {/* Right: Live Cast & Roles Side Panel */}
-        <aside className="space-y-3 lg:col-span-3">
+        <aside className={`${mobilePane === "cast" ? "block" : "hidden"} space-y-3 lg:col-span-3 lg:block`}>
           <div className="rounded-2xl border border-white/10 bg-[#12121c] p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
