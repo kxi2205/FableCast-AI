@@ -1,19 +1,38 @@
-import { Clapperboard, Feather, MessageCircle } from "lucide-react";
+import { Clapperboard, Feather } from "lucide-react";
 import type { ChatMessage } from "../types";
 
 interface ChatBubbleProps {
   message: ChatMessage;
   characterAvatar: string;
   roleBadge?: string;
+  colorIndex?: number;
 }
 
+const SPEAKER_THEMES = [
+  {
+    pill: "bg-violet-500/25 border-violet-400/45 text-violet-100",
+    bubble: "border-violet-400/35 bg-[#181b34]/90",
+  },
+  {
+    pill: "bg-emerald-500/20 border-emerald-400/45 text-emerald-100",
+    bubble: "border-emerald-400/25 bg-[#151b30]/90",
+  },
+  {
+    pill: "bg-sky-500/20 border-sky-400/45 text-sky-100",
+    bubble: "border-sky-400/25 bg-[#151a32]/90",
+  },
+  {
+    pill: "bg-fuchsia-500/20 border-fuchsia-400/45 text-fuchsia-100",
+    bubble: "border-fuchsia-400/30 bg-[#1c1634]/90",
+  },
+];
+
 function renderClassicMarkdown(text: string) {
-  // Renders *actions* in soft amber italics while keeping spoken text crisp white
   const parts = text.split(/(\*[^*]+\*)/g);
   return parts.map((part, idx) => {
     if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
       return (
-        <em key={idx} className="font-editorial text-amber-200/85">
+        <em key={idx} className="font-editorial text-violet-200/85">
           {part.slice(1, -1)}
         </em>
       );
@@ -22,17 +41,25 @@ function renderClassicMarkdown(text: string) {
   });
 }
 
-export function ChatBubble({ message, characterAvatar, roleBadge }: ChatBubbleProps) {
-  // 1. Narrator / Plot & Action Continuation Bubble (centered literary scene card)
-  if (message.sender_type === "narrator" || (message.sender_type !== "user" && message.message_type === "narration")) {
+export function ChatBubble({
+  message,
+  characterAvatar,
+  roleBadge,
+  colorIndex = 0,
+}: ChatBubbleProps) {
+  // 1. Narrator / Plot & Action Continuation Bubble
+  if (
+    message.sender_type === "narrator" ||
+    (message.sender_type !== "user" && message.message_type === "narration")
+  ) {
     return (
       <div className="my-2 flex justify-center">
-        <div className="w-full max-w-2xl rounded-2xl border border-amber-400/20 bg-gradient-to-r from-amber-500/[0.06] via-[#14131e] to-violet-500/[0.05] px-5 py-3.5 shadow-sm">
-          <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-amber-300/85">
+        <div className="w-full max-w-2xl rounded-2xl border border-amber-300/25 bg-gradient-to-r from-amber-500/[0.08] via-[#151830]/95 to-violet-500/[0.08] px-5 py-3.5 shadow-md backdrop-blur-md">
+          <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-amber-300/90">
             <Clapperboard className="h-3 w-3" />
             Plot &amp; Scene Action
           </div>
-          <p className="font-editorial text-[15px] italic leading-relaxed text-zinc-200/95">
+          <p className="font-editorial text-[15.5px] italic leading-relaxed text-zinc-100/95">
             {message.content}
           </p>
         </div>
@@ -40,7 +67,7 @@ export function ChatBubble({ message, characterAvatar, roleBadge }: ChatBubblePr
     );
   }
 
-  // 2. User Message Bubble (supports Dialogue vs. User-Directed Plot Action)
+  // 2. User Message Bubble (Dialogue vs. User-Directed Plot Action)
   if (message.sender_type === "user") {
     const isUserNarration = message.message_type === "narration";
     return (
@@ -48,11 +75,11 @@ export function ChatBubble({ message, characterAvatar, roleBadge }: ChatBubblePr
         <div
           className={`max-w-[82%] rounded-2xl px-4 py-3 sm:max-w-[72%] ${
             isUserNarration
-              ? "border border-amber-400/30 bg-amber-500/10 text-amber-100"
-              : "bg-violet-600 text-white shadow-lg shadow-violet-900/30"
+              ? "border border-amber-400/35 bg-amber-500/15 text-amber-50 backdrop-blur-md"
+              : "bg-gradient-to-br from-violet-600 to-purple-600 text-white shadow-lg shadow-violet-900/35"
           }`}
         >
-          <div className="mb-1 flex items-center justify-end gap-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-80">
+          <div className="mb-1 flex items-center justify-end gap-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-85">
             {isUserNarration ? (
               <>
                 <Feather className="h-3 w-3 text-amber-300" />
@@ -76,29 +103,29 @@ export function ChatBubble({ message, characterAvatar, roleBadge }: ChatBubblePr
     );
   }
 
-  // 3. Character Speech Bubble (or Classic RP combined bubble)
+  // 3. Character Speech Bubble (color-coded pill matching mockup Image 2!)
   const isClassic = message.message_type === "classic_rp";
+  const theme = SPEAKER_THEMES[Math.abs(colorIndex) % SPEAKER_THEMES.length];
+
   return (
     <div className="flex items-start gap-3">
       <img
         src={characterAvatar}
         alt={message.speaker_name}
-        className="mt-0.5 h-9 w-9 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover"
+        className="mt-0.5 h-10 w-10 shrink-0 rounded-full border-2 border-violet-400/35 bg-zinc-900 object-cover shadow-md"
       />
-      <div className="max-w-[82%] sm:max-w-[74%]">
-        <div className="mb-1 flex items-center gap-2">
-          <span className="text-xs font-bold text-zinc-200">{message.speaker_name}</span>
-          {roleBadge && (
-            <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
-              {roleBadge}
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
-            <MessageCircle className="h-2.5 w-2.5" />
-            {isClassic ? "Roleplay" : "Dialogue"}
+      <div className="max-w-[84%] sm:max-w-[76%]">
+        <div className="mb-1.5 flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-bold ${theme.pill}`}
+          >
+            {message.speaker_name}
+            {roleBadge && <span className="opacity-75">({roleBadge})</span>}
           </span>
         </div>
-        <div className="rounded-2xl rounded-tl-sm border border-white/10 bg-[#151523] px-4 py-3 text-sm leading-relaxed text-zinc-100 shadow-md">
+        <div
+          className={`rounded-2xl rounded-tl-sm border px-4 py-3 text-sm leading-relaxed text-zinc-100 shadow-lg backdrop-blur-md ${theme.bubble}`}
+        >
           {isClassic ? (
             <p className="whitespace-pre-wrap">{renderClassicMarkdown(message.content)}</p>
           ) : (

@@ -1,9 +1,9 @@
-import { Clapperboard, Plus, Search, Sparkles } from "lucide-react";
+import { Clapperboard, Feather, Plus, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CharacterCard } from "../components/CharacterCard";
-import { BRAND } from "../config/brand";
 import { useAuth } from "../context/AuthContext";
+import { useReactions } from "../context/ReactionsContext";
 import { api } from "../lib/api";
 import type { CharacterCard as CharacterCardType } from "../types";
 
@@ -21,180 +21,167 @@ const QUICK_TAGS = [
 
 export function DiscoverPage() {
   const { user } = useAuth();
+  const { reactions } = useReactions();
+  const [searchParams] = useSearchParams();
+
   const [bots, setBots] = useState<CharacterCardType[]>([]);
   const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<"trending" | "newest" | "favorites">("trending");
   const [selectedTag, setSelectedTag] = useState("all");
   const [castableOnly, setCastableOnly] = useState(false);
-  const [sort, setSort] = useState<"popular" | "newest">("popular");
-  const [provider, setProvider] = useState<string>("");
 
-  useEffect(() => {
-    api
-      .health()
-      .then((h) => setProvider(h.active_llm_provider))
-      .catch(() => {});
-  }, []);
+  const query = searchParams.get("q") || "";
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    const timer = setTimeout(() => {
-      api
-        .discoverCharacters({
-          q: query.trim() || undefined,
-          tag: selectedTag === "all" ? undefined : selectedTag,
-          castable_only: castableOnly,
-          sort,
-        })
-        .then((list) => {
-          if (active) setBots(list);
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    }, 180);
+    api
+      .discoverCharacters({
+        q: query.trim() || undefined,
+        tag: selectedTag === "all" ? undefined : selectedTag,
+        castable_only: castableOnly,
+        sort: activeTab === "newest" ? "newest" : "popular",
+      })
+      .then((list) => {
+        if (active) setBots(list);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     return () => {
       active = false;
-      clearTimeout(timer);
     };
-  }, [query, selectedTag, castableOnly, sort]);
+  }, [query, selectedTag, castableOnly, activeTab]);
+
+  const favIds = new Set([...reactions.liked_characters, ...reactions.bookmarked_characters]);
+  const visibleBots =
+    activeTab === "favorites" ? bots.filter((b) => favIds.has(b.id)) : bots;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      {/* Hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#171329] via-[#12121e] to-[#1a1520] p-7 sm:p-10">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-violet-600/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-amber-500/10 blur-3xl" />
-
-        <div className="relative max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-violet-400/25 bg-violet-500/10 px-3 py-1 text-xs font-semibold text-violet-200">
-            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-            {BRAND.name} • Phase 1 Live
-            {provider && (
-              <span className="ml-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-zinc-200">
-                Engine: {provider}
-              </span>
-            )}
-          </div>
-
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
-            Build unforgettable AI characters.{" "}
-            <span className="bg-gradient-to-r from-violet-300 via-fuchsia-300 to-amber-200 bg-clip-text text-transparent">
-              Cast them into any story.
-            </span>
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      {/* Header Row */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-[11px] font-bold text-violet-200">
+            <Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />
+            Fablecast AI Universe
+          </span>
+          <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            Explore AI Characters &amp; Roleplay Worlds
           </h1>
-          <p className="mt-3.5 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-            Chat in clean separated speech &amp; plot-action bubbles—or take the director&apos;s chair
-            in User-Led Plot mode. Every castable bot you create today will be ready to drop into
-            interactive stories and imported novels.
+          <p className="mt-1 text-sm text-zinc-400">
+            Chat 1-on-1 in separated scene bubbles, or cast any character below into interactive
+            stories &amp; imported novels.
           </p>
-
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link
-              to={user ? "/studio/new" : "/auth"}
-              className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500"
-            >
-              <Plus className="h-4 w-4" />
-              Create Your Character Bot
-            </Link>
-            <Link
-              to={user ? "/personas" : "/auth"}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-semibold text-zinc-100 transition hover:bg-white/10"
-            >
-              Set Up Your Persona
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Search & Filters */}
-      <section className="mt-8 space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 max-w-xl">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search characters by name, vibe, or backstory..."
-              className="w-full rounded-xl border border-white/10 bg-[#12121c] py-2.5 pl-10 pr-4 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-violet-500/60"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCastableOnly((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-                castableOnly
-                  ? "border-amber-400/40 bg-amber-400/15 text-amber-200"
-                  : "border-white/10 bg-[#12121c] text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              <Clapperboard className="h-3.5 w-3.5" />
-              Story-Castable Only
-            </button>
-
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as "popular" | "newest")}
-              className="rounded-xl border border-white/10 bg-[#12121c] px-3 py-2 text-xs font-semibold text-zinc-200 outline-none focus:border-violet-500/60"
-            >
-              <option value="popular">Most Chatted</option>
-              <option value="newest">Newest</option>
-            </select>
-          </div>
         </div>
 
-        {/* Tag Chips */}
-        <div className="flex flex-wrap gap-2">
-          {QUICK_TAGS.map((tag) => (
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to="/stories"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/10 px-4 py-2.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400/20"
+          >
+            <Feather className="h-3.5 w-3.5" />
+            Recast a Story
+          </Link>
+          <Link
+            to={user ? "/studio/new" : "/auth"}
+            className="cosmic-glow-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white transition"
+          >
+            <Plus className="h-4 w-4" />
+            Create Character
+          </Link>
+        </div>
+      </div>
+
+      {/* Tabs + Castable Filter (matching mockup underlined tab bar) */}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-b border-violet-500/15 pb-3">
+        <div className="flex items-center gap-6">
+          {[
+            { id: "trending" as const, label: "Trending Now" },
+            { id: "newest" as const, label: "Newest" },
+            { id: "favorites" as const, label: "My Favorites" },
+          ].map((t) => (
             <button
-              key={tag}
+              key={t.id}
               type="button"
-              onClick={() => setSelectedTag(tag)}
-              className={`rounded-full px-3.5 py-1 text-xs font-medium capitalize transition ${
-                selectedTag === tag
-                  ? "bg-violet-600 text-white"
-                  : "border border-white/10 bg-[#12121c] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+              onClick={() => setActiveTab(t.id)}
+              className={`relative pb-2 text-sm font-bold transition ${
+                activeTab === t.id ? "text-white" : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              {tag === "all" ? "All Characters" : `#${tag}`}
+              {t.label}
+              {activeTab === t.id && (
+                <span className="absolute bottom-[-13px] left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 shadow-[0_0_10px_#a855f7]" />
+              )}
             </button>
           ))}
         </div>
-      </section>
 
-      {/* Grid */}
+        <button
+          type="button"
+          onClick={() => setCastableOnly((v) => !v)}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+            castableOnly
+              ? "border-amber-400/50 bg-amber-400/15 text-amber-200"
+              : "border-violet-400/20 bg-[#14172e] text-zinc-300 hover:border-violet-400/45"
+          }`}
+        >
+          <Clapperboard className="h-3.5 w-3.5" />
+          Story-Castable Only
+        </button>
+      </div>
+
+      {/* Tag Filter Pills */}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {QUICK_TAGS.map((tag) => (
+          <button
+            key={tag}
+            type="button"
+            onClick={() => setSelectedTag(tag)}
+            className={`rounded-full px-3.5 py-1 text-xs font-semibold capitalize transition ${
+              selectedTag === tag
+                ? "bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-600/30"
+                : "border border-violet-400/20 bg-[#14172e]/80 text-zinc-300 hover:border-violet-400/45 hover:text-white"
+            }`}
+          >
+            {tag === "all" ? "All Genres" : tag}
+          </button>
+        ))}
+        {query && (
+          <span className="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-200">
+            Search: &ldquo;{query}&rdquo;
+          </span>
+        )}
+      </div>
+
+      {/* 4-Column Visual Artwork Grid (matching mockup density!) */}
       <section className="mt-6">
         {loading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
-                className="h-56 animate-pulse rounded-2xl border border-white/5 bg-[#12121c]"
+                className="h-72 animate-pulse rounded-2xl border border-violet-500/15 bg-[#14172e]/70"
               />
             ))}
           </div>
-        ) : bots.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-12 text-center">
-            <p className="text-base font-semibold text-zinc-200">No characters match your filter.</p>
-            <p className="mt-1 text-sm text-zinc-500">
-              Try another search term, or create the very first character for this vibe.
+        ) : visibleBots.length === 0 ? (
+          <div className="cosmic-card rounded-3xl p-12 text-center">
+            <p className="text-base font-bold text-white">
+              {activeTab === "favorites"
+                ? "No favorite characters yet."
+                : "No characters match your filter."}
             </p>
-            <Link
-              to={user ? "/studio/new" : "/auth"}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500"
-            >
-              <Plus className="h-4 w-4" />
-              Create Character
-            </Link>
+            <p className="mt-1 text-sm text-zinc-400">
+              {activeTab === "favorites"
+                ? "Tap the heart or bookmark icon on any character card to build your favorites shelf."
+                : "Try another tag or create a brand-new character bot."}
+            </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {bots.map((bot) => (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {visibleBots.map((bot) => (
               <CharacterCard key={bot.id} bot={bot} />
             ))}
           </div>

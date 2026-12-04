@@ -59,6 +59,7 @@ export interface CharacterCard {
   allow_story_casting: boolean;
   chat_count: number;
   cast_count: number;
+  like_count: number;
   created_at: string;
   updated_at: string;
 }
@@ -154,6 +155,9 @@ export interface ChatSessionSummary {
   title: string;
   greeting_index: number;
   current_chapter_index: number;
+  is_published: boolean;
+  published_title: string;
+  published_summary: string;
   created_at: string;
   updated_at: string;
   last_message_preview: string;
@@ -213,6 +217,7 @@ export interface StoryCard {
   source_type: string;
   status: "draft" | "published" | string;
   play_count: number;
+  like_count: number;
   chapter_count: number;
   roles: StoryRole[];
   created_at: string;
@@ -266,4 +271,45 @@ export interface SessionMemoryOverview {
   story_chunks_count: number;
   character_chunks_count: number;
   session_memories: MemoryChunk[];
+}
+
+export interface CastCredit extends ActiveCastMember {
+  bot_creator_username?: string | null;
+}
+
+export interface PublishedPlaythroughCard {
+  id: string;
+  mode: string;
+  narrative_mode: NarrativeMode;
+  published_title: string;
+  published_summary: string;
+  published_at?: string | null;
+  author?: CreatorSummary | null;
+  story?: ChatStorySummary | null;
+  character?: ChatCharacterSummary | null;
+  cast_credits: CastCredit[];
+  message_count: number;
+  view_count: number;
+  like_count: number;
+}
+
+export interface PublishedPlaythroughDetail extends PublishedPlaythroughCard {
+  messages: ChatMessage[];
+}
+
+export interface MyReactions {
+  liked_characters: string[];
+  bookmarked_characters: string[];
+  liked_stories: string[];
+  bookmarked_stories: string[];
+  liked_playthroughs: string[];
+  bookmarked_playthroughs: string[];
+}
+
+export interface ToggleReactionResponse {
+  target_type: "character" | "story" | "playthrough";
+  target_id: string;
+  reaction_type: "like" | "bookmark";
+  active: boolean;
+  like_count?: number | null;
 }

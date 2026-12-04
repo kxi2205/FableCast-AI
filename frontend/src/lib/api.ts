@@ -9,7 +9,10 @@ import type {
   ChatSessionSummary,
   ImportBookResponse,
   MemoryChunk,
+  MyReactions,
   NarrativeMode,
+  PublishedPlaythroughCard,
+  PublishedPlaythroughDetail,
   PublishReview,
   RoleSlotType,
   SendMessageResponse,
@@ -18,6 +21,7 @@ import type {
   StoryChapter,
   StoryDetail,
   StoryRole,
+  ToggleReactionResponse,
   User,
   UserPersona,
 } from "../types";
@@ -307,4 +311,33 @@ export const api = {
     }
     return data as ImportBookResponse;
   },
+
+  // Phase 4: Publish Playthroughs, Public Reader & Community Likes/Bookmarks
+  publishPlaythrough: (sessionId: string, body: { published_title: string; published_summary?: string }) =>
+    request<PublishedPlaythroughCard>(`/api/chats/${sessionId}/publish`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  unpublishPlaythrough: (sessionId: string) =>
+    request<void>(`/api/chats/${sessionId}/unpublish`, { method: "POST" }),
+  listPlaythroughs: (params?: { q?: string; mode?: "all" | "story_playthrough" | "character_chat"; sort?: "popular" | "newest" }) => {
+    const sp = new URLSearchParams();
+    if (params?.q) sp.set("q", params.q);
+    if (params?.mode && params.mode !== "all") sp.set("mode", params.mode);
+    if (params?.sort) sp.set("sort", params.sort);
+    const qs = sp.toString();
+    return request<PublishedPlaythroughCard[]>(`/api/playthroughs${qs ? `?${qs}` : ""}`);
+  },
+  getPlaythrough: (sessionId: string) =>
+    request<PublishedPlaythroughDetail>(`/api/playthroughs/${sessionId}`),
+  getMyReactions: () => request<MyReactions>("/api/community/mine"),
+  toggleReaction: (body: {
+    target_type: "character" | "story" | "playthrough";
+    target_id: string;
+    reaction_type: "like" | "bookmark";
+  }) =>
+    request<ToggleReactionResponse>("/api/community/toggle", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 };

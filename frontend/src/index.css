@@ -3,13 +3,46 @@
 @layer base {
   body {
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-    background-color: #09090f;
-    color: #f4f4f5;
+    background-color: #0b0d1a;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 20% -10%, rgba(124, 58, 237, 0.16), transparent 60%),
+      radial-gradient(ellipse 60% 45% at 85% 15%, rgba(168, 85, 247, 0.12), transparent 55%),
+      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(56, 189, 248, 0.06), transparent 60%);
+    background-attachment: fixed;
+    color: #f4f4fb;
   }
 }
 
 .font-editorial {
   font-family: "Newsreader", Georgia, Cambria, serif;
+}
+
+/* Cosmic Glassmorphic Card Surface */
+.cosmic-card {
+  background: linear-gradient(160deg, rgba(24, 27, 52, 0.88), rgba(16, 18, 36, 0.92));
+  border: 1px solid rgba(139, 92, 246, 0.22);
+  box-shadow: 0 8px 30px rgba(4, 6, 18, 0.45);
+  backdrop-filter: blur(14px);
+}
+
+.cosmic-card-hover {
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cosmic-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: rgba(167, 139, 250, 0.55);
+  box-shadow: 0 10px 32px rgba(124, 58, 237, 0.22);
+}
+
+.cosmic-glow-btn {
+  background: linear-gradient(135deg, #7c3aed 0%, #9333ea 55%, #a855f7 100%);
+  box-shadow: 0 4px 18px rgba(139, 92, 246, 0.38);
+}
+
+.cosmic-glow-btn:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 6px 24px rgba(139, 92, 246, 0.5);
 }
 
 /* Tiptap rich manuscript typography */
@@ -26,25 +59,25 @@
   color: #f4f4f5;
 }
 .tiptap-doc blockquote {
-  border-left: 3px solid rgba(167, 139, 250, 0.55);
+  border-left: 3px solid rgba(167, 139, 250, 0.65);
   padding-left: 1rem;
   font-style: italic;
-  color: #d4d4d8;
+  color: #d4d4e8;
 }
 .tiptap-doc hr {
   border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid rgba(139, 92, 246, 0.22);
   margin: 1.5rem 0;
 }
 .tiptap-doc p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
-  color: #52525b;
+  color: #64688a;
   pointer-events: none;
   height: 0;
 }
 
-/* Subtle custom scrollbars for chat & sidebars */
+/* Custom sleek scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -53,9 +86,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(139, 92, 246, 0.28);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(167, 139, 250, 0.5);
 }

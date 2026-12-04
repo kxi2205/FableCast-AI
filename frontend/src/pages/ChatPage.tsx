@@ -1,13 +1,17 @@
 import {
   ArrowLeft,
   Brain,
+  CheckCircle2,
   Clapperboard,
+  ExternalLink,
   Feather,
+  Globe,
   MessageCircle,
   Pin,
   RefreshCw,
   Send,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -58,12 +62,18 @@ export function ChatPage() {
   const [providerUsed, setProviderUsed] = useState("");
   const [error, setError] = useState("");
 
-  // RAG Memory Drawer state
+  // RAG Memory Drawer & Live Preview
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [memoryOverview, setMemoryOverview] = useState<SessionMemoryOverview | null>(null);
   const [pinTitle, setPinTitle] = useState("");
   const [pinContent, setPinContent] = useState("");
   const [memoryBusy, setMemoryBusy] = useState(false);
+
+  // Publish Playthrough Modal
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [pubTitle, setPubTitle] = useState("");
+  const [pubSummary, setPubSummary] = useState("");
+  const [publishing, setPublishing] = useState(false);
 
   const loadMemory = async (sid: string) => {
     try {
@@ -82,6 +92,9 @@ export function ChatPage() {
         setSession(data);
         setProviderUsed(data.active_provider);
         setUserInputType(data.narrative_mode === "classic_rp" ? "classic_rp" : "speech");
+        setPubTitle(data.published_title || data.title);
+        setPubSummary(data.published_summary || "");
+        void loadMemory(data.id);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Chat not found."))
       .finally(() => setLoading(false));
@@ -142,17 +155,12 @@ export function ChatPage() {
       created_at: new Date().toISOString(),
     };
 
-    // Show user's message immediately before waiting for the reply
+    // Instant optimistic display before reply arrives
     setInput("");
     setError("");
     setSending(true);
     setSession((prev) =>
-      prev
-        ? {
-            ...prev,
-            messages: [...prev.messages, optimisticUserMsg],
-          }
-        : prev
+      prev ? { ...prev, messages: [...prev.messages, optimisticUserMsg] } : prev
     );
 
     try {
@@ -173,26 +181,16 @@ export function ChatPage() {
             }
           : prev
       );
+      void loadMemory(session.id);
     } catch (err) {
       setSession((prev) =>
-        prev
-          ? {
-              ...prev,
-              messages: prev.messages.filter((m) => m.id !== tempId),
-            }
-          : prev
+        prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== tempId) } : prev
       );
       setInput(text);
       setError(err instanceof Error ? err.message : "Failed to send message.");
     } finally {
       setSending(false);
     }
-  };
-
-  const handleOpenMemory = async () => {
-    if (!session) return;
-    setMemoryOpen(true);
-    await loadMemory(session.id);
   };
 
   const handlePinMemory = async (e: React.FormEvent) => {
@@ -237,21 +235,44 @@ export function ChatPage() {
     setRegenerating(true);
     setError("");
     try {
-      const freshBlocks = await api.regenerateTurn(session.id);
-      const refreshed = await api.getChat(session.id);
-      setSession(refreshed);
-      if (freshBlocks.length === 0) return;
+      await api.regenerateTurn(session.id);
+      setSession(await api.getChat(session.id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not regenerate reply.");
+      setError(err instanceof Error ? err.message : "Could not retry response.");
     } finally {
       setRegenerating(false);
     }
   };
 
+  const handlePublish = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session || !pubTitle.trim()) return;
+    setPublishing(true);
+    setError("");
+    try {
+      await api.publishPlaythrough(session.id, {
+        published_title: pubTitle.trim(),
+        published_summary: pubSummary.trim(),
+      });
+      setSession(await api.getChat(session.id));
+      setPublishOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not publish playthrough.");
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const handleUnpublish = async () => {
+    if (!session) return;
+    await api.unpublishPlaythrough(session.id);
+    setSession(await api.getChat(session.id));
+  };
+
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12">
-        <div className="h-[70vh] animate-pulse rounded-3xl bg-[#12121c]" />
+      <div className="mx-auto max-w-6xl px-4 py-8">
+        <div className="h-[75vh] animate-pulse rounded-3xl bg-[#14172e]/70" />
       </div>
     );
   }
@@ -260,7 +281,7 @@ export function ChatPage() {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <p className="text-lg font-bold text-white">{error || "Chat not found"}</p>
-        <Link to="/" className="mt-3 inline-block text-sm text-violet-400 hover:underline">
+        <Link to="/" className="mt-3 inline-block text-sm text-violet-300 hover:underline">
           ← Back to Discover
         </Link>
       </div>
@@ -268,276 +289,468 @@ export function ChatPage() {
   }
 
   const isStory = session.mode === "story_playthrough";
-  const charName = isStory ? session.story?.title || session.title : session.character?.name || "Character";
+  const sceneTitle = isStory
+    ? session.story?.title || session.title
+    : session.character?.name || "Character";
   const defaultAvatar =
     session.character?.avatar_url ||
-    `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(charName)}&backgroundColor=1e1b4b`;
-  const castByRole = new Map(session.active_cast.map((c) => [c.role_id, c]));
-  const castByName = new Map(session.active_cast.map((c) => [c.active_name.toLowerCase(), c]));
+    `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(sceneTitle)}&backgroundColor=1e1b4b`;
+
+  const castByRole = new Map(session.active_cast.map((c, idx) => [c.role_id, { c, idx }]));
+  const castByName = new Map(
+    session.active_cast.map((c, idx) => [c.active_name.toLowerCase(), { c, idx }])
+  );
   const hasUserMessages = session.messages.some((m) => m.sender_type === "user");
 
   const resolveMessageActor = (msg: ChatMessage) => {
-    if (!isStory) return { avatar: defaultAvatar, roleBadge: undefined };
-    const member =
+    if (!isStory) return { avatar: defaultAvatar, roleBadge: undefined, colorIndex: 0 };
+    const hit =
       (msg.role_id ? castByRole.get(msg.role_id) : undefined) ||
       castByName.get(msg.speaker_name.toLowerCase());
-    if (member) {
+    if (hit) {
       return {
-        avatar: member.avatar_url,
-        roleBadge: member.role_name,
+        avatar: hit.c.avatar_url,
+        roleBadge: hit.c.role_name,
+        colorIndex: hit.idx,
       };
     }
     return {
       avatar: `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(msg.speaker_name)}&backgroundColor=1e1b4b`,
       roleBadge: undefined,
+      colorIndex: 0,
     };
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-4rem)] max-w-5xl flex-col px-2 py-3 sm:px-6 sm:py-4">
-      {/* Chat Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-3xl border border-white/10 bg-[#12121c] px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-3">
-          <Link
-            to={
-              isStory && session.story_id
-                ? `/stories/${session.story_id}`
-                : session.character_id
-                  ? `/characters/${session.character_id}`
-                  : "/"
-            }
-            className="rounded-lg border border-white/10 p-1.5 text-zinc-400 hover:bg-white/5 hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-          {!isStory && (
-            <img
-              src={defaultAvatar}
-              alt={charName}
-              className="h-10 w-10 rounded-xl border border-white/10 bg-zinc-900 object-cover"
-            />
-          )}
-          <div>
-            <h1 className="text-sm font-bold text-white sm:text-base">{charName}</h1>
-            <p className="line-clamp-1 text-xs text-zinc-400">
-              {isStory
-                ? `${session.story?.genre?.toUpperCase() || "STORY"} • ${session.active_cast.length} cast roles`
-                : session.character?.tagline || "Interactive roleplay session"}
-            </p>
+    <div className="mx-auto grid h-[calc(100vh-4rem)] max-w-[1440px] grid-cols-1 gap-4 px-3 py-3 lg:grid-cols-12 sm:px-5">
+      {/* Main Chat / Roleplay Column */}
+      <div className="cosmic-card flex min-h-0 flex-col overflow-hidden rounded-3xl lg:col-span-8 xl:col-span-9">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-500/15 bg-[#12152a]/90 px-4 py-3 sm:px-5">
+          <div className="flex items-center gap-3">
+            <Link
+              to={
+                isStory && session.story_id
+                  ? `/stories/${session.story_id}`
+                  : session.character_id
+                    ? `/characters/${session.character_id}`
+                    : "/"
+              }
+              className="rounded-xl border border-violet-400/20 bg-white/5 p-1.5 text-zinc-300 hover:border-violet-400/50 hover:text-white"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            {!isStory && (
+              <img
+                src={defaultAvatar}
+                alt={sceneTitle}
+                className="h-10 w-10 rounded-full border-2 border-violet-400/35 object-cover"
+              />
+            )}
+            <div>
+              <h1 className="text-base font-extrabold text-white sm:text-lg">{sceneTitle}</h1>
+              <p className="line-clamp-1 text-xs text-zinc-400">
+                {isStory
+                  ? `${session.story?.genre?.toUpperCase() || "STORY"} • ${session.active_cast.length} Cast in Scene`
+                  : session.character?.tagline || "Interactive roleplay"}
+              </p>
+            </div>
+          </div>
+
+          {/* Mobile / Quick Actions */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMemoryOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#191d3a] px-3 py-1.5 text-xs font-semibold text-violet-100 hover:border-violet-400/60"
+            >
+              <Brain className="h-3.5 w-3.5 text-violet-300" />
+              Memory
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPublishOpen(true)}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                session.is_published
+                  ? "border border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                  : "cosmic-glow-btn text-white"
+              }`}
+            >
+              <Globe className="h-3.5 w-3.5" />
+              {session.is_published ? "Published" : "Publish"}
+            </button>
           </div>
         </div>
 
-        {/* Live Narrative Mode & Persona Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-white/10 bg-[#0b0b12] p-1">
+        {/* Demo Mode Info Strip (only shown if no live API key) */}
+        {(providerUsed === "demo" || session.active_provider === "demo") && (
+          <div className="border-b border-amber-400/20 bg-amber-500/10 px-4 py-1.5 text-center text-[11px] text-amber-200">
+            Running in <strong>Demo Engine</strong>. Add a free{" "}
+            <code className="rounded bg-black/30 px-1">GEMINI_API_KEY</code> or{" "}
+            <code className="rounded bg-black/30 px-1">GROQ_API_KEY</code> in{" "}
+            <code className="rounded bg-black/30 px-1">backend/.env</code> for live AI responses.
+          </div>
+        )}
+
+        {/* Messages Feed */}
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
+          {session.messages.map((msg) => {
+            const actor = resolveMessageActor(msg);
+            return (
+              <ChatBubble
+                key={msg.id}
+                message={msg}
+                characterAvatar={actor.avatar}
+                roleBadge={actor.roleBadge}
+                colorIndex={actor.colorIndex}
+              />
+            );
+          })}
+
+          {sending && (
+            <div className="flex items-center gap-3" aria-label="Typing">
+              {!isStory && (
+                <img
+                  src={defaultAvatar}
+                  alt={sceneTitle}
+                  className="h-10 w-10 shrink-0 rounded-full border-2 border-violet-400/35 object-cover"
+                />
+              )}
+              <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-violet-400/25 bg-[#181b34]/90 px-4 py-3.5">
+                <span className="h-2 w-2 animate-bounce rounded-full bg-violet-300 [animation-delay:-0.3s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-violet-300 [animation-delay:-0.15s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-violet-300" />
+              </div>
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        {/* Composer */}
+        <form
+          onSubmit={handleSend}
+          className="border-t border-violet-500/15 bg-[#111428]/95 p-3 sm:p-4"
+        >
+          {error && (
+            <div className="mb-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+              {error}
+            </div>
+          )}
+
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            {session.narrative_mode !== "classic_rp" ? (
+              <div className="inline-flex items-center gap-1 rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setUserInputType("speech")}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold transition ${
+                    userInputType === "speech"
+                      ? "bg-violet-600 text-white"
+                      : "text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  <MessageCircle className="h-3 w-3" />
+                  Speak Dialogue
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUserInputType("narration")}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold transition ${
+                    userInputType === "narration"
+                      ? "bg-amber-500/25 text-amber-200"
+                      : "text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  <Feather className="h-3 w-3" />
+                  Direct Plot / Action
+                </button>
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                <Clapperboard className="h-3.5 w-3.5 text-amber-300" />
+                Wrap actions in *asterisks* and dialogue normally
+              </span>
+            )}
+
+            {hasUserMessages && (
+              <button
+                type="button"
+                onClick={handleRegenerate}
+                disabled={regenerating || sending}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#191d3a] px-3 py-1 text-[11px] font-semibold text-violet-200 transition hover:border-violet-400/60 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3 w-3 ${regenerating ? "animate-spin" : ""}`} />
+                Retry Response
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-end gap-2.5">
+            <textarea
+              rows={2}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void handleSend(e);
+                }
+              }}
+              placeholder={
+                session.narrative_mode === "classic_rp"
+                  ? `Write *actions* and dialogue... (Enter to send)`
+                  : userInputType === "narration"
+                    ? `Direct the next plot or scene beat...`
+                    : `Say something in-character... (Enter to send, Shift+Enter for new line)`
+              }
+              className="max-h-36 flex-1 resize-none rounded-2xl border border-violet-400/25 bg-[#0c0e1e] px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-violet-400/70"
+            />
+            <button
+              type="submit"
+              disabled={!input.trim() || sending}
+              className="cosmic-glow-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white transition disabled:opacity-40"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Right "Active Scene & Cast" Sidebar (Directly inspired by mockup Image 2!) */}
+      <aside className="cosmic-card hidden min-h-0 flex-col overflow-y-auto rounded-3xl p-4 lg:col-span-4 lg:flex xl:col-span-3 space-y-4">
+        <div className="flex items-center justify-between border-b border-violet-500/15 pb-3">
+          <h2 className="text-sm font-extrabold text-white">Active Scene &amp; Cast</h2>
+          {session.is_published && (
+            <Link
+              to={`/playthroughs/${session.id}`}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 hover:underline"
+            >
+              View Live
+              <ExternalLink className="h-3 w-3" />
+            </Link>
+          )}
+        </div>
+
+        {/* Active Scene Atmospheric Card */}
+        <div className="relative overflow-hidden rounded-2xl border border-violet-400/30 bg-gradient-to-br from-violet-900/50 via-[#151833] to-fuchsia-950/50 p-4">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-violet-300">
+            Active Scene
+          </span>
+          <h3 className="mt-1 text-sm font-extrabold text-white">{sceneTitle}</h3>
+          <p className="mt-1 line-clamp-2 text-xs text-zinc-300/90">
+            {isStory
+              ? session.story?.synopsis
+              : session.character?.tagline || "1-on-1 character roleplay"}
+          </p>
+        </div>
+
+        {/* Cast in Room */}
+        <div>
+          <p className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+            <Users className="h-3.5 w-3.5 text-violet-300" />
+            Cast in Room
+          </p>
+          <div className="space-y-2">
+            {isStory ? (
+              session.active_cast.map((c) => (
+                <div
+                  key={c.role_id}
+                  className={`flex items-center gap-2.5 rounded-xl border p-2.5 ${
+                    c.is_recast
+                      ? "border-amber-400/35 bg-amber-400/[0.07]"
+                      : c.is_user_role
+                        ? "border-violet-400/45 bg-violet-500/15"
+                        : "border-white/10 bg-[#0e1022]"
+                  }`}
+                >
+                  <img
+                    src={c.avatar_url}
+                    alt={c.active_name}
+                    className="h-9 w-9 rounded-full border border-white/15 object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-white">{c.active_name}</p>
+                    <p className="truncate text-[10px] text-zinc-400">
+                      {c.role_name}
+                      {c.is_recast ? " • Recast Bot" : c.is_user_role ? " • You" : " • Default"}
+                    </p>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="flex items-center gap-2.5 rounded-xl border border-violet-400/30 bg-[#0e1022] p-2.5">
+                <img
+                  src={defaultAvatar}
+                  alt={sceneTitle}
+                  className="h-9 w-9 rounded-full border border-violet-400/35 object-cover"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-white">{sceneTitle}</p>
+                  <p className="text-[10px] text-emerald-300">● Active in Scene</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Narrative Control Mode */}
+        <div>
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+            Narrative Mode
+          </p>
+          <div className="space-y-1.5">
             {MODE_OPTIONS.map((m) => (
               <button
                 key={m.id}
                 type="button"
-                title={m.hint}
                 onClick={() => handleModeChange(m.id)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`w-full rounded-xl border px-3 py-2 text-left transition ${
                   session.narrative_mode === m.id
-                    ? "bg-violet-600 text-white"
-                    : "text-zinc-400 hover:text-zinc-100"
+                    ? "border-violet-400/60 bg-violet-500/20 text-white"
+                    : "border-white/10 bg-[#0e1022] text-zinc-400 hover:border-violet-400/30 hover:text-zinc-200"
                 }`}
               >
-                {m.label}
+                <p className="text-xs font-bold">{m.label}</p>
+                <p className="text-[10px] opacity-80">{m.hint}</p>
               </button>
             ))}
           </div>
+        </div>
 
-          {personas.length > 0 && (
+        {/* Active Persona Picker */}
+        {personas.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+              Your Persona
+            </p>
             <select
               value={session.user_persona_id || ""}
               onChange={(e) => handlePersonaChange(e.target.value)}
-              title="Active User Persona"
-              className="rounded-xl border border-white/10 bg-[#0b0b12] px-2.5 py-1.5 text-xs text-zinc-200 outline-none"
+              className="w-full rounded-xl border border-violet-400/25 bg-[#0e1022] px-3 py-2 text-xs text-white outline-none"
             >
-              <option value="">As {user?.display_name}</option>
+              <option value="">Account ({user?.display_name})</option>
               {personas.map((p) => (
                 <option key={p.id} value={p.id}>
-                  As {p.name}
+                  {p.name}
                 </option>
               ))}
             </select>
-          )}
-
-          <button
-            type="button"
-            onClick={handleOpenMemory}
-            title="Storyline RAG Memory & Pinned Canon"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0b0b12] px-2.5 py-1.5 text-xs font-semibold text-zinc-300 transition hover:border-violet-500/40 hover:text-white"
-          >
-            <Brain className="h-3.5 w-3.5 text-violet-300" />
-            Memory
-          </button>
-        </div>
-      </div>
-
-      {/* Provider Info Strip when in Demo Mode */}
-      {(providerUsed === "demo" || session.active_provider === "demo") && (
-        <div className="border-x border-white/10 bg-amber-500/[0.08] px-4 py-1.5 text-center text-[11px] text-amber-200/90">
-          Running in <strong>Demo Engine</strong> (free offline preview). Add a free{" "}
-          <code className="rounded bg-black/30 px-1">GEMINI_API_KEY</code> or{" "}
-          <code className="rounded bg-black/30 px-1">GROQ_API_KEY</code> in{" "}
-          <code className="rounded bg-black/30 px-1">backend/.env</code> for live AI responses.
-        </div>
-      )}
-
-      {/* Active Cast Bar for Story Playthroughs */}
-      {isStory && session.active_cast.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto border-x border-b border-white/10 bg-[#101019] px-4 py-2">
-          {session.active_cast.map((c) => (
-            <div
-              key={c.role_id}
-              className={`flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] ${
-                c.is_recast
-                  ? "border-amber-400/30 bg-amber-400/10 text-amber-100"
-                  : c.is_user_role
-                    ? "border-violet-400/40 bg-violet-500/15 text-violet-100"
-                    : "border-white/10 bg-white/5 text-zinc-300"
-              }`}
-            >
-              <img
-                src={c.avatar_url}
-                alt={c.active_name}
-                className="h-5 w-5 rounded-full object-cover"
-              />
-              <span className="font-semibold">{c.active_name}</span>
-              <span className="opacity-70">• {c.role_name}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Messages Feed */}
-      <div className="flex-1 space-y-4 overflow-y-auto border-x border-white/10 bg-[#0c0c14] px-4 py-5 sm:px-6">
-        {session.messages.map((msg) => {
-          const actor = resolveMessageActor(msg);
-          return (
-            <ChatBubble
-              key={msg.id}
-              message={msg}
-              characterAvatar={actor.avatar}
-              roleBadge={actor.roleBadge}
-            />
-          );
-        })}
-
-        {sending && (
-          <div className="flex items-center gap-3" aria-label="Typing">
-            {!isStory && (
-              <img
-                src={defaultAvatar}
-                alt={charName}
-                className="h-9 w-9 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover"
-              />
-            )}
-            <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-white/10 bg-[#151523] px-4 py-3.5">
-              <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-400 [animation-delay:-0.3s]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-400 [animation-delay:-0.15s]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-400" />
-            </div>
-          </div>
-        )}
-        <div ref={bottomRef} />
-      </div>
-
-      {/* Composer */}
-      <form
-        onSubmit={handleSend}
-        className="rounded-b-3xl border border-white/10 bg-[#12121c] p-3 sm:p-4"
-      >
-        {error && (
-          <div className="mb-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
-            {error}
           </div>
         )}
 
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          {session.narrative_mode !== "classic_rp" ? (
-            <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0b0b12] p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setUserInputType("speech")}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition ${
-                  userInputType === "speech"
-                    ? "bg-violet-600 text-white"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                <MessageCircle className="h-3 w-3" />
-                Speak Dialogue
-              </button>
-              <button
-                type="button"
-                onClick={() => setUserInputType("narration")}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition ${
-                  userInputType === "narration"
-                    ? "bg-amber-500/25 text-amber-200"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                <Feather className="h-3 w-3" />
-                Direct Plot / Action
-              </button>
-            </div>
-          ) : (
-            <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
-              <Clapperboard className="h-3.5 w-3.5 text-amber-300" />
-              Classic RP: wrap actions in *asterisks* and dialogue normally
+        {/* Scene Memory Live Preview Card */}
+        <div className="rounded-2xl border border-violet-400/25 bg-[#0e1022] p-3.5">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-200">
+              <Brain className="h-3.5 w-3.5" />
+              Scene Memory (RAG)
             </span>
-          )}
-
-          {hasUserMessages && (
             <button
               type="button"
-              onClick={handleRegenerate}
-              disabled={regenerating || sending}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:bg-white/10 disabled:opacity-50"
+              onClick={() => setMemoryOpen(true)}
+              className="text-[11px] font-semibold text-violet-300 hover:underline"
             >
-              <RefreshCw className={`h-3 w-3 ${regenerating ? "animate-spin" : ""}`} />
-              Regenerate Reply
+              Manage →
             </button>
-          )}
+          </div>
+          <p className="mt-2 line-clamp-3 text-[11px] leading-relaxed text-zinc-400">
+            {memoryOverview?.rolling_summary ||
+              `${memoryOverview?.story_chunks_count ?? 0} story chunks & ${memoryOverview?.character_chunks_count ?? 0} cast lore entries active for continuity.`}
+          </p>
         </div>
+      </aside>
 
-        <div className="flex items-end gap-2.5">
-          <textarea
-            rows={2}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void handleSend(e);
-              }
-            }}
-            placeholder={
-              session.narrative_mode === "classic_rp"
-                ? `Write *actions* and dialogue to ${charName}... (Enter to send)`
-                : userInputType === "narration"
-                  ? `Direct the scene or plot action... (e.g., "A sudden knock rattles the heavy oak door.")`
-                  : `Say something to ${charName}... (Enter to send, Shift+Enter for new line)`
-            }
-            className="max-h-36 flex-1 resize-none rounded-2xl border border-white/10 bg-[#0b0b12] px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-violet-500"
-          />
-          <button
-            type="submit"
-            disabled={!input.trim() || sending}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500 disabled:opacity-40"
-          >
-            <Send className="h-4 w-4" />
-          </button>
+      {/* Publish Playthrough Modal */}
+      {publishOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="cosmic-card w-full max-w-lg rounded-3xl p-6">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Globe className="h-5 w-5 text-violet-300" />
+                <h2 className="text-base font-extrabold text-white">
+                  {session.is_published ? "Update Published Playthrough" : "Publish Playthrough"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPublishOpen(false)}
+                className="rounded-lg p-1 text-zinc-400 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handlePublish} className="mt-4 space-y-4">
+              <p className="text-xs leading-relaxed text-zinc-400">
+                Share this chat or recast story run in the Community Reads feed with full automatic
+                cast &amp; creator credits.
+              </p>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                  Playthrough Title *
+                </label>
+                <input
+                  required
+                  value={pubTitle}
+                  onChange={(e) => setPubTitle(e.target.value)}
+                  placeholder="e.g., Caelum Vance Takes Over The Clockwork Masquerade"
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                  Teaser / Summary
+                </label>
+                <textarea
+                  rows={3}
+                  value={pubSummary}
+                  onChange={(e) => setPubSummary(e.target.value)}
+                  placeholder="Give readers a quick hook about what went down..."
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                />
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                {session.is_published ? (
+                  <button
+                    type="button"
+                    onClick={handleUnpublish}
+                    className="text-xs font-semibold text-rose-300 hover:underline"
+                  >
+                    Make Private Again
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPublishOpen(false)}
+                    className="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/5"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={publishing}
+                    className="cosmic-glow-btn inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold text-white disabled:opacity-60"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {publishing ? "Publishing..." : "Publish to Community"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
         </div>
-      </form>
+      )}
 
       {/* RAG Memory & Continuity Drawer */}
       {memoryOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm">
-          <div className="flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#12121c] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+          <div className="flex h-full w-full max-w-md flex-col border-l border-violet-500/25 bg-[#111428] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-violet-500/15 px-5 py-4">
               <div className="flex items-center gap-2">
                 <Brain className="h-5 w-5 text-violet-300" />
                 <div>
@@ -557,21 +770,20 @@ export function ChatPage() {
             </div>
 
             <div className="flex-1 space-y-5 overflow-y-auto p-5">
-              {/* Indexed Knowledge Stats */}
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl border border-white/10 bg-[#0b0b12] p-2.5">
+                <div className="rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-2.5">
                   <p className="text-base font-extrabold text-amber-300">
                     {memoryOverview?.story_chunks_count ?? 0}
                   </p>
                   <p className="text-[10px] text-zinc-400">Story Chunks</p>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-[#0b0b12] p-2.5">
+                <div className="rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-2.5">
                   <p className="text-base font-extrabold text-violet-300">
                     {memoryOverview?.character_chunks_count ?? 0}
                   </p>
                   <p className="text-[10px] text-zinc-400">Cast Lore</p>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-[#0b0b12] p-2.5">
+                <div className="rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-2.5">
                   <p className="text-base font-extrabold text-emerald-300">
                     {memoryOverview?.session_memories.length ?? 0}
                   </p>
@@ -579,10 +791,9 @@ export function ChatPage() {
                 </div>
               </div>
 
-              {/* Pin Canon Note */}
               <form
                 onSubmit={handlePinMemory}
-                className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0c0c14] p-4"
+                className="space-y-2.5 rounded-2xl border border-violet-400/25 bg-[#0c0e1e] p-4"
               >
                 <p className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
                   <Pin className="h-3.5 w-3.5 text-amber-300" />
@@ -592,7 +803,7 @@ export function ChatPage() {
                   value={pinTitle}
                   onChange={(e) => setPinTitle(e.target.value)}
                   placeholder="Label (e.g., Secret Alliance)"
-                  className="w-full rounded-lg border border-white/10 bg-[#12121c] px-3 py-1.5 text-xs text-white outline-none"
+                  className="w-full rounded-lg border border-white/10 bg-[#14172e] px-3 py-1.5 text-xs text-white outline-none"
                 />
                 <textarea
                   rows={2}
@@ -600,7 +811,7 @@ export function ChatPage() {
                   value={pinContent}
                   onChange={(e) => setPinContent(e.target.value)}
                   placeholder="Important plot fact or promise the AI should always remember..."
-                  className="w-full rounded-lg border border-white/10 bg-[#12121c] px-3 py-2 text-xs text-white outline-none"
+                  className="w-full rounded-lg border border-white/10 bg-[#14172e] px-3 py-2 text-xs text-white outline-none"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <button
@@ -614,14 +825,13 @@ export function ChatPage() {
                   <button
                     type="submit"
                     disabled={memoryBusy || !pinContent.trim()}
-                    className="rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-violet-500 disabled:opacity-50"
+                    className="cosmic-glow-btn rounded-lg px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
                   >
                     Pin Memory
                   </button>
                 </div>
               </form>
 
-              {/* Saved Memories List */}
               <div className="space-y-2.5">
                 <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
                   Active Continuity Memories
@@ -634,12 +844,12 @@ export function ChatPage() {
                   memoryOverview.session_memories.map((m) => (
                     <div
                       key={m.id}
-                      className="rounded-xl border border-white/10 bg-[#0c0c14] p-3 text-xs"
+                      className="rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-3 text-xs"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <span className="font-bold text-white">{m.title}</span>
-                          <span className="ml-1.5 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300">
+                          <span className="ml-1.5 rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] text-violet-200">
                             {m.chunk_type === "pinned_note" ? "Pinned" : "Recap"}
                           </span>
                         </div>

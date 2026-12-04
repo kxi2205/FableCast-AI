@@ -181,15 +181,15 @@ export function CharacterStudioPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-white">
-            {isEditing ? `Edit ${form.name || "Character"}` : "Character Studio"}
+          <h1 className="text-2xl font-extrabold text-white sm:text-3xl">
+            {isEditing ? `Edit ${form.name || "Character"}` : "Character Creation Studio"}
           </h1>
           <p className="text-sm text-zinc-400">
-            Craft a bot using industry-standard fields (Character.ai + CCv2) ready for 1-on-1 chat
-            and story recasting.
+            Build expressive AI characters (Character.ai + CCv2 aligned) ready for 1-on-1 roleplay
+            and interactive story recasting.
           </p>
         </div>
 
@@ -205,7 +205,7 @@ export function CharacterStudioPage() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-white/10"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/30 bg-[#14172e] px-3.5 py-2 text-xs font-semibold text-violet-100 transition hover:border-violet-400/65"
             >
               <Upload className="h-3.5 w-3.5 text-violet-300" />
               Import CCv2 JSON
@@ -215,52 +215,81 @@ export function CharacterStudioPage() {
       </div>
 
       {/* Tabs */}
-      <div className="mt-6 flex items-center gap-2 border-b border-white/10 pb-3">
+      <div className="mt-6 flex items-center gap-6 border-b border-violet-500/20 pb-3">
         <button
           type="button"
           onClick={() => setTab("basic")}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            tab === "basic"
-              ? "bg-violet-600 text-white"
-              : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"
+          className={`relative pb-2 text-sm font-bold transition ${
+            tab === "basic" ? "text-white" : "text-zinc-400 hover:text-zinc-100"
           }`}
         >
-          1. Basic Profile &amp; Greeting
+          1. Identity, Greeting &amp; Casting
+          {tab === "basic" && (
+            <span className="absolute bottom-[-13px] left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 shadow-[0_0_10px_#a855f7]" />
+          )}
         </button>
         <button
           type="button"
           onClick={() => setTab("advanced")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            tab === "advanced"
-              ? "bg-violet-600 text-white"
-              : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"
+          className={`relative inline-flex items-center gap-1.5 pb-2 text-sm font-bold transition ${
+            tab === "advanced" ? "text-white" : "text-zinc-400 hover:text-zinc-100"
           }`}
         >
-          <Sparkles className="h-4 w-4" />
-          2. Deep Personality, Voice &amp; Lorebook
+          <Sparkles className="h-4 w-4 text-violet-300" />
+          2. Personality, Backstory &amp; Lorebook
+          {tab === "advanced" && (
+            <span className="absolute bottom-[-13px] left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 shadow-[0_0_10px_#a855f7]" />
+          )}
         </button>
       </div>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-6">
         {tab === "basic" ? (
-          <div className="space-y-5 rounded-3xl border border-white/10 bg-[#12121c] p-6">
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                  Character Name *
-                </label>
-                <input
-                  required
-                  maxLength={80}
-                  value={form.name}
-                  onChange={(e) => updateField("name", e.target.value)}
-                  placeholder="e.g., Caelum Vance"
-                  className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {/* Panel 1: Identity & Avatar Preview */}
+            <div className="cosmic-card space-y-4 rounded-3xl p-6">
+              <h2 className="text-sm font-extrabold text-white">Character Identity &amp; Portrait</h2>
+              <div className="flex items-center gap-4">
+                <img
+                  src={
+                    form.avatar_url ||
+                    `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(
+                      form.name || "Fablecast"
+                    )}&backgroundColor=1e1b4b`
+                  }
+                  alt="Preview"
+                  className="h-20 w-20 shrink-0 rounded-2xl border-2 border-violet-400/40 bg-[#0b0d1a] object-cover shadow-lg"
                 />
+                <div className="flex-1 space-y-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                      Character Name *
+                    </label>
+                    <input
+                      required
+                      maxLength={80}
+                      value={form.name}
+                      onChange={(e) => updateField("name", e.target.value)}
+                      placeholder="e.g., Kaelen — The Shadow Mage"
+                      className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2 text-sm text-white outline-none focus:border-violet-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                      Avatar / Portrait URL
+                    </label>
+                    <input
+                      value={form.avatar_url}
+                      onChange={(e) => updateField("avatar_url", e.target.value)}
+                      placeholder="https://... (auto-generated if blank)"
+                      className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2 text-xs text-white outline-none focus:border-violet-400"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                <label className="mb-1 block text-xs font-semibold text-zinc-300">
                   Tagline (1-line Discovery Hook)
                 </label>
                 <input
@@ -268,55 +297,46 @@ export function CharacterStudioPage() {
                   value={form.tagline}
                   onChange={(e) => updateField("tagline", e.target.value)}
                   placeholder="Disgraced royal tactician who never loses a wager."
-                  className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-semibold text-zinc-300">
+                    Short Description (Public Bio)
+                  </label>
+                  <span className="text-[11px] text-zinc-500">
+                    {form.short_description.length} / 1000
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  value={form.short_description}
+                  onChange={(e) => updateField("short_description", e.target.value)}
+                  placeholder="What users see on the character card and profile page."
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                Avatar Image URL (optional — auto-generates if blank)
-              </label>
-              <input
-                value={form.avatar_url}
-                onChange={(e) => updateField("avatar_url", e.target.value)}
-                placeholder="https://..."
-                className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                Short Description (Public Bio)
-              </label>
-              <textarea
-                rows={3}
-                maxLength={1000}
-                value={form.short_description}
-                onChange={(e) => updateField("short_description", e.target.value)}
-                placeholder="What users see on the character card and profile page."
-                className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
-              />
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-xs font-semibold text-zinc-300">
-                  Greeting / First Message *{" "}
-                  <span className="font-normal text-zinc-500">(sets voice &amp; tone)</span>
-                </label>
+            {/* Panel 2: Greeting & Alternate Openings */}
+            <div className="cosmic-card space-y-4 rounded-3xl p-6">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-extrabold text-white">Greeting Message *</h2>
                 <div className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => updateField("greeting", `${form.greeting}{{user}}`)}
-                    className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-mono text-violet-200 hover:bg-white/15"
+                    className="rounded-lg border border-violet-400/30 bg-violet-500/15 px-2 py-0.5 text-[11px] font-mono text-violet-200 hover:bg-violet-500/25"
                   >
                     + {"{{user}}"}
                   </button>
                   <button
                     type="button"
                     onClick={() => updateField("greeting", `${form.greeting}{{char}}`)}
-                    className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-mono text-amber-200 hover:bg-white/15"
+                    className="rounded-lg border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[11px] font-mono text-amber-200 hover:bg-amber-500/25"
                   >
                     + {"{{char}}"}
                   </button>
@@ -324,134 +344,143 @@ export function CharacterStudioPage() {
               </div>
               <textarea
                 required
-                rows={4}
+                rows={5}
                 maxLength={4096}
                 value={form.greeting}
                 onChange={(e) => updateField("greeting", e.target.value)}
                 placeholder='Drop {{user}} straight into a scene! e.g. "Close the door behind you, {{user}}—and tell me nobody followed you here."'
-                className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+                className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
               />
-            </div>
-
-            {/* Alternate Greetings */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-zinc-300">
-                  Alternate Greetings (Swipeable Opening Scenarios)
-                </label>
-                <button
-                  type="button"
-                  onClick={addAltGreeting}
-                  disabled={form.alternate_greetings.length >= 6}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/10 disabled:opacity-40"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add Alternate
-                </button>
+              <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                <span>Anchors voice, tone, and pacing</span>
+                <span>{form.greeting.length} / 4096 chars</span>
               </div>
-              {form.alternate_greetings.map((alt, idx) => (
-                <div key={idx} className="flex gap-2">
-                  <textarea
-                    rows={2}
-                    value={alt}
-                    onChange={(e) => updateAltGreeting(idx, e.target.value)}
-                    placeholder={`Alternate opening #${idx + 1}...`}
-                    className="flex-1 rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2 text-sm text-white outline-none focus:border-violet-500"
-                  />
+
+              <div className="space-y-2 border-t border-white/10 pt-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-zinc-300">
+                    Alternate Greetings ({form.alternate_greetings.length}/6)
+                  </label>
                   <button
                     type="button"
-                    onClick={() => removeAltGreeting(idx)}
-                    className="self-start rounded-lg border border-white/10 p-2 text-zinc-400 hover:text-rose-300"
+                    onClick={addAltGreeting}
+                    disabled={form.alternate_greetings.length >= 6}
+                    className="inline-flex items-center gap-1 rounded-lg border border-violet-400/25 bg-white/5 px-2.5 py-1 text-xs font-semibold text-zinc-200 hover:bg-white/10 disabled:opacity-40"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Opening
                   </button>
                 </div>
-              ))}
-            </div>
-
-            {/* Tags, Visibility, Content Rating, Story Casting */}
-            <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-3">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                  Tags (comma-separated)
-                </label>
-                <input
-                  value={tagsInput}
-                  onChange={(e) => setTagsInput(e.target.value)}
-                  placeholder="fantasy, male-lead, rival"
-                  className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2 text-sm text-white outline-none focus:border-violet-500"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                  Visibility
-                </label>
-                <select
-                  value={form.visibility}
-                  onChange={(e) => updateField("visibility", e.target.value as Visibility)}
-                  className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3 py-2 text-sm text-white outline-none focus:border-violet-500"
-                >
-                  <option value="public">Public (Discoverable)</option>
-                  <option value="unlisted">Unlisted (Link Only)</option>
-                  <option value="private">Private (Only Me)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                  Content Rating
-                </label>
-                <select
-                  value={form.content_rating}
-                  onChange={(e) => updateField("content_rating", e.target.value as ContentRating)}
-                  className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3 py-2 text-sm text-white outline-none focus:border-violet-500"
-                >
-                  <option value="everyone">Everyone</option>
-                  <option value="teen">Teen (13+)</option>
-                  <option value="mature">Mature (18+)</option>
-                </select>
+                {form.alternate_greetings.map((alt, idx) => (
+                  <div key={idx} className="flex gap-2">
+                    <textarea
+                      rows={2}
+                      value={alt}
+                      onChange={(e) => updateAltGreeting(idx, e.target.value)}
+                      placeholder={`Alternate opening #${idx + 1}...`}
+                      className="flex-1 rounded-xl border border-violet-400/20 bg-[#0c0e1e] px-3 py-2 text-xs text-white outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeAltGreeting(idx)}
+                      className="self-start rounded-lg border border-white/10 p-2 text-zinc-400 hover:text-rose-300"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 rounded-2xl border border-white/10 bg-[#0d0d16] p-4 sm:grid-cols-2">
-              <label className="flex cursor-pointer items-start gap-2.5 text-xs">
-                <input
-                  type="checkbox"
-                  checked={form.allow_story_casting}
-                  onChange={(e) => updateField("allow_story_casting", e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded accent-amber-400"
-                />
-                <span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-amber-200">
-                    <Clapperboard className="h-3.5 w-3.5" />
-                    Allow Story Recasting
-                  </span>
-                  <span className="mt-0.5 block text-zinc-400">
-                    Let readers cast this bot into Male Lead, Female Lead, or Supporting story roles
-                    (with creator credit).
-                  </span>
-                </span>
-              </label>
+            {/* Panel 3 & 4 Combined Bottom Row: Discovery, Visibility & Story Casting */}
+            <div className="cosmic-card space-y-4 rounded-3xl p-6 lg:col-span-2">
+              <h2 className="text-sm font-extrabold text-white">
+                Tags, Visibility &amp; Story Casting Permissions
+              </h2>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                    Tags (comma-separated)
+                  </label>
+                  <input
+                    value={tagsInput}
+                    onChange={(e) => setTagsInput(e.target.value)}
+                    placeholder="fantasy, male-lead, rival"
+                    className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2 text-sm text-white outline-none focus:border-violet-400"
+                  />
+                </div>
 
-              <label className="flex cursor-pointer items-start gap-2.5 text-xs">
-                <input
-                  type="checkbox"
-                  checked={form.definition_public}
-                  onChange={(e) => updateField("definition_public", e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded accent-violet-500"
-                />
-                <span>
-                  <span className="font-semibold text-zinc-200">Public Character Definition</span>
-                  <span className="mt-0.5 block text-zinc-400">
-                    Allow viewers to inspect and export your Advanced personality sheet &amp; lorebook.
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                    Visibility
+                  </label>
+                  <select
+                    value={form.visibility}
+                    onChange={(e) => updateField("visibility", e.target.value as Visibility)}
+                    className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-sm text-white outline-none focus:border-violet-400"
+                  >
+                    <option value="public">Public (Discoverable)</option>
+                    <option value="unlisted">Unlisted (Link Only)</option>
+                    <option value="private">Private (Only Me)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                    Content Rating
+                  </label>
+                  <select
+                    value={form.content_rating}
+                    onChange={(e) => updateField("content_rating", e.target.value as ContentRating)}
+                    className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-sm text-white outline-none focus:border-violet-400"
+                  >
+                    <option value="everyone">Everyone</option>
+                    <option value="teen">Teen (13+)</option>
+                    <option value="mature">Mature (18+)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 rounded-2xl border border-violet-400/20 bg-[#0c0e1e] p-4 sm:grid-cols-2">
+                <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={form.allow_story_casting}
+                    onChange={(e) => updateField("allow_story_casting", e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded accent-amber-400"
+                  />
+                  <span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-amber-200">
+                      <Clapperboard className="h-3.5 w-3.5" />
+                      Allow Story Recasting
+                    </span>
+                    <span className="mt-0.5 block text-zinc-400">
+                      Let readers cast this bot into Male Lead, Female Lead, or Supporting story
+                      roles (with automatic creator credit).
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+
+                <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={form.definition_public}
+                    onChange={(e) => updateField("definition_public", e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded accent-violet-500"
+                  />
+                  <span>
+                    <span className="font-semibold text-zinc-200">Public Character Definition</span>
+                    <span className="mt-0.5 block text-zinc-400">
+                      Allow viewers to inspect and export your Advanced personality sheet &amp;
+                      lorebook.
+                    </span>
+                  </span>
+                </label>
+              </div>
             </div>
           </div>
         ) : (
-          <div className="space-y-5 rounded-3xl border border-white/10 bg-[#12121c] p-6">
+          <div className="cosmic-card space-y-5 rounded-3xl p-6">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
                 Personality Traits &amp; Psychology
