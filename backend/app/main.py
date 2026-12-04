@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, init_db
-from app.routers import auth, characters, chats, personas, stories
+from app.routers import auth, characters, chats, community, personas, stories
 from app.services.seed import seed_starter_data
 
 settings = get_settings()
@@ -39,6 +39,7 @@ app.include_router(personas.router)
 app.include_router(characters.router)
 app.include_router(stories.router)
 app.include_router(chats.router)
+app.include_router(community.router)
 
 
 @app.get("/api/health")

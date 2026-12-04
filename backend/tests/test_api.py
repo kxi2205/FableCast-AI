@@ -402,3 +402,78 @@ async def test_book_import_rag_indexing_and_memory_drawer(client: AsyncClient):
 
     del_pin = await client.delete(f"/api/chats/{session_id}/memory/{pin_id}", headers=headers)
     assert del_pin.status_code == 204
+
+
+async def test_publish_playthrough_reader_and_community_reactions(client: AsyncClient):
+    login = await client.post(
+        "/api/auth/login",
+        json={"identifier": "founder_khush", "password": "supersecretpassword"},
+    )
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    # Find an existing story playthrough from previous tests
+    chats = (await client.get("/api/chats", headers=headers)).json()
+    story_chat = next(c for c in chats if c["mode"] == "story_playthrough")
+    sid = story_chat["id"]
+
+    # 1. Publish playthrough with custom title & summary
+    pub = await client.post(
+        f"/api/chats/{sid}/publish",
+        headers=headers,
+        json={
+            "published_title": "Sera Lin Wrecks The Starfall Vault",
+            "published_summary": "What happens when a chaotic starship mechanic takes over a fantasy prophecy.",
+        },
+    )
+    assert pub.status_code == 200
+    pub_card = pub.json()
+    assert pub_card["published_title"] == "Sera Lin Wrecks The Starfall Vault"
+    assert len(pub_card["cast_credits"]) >= 1
+
+    # 2. Public feed & anonymous reader view
+    feed = await client.get("/api/playthroughs")
+    assert feed.status_code == 200
+    assert any(p["id"] == sid for p in feed.json())
+
+    reader = await client.get(f"/api/playthroughs/{sid}")
+    assert reader.status_code == 200
+    reader_data = reader.json()
+    assert reader_data["view_count"] == 1
+    assert len(reader_data["messages"]) >= 2
+
+    # 3. Toggle Like & Bookmark on character bot and published playthrough
+    bots = (await client.get("/api/characters/discover")).json()
+    bot_id = bots[0]["id"]
+
+    like_bot = await client.post(
+        "/api/community/toggle",
+        headers=headers,
+        json={"target_type": "character", "target_id": bot_id, "reaction_type": "like"},
+    )
+    assert like_bot.status_code == 200
+    assert like_bot.json()["active"] is True
+    assert like_bot.json()["like_count"] == 1
+
+    bm_play = await client.post(
+        "/api/community/toggle",
+        headers=headers,
+        json={"target_type": "playthrough", "target_id": sid, "reaction_type": "bookmark"},
+    )
+    assert bm_play.status_code == 200
+    assert bm_play.json()["active"] is True
+
+    mine = await client.get("/api/community/mine", headers=headers)
+    assert mine.status_code == 200
+    assert bot_id in mine.json()["liked_characters"]
+    assert sid in mine.json()["bookmarked_playthroughs"]
+
+    # Toggle like off -> count returns to 0
+    unlike_bot = await client.post(
+        "/api/community/toggle",
+        headers=headers,
+        json={"target_type": "character", "target_id": bot_id, "reaction_type": "like"},
+    )
+    assert unlike_bot.status_code == 200
+    assert unlike_bot.json()["active"] is False
+    assert unlike_bot.json()["like_count"] == 0

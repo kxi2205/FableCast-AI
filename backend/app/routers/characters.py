@@ -52,6 +52,7 @@ def _serialize_card(bot: CharacterBot) -> CharacterCardOut:
         allow_story_casting=bot.allow_story_casting,
         chat_count=bot.chat_count,
         cast_count=bot.cast_count,
+        like_count=bot.like_count or 0,
         created_at=bot.created_at,
         updated_at=bot.updated_at,
     )

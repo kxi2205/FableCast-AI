@@ -47,8 +47,12 @@ class ChatSession(Base):
     cast_assignments: Mapped[dict] = mapped_column(JSON, default=dict)
     rolling_summary: Mapped[str] = mapped_column(Text, default="")
 
-    is_published: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     published_title: Mapped[str] = mapped_column(String(160), default="")
+    published_summary: Mapped[str] = mapped_column(Text, default="")
+    published_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    view_count: Mapped[int] = mapped_column(Integer, default=0)
+    like_count: Mapped[int] = mapped_column(Integer, default=0)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(

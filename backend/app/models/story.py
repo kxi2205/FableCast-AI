@@ -34,6 +34,7 @@ class Story(Base):
     source_type: Mapped[str] = mapped_column(String(20), default="original")  # original | imported
     status: Mapped[str] = mapped_column(String(20), default="draft", index=True)  # draft | published
     play_count: Mapped[int] = mapped_column(Integer, default=0)
+    like_count: Mapped[int] = mapped_column(Integer, default=0)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(

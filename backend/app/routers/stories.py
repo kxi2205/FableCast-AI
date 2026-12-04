@@ -62,6 +62,7 @@ def _serialize_card(story: Story) -> StoryCardOut:
         source_type=story.source_type,
         status=story.status,
         play_count=story.play_count,
+        like_count=story.like_count or 0,
         chapter_count=len(story.chapters or []),
         roles=[StoryRoleOut.model_validate(r) for r in (story.roles or [])],
         created_at=story.created_at,

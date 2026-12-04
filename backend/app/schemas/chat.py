@@ -93,6 +93,9 @@ class ChatSessionSummary(BaseModel):
     title: str
     greeting_index: int
     current_chapter_index: int = 0
+    is_published: bool = False
+    published_title: str = ""
+    published_summary: str = ""
     created_at: datetime
     updated_at: datetime
     last_message_preview: str = ""

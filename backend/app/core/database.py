@@ -40,7 +40,7 @@ from sqlalchemy import text
 
 async def init_db() -> None:
     # Import all models so SQLAlchemy registers metadata before create_all
-    from app.models import character, chat, rag, story, user  # noqa: F401
+    from app.models import character, chat, community, rag, story, user  # noqa: F401
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -48,9 +48,15 @@ async def init_db() -> None:
         # Lightweight additive migration for existing local SQLite databases
         if settings.database_url.startswith("sqlite"):
             for table, col_name, col_def in [
+                ("character_bots", "like_count", "INTEGER DEFAULT 0"),
+                ("stories", "like_count", "INTEGER DEFAULT 0"),
                 ("chat_sessions", "story_id", "VARCHAR(36)"),
                 ("chat_sessions", "user_role_id", "VARCHAR(36)"),
                 ("chat_sessions", "current_chapter_index", "INTEGER DEFAULT 0"),
+                ("chat_sessions", "published_summary", "TEXT DEFAULT ''"),
+                ("chat_sessions", "published_at", "DATETIME"),
+                ("chat_sessions", "view_count", "INTEGER DEFAULT 0"),
+                ("chat_sessions", "like_count", "INTEGER DEFAULT 0"),
                 ("messages", "role_id", "VARCHAR(36)"),
             ]:
                 cols = await conn.execute(text(f"PRAGMA table_info({table})"))

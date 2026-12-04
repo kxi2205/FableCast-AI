@@ -109,6 +109,7 @@ class StoryCardOut(BaseModel):
     source_type: str
     status: str
     play_count: int
+    like_count: int = 0
     chapter_count: int = 0
     roles: list[StoryRoleOut] = Field(default_factory=list)
     created_at: datetime

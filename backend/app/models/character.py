@@ -52,6 +52,7 @@ class CharacterBot(Base):
     # Engagement counters
     chat_count: Mapped[int] = mapped_column(Integer, default=0)
     cast_count: Mapped[int] = mapped_column(Integer, default=0)
+    like_count: Mapped[int] = mapped_column(Integer, default=0)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
