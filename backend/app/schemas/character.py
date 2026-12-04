@@ -90,6 +90,8 @@ class CharacterCardOut(BaseModel):
     chat_count: int
     cast_count: int
     like_count: int = 0
+    is_featured: bool = False
+    featured_until: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 

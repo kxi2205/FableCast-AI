@@ -6,6 +6,9 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from urllib.parse import quote_plus
+
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.character import CharacterBot
@@ -85,11 +88,18 @@ async def _serialize_playthrough_card(
 ) -> PublishedPlaythroughCard:
     story_summary = None
     if session.story:
+        aff_url = session.story.book_affiliate_url or ""
+        if not aff_url and session.story.source_type == "imported":
+            tag = get_settings().amazon_associate_tag.strip()
+            q = quote_plus(f"{session.story.title} book")
+            aff_url = f"https://www.amazon.com/s?k={q}" + (f"&tag={quote_plus(tag)}" if tag else "")
         story_summary = ChatStorySummary(
             id=session.story.id,
             title=session.story.title,
             genre=session.story.genre,
             synopsis=session.story.synopsis,
+            source_type=session.story.source_type,
+            book_affiliate_url=aff_url,
             chapter_count=len(session.story.chapters or []),
         )
     credits = await _build_cast_credits(db, session)

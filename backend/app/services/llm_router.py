@@ -247,10 +247,13 @@ async def generate_raw_text(
     provider_override: Optional[str] = None,
     max_tokens: int = 1200,
     temperature: float = 0.7,
+    plan_tier: str = "free",
 ) -> tuple[Optional[str], str]:
-    """Shared swappable LLM call with Gemini -> Groq failover. Returns (text_or_none, provider_used)."""
+    """Shared swappable LLM call with Gemini -> Groq failover and Free/Plus model routing."""
     settings = get_settings()
     configured = (provider_override or settings.llm_provider).lower().strip()
+    gemini_model = settings.gemini_plus_model if plan_tier == "plus" else settings.gemini_model
+    groq_model = settings.groq_plus_model if plan_tier == "plus" else settings.groq_model
 
     if configured == "auto":
         order = ["gemini", "groq"]
@@ -262,7 +265,7 @@ async def generate_raw_text(
     for provider in order:
         if provider == "gemini" and settings.gemini_api_key.strip():
             try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent"
                 contents = [
                     {
                         "role": "model" if msg["role"] == "assistant" else "user",
@@ -288,7 +291,7 @@ async def generate_raw_text(
                 parts = candidates[0]["content"]["parts"] if candidates else []
                 raw = "".join(str(p.get("text", "")) for p in parts).strip()
                 if raw:
-                    return raw, f"gemini:{settings.gemini_model}"
+                    return raw, f"gemini:{gemini_model}"
             except Exception:
                 continue
 
@@ -297,7 +300,7 @@ async def generate_raw_text(
                 url = "https://api.groq.com/openai/v1/chat/completions"
                 messages = [{"role": "system", "content": system_prompt}] + history
                 payload = {
-                    "model": settings.groq_model,
+                    "model": groq_model,
                     "messages": messages,
                     "temperature": temperature,
                     "max_tokens": max_tokens,
@@ -312,7 +315,7 @@ async def generate_raw_text(
                     data = resp.json()
                 raw = str(data["choices"][0]["message"]["content"]).strip()
                 if raw:
-                    return raw, f"groq:{settings.groq_model}"
+                    return raw, f"groq:{groq_model}"
             except Exception:
                 continue
 
@@ -327,6 +330,7 @@ async def generate_character_reply(
     history: list[dict[str, str]],
     narrative_mode: str,
     provider_override: Optional[str] = None,
+    plan_tier: str = "free",
 ) -> GenerationResult:
     raw, provider_used = await generate_raw_text(
         system_prompt=system_prompt,
@@ -334,6 +338,7 @@ async def generate_character_reply(
         provider_override=provider_override,
         max_tokens=650,
         temperature=0.85,
+        plan_tier=plan_tier,
     )
     if raw:
         return GenerationResult(

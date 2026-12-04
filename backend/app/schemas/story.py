@@ -110,6 +110,9 @@ class StoryCardOut(BaseModel):
     status: str
     play_count: int
     like_count: int = 0
+    is_featured: bool = False
+    featured_until: Optional[datetime] = None
+    book_affiliate_url: str = ""
     chapter_count: int = 0
     roles: list[StoryRoleOut] = Field(default_factory=list)
     created_at: datetime

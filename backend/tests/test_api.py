@@ -477,3 +477,65 @@ async def test_publish_playthrough_reader_and_community_reactions(client: AsyncC
     assert unlike_bot.status_code == 200
     assert unlike_bot.json()["active"] is False
     assert unlike_bot.json()["like_count"] == 0
+
+
+async def test_monetization_reward_pass_boost_and_plus_tier(client: AsyncClient):
+    login = await client.post(
+        "/api/auth/login",
+        json={"identifier": "founder_khush", "password": "supersecretpassword"},
+    )
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    # 1. Public monetization config
+    cfg = await client.get("/api/monetization/config")
+    assert cfg.status_code == 200
+    assert cfg.json()["free_limits"]["max_recast_roles"] == 2
+
+    # 2. Try recasting all 3 roles in The Clockwork Masquerade as a free user (0 reward credits) -> 402
+    stories = (await client.get("/api/stories/discover")).json()
+    masquerade = next(s for s in stories if s["title"] == "The Clockwork Masquerade")
+    bots = (await client.get("/api/characters/discover")).json()
+    three_assignments = {
+        masquerade["roles"][0]["id"]: bots[0]["id"],
+        masquerade["roles"][1]["id"]: bots[1]["id"],
+        masquerade["roles"][2]["id"]: bots[2]["id"],
+    }
+    blocked = await client.post(
+        "/api/chats/story",
+        headers=headers,
+        json={"story_id": masquerade["id"], "cast_assignments": three_assignments},
+    )
+    assert blocked.status_code == 402
+    assert "REWARD_OR_PLUS_REQUIRED" in blocked.json()["detail"]
+
+    # 3. Earn a free Reward Pass (15s opt-in unlock) -> 3-role full recast succeeds!
+    reward = await client.post("/api/monetization/reward-unlock", headers=headers)
+    assert reward.status_code == 200
+    assert reward.json()["reward_credits"] == 1
+
+    allowed = await client.post(
+        "/api/chats/story",
+        headers=headers,
+        json={"story_id": masquerade["id"], "cast_assignments": three_assignments},
+    )
+    assert allowed.status_code == 201
+
+    # 4. Creator Boost floats user's bot to the very top of Discover
+    my_bots = (await client.get("/api/characters/mine", headers=headers)).json()
+    public_mine = next(b for b in my_bots if b["visibility"] == "public")
+    boost = await client.post(
+        "/api/monetization/boost",
+        headers=headers,
+        json={"target_type": "character", "target_id": public_mine["id"], "hours": 24},
+    )
+    assert boost.status_code == 200
+
+    disc_after = (await client.get("/api/characters/discover")).json()
+    assert disc_after[0]["id"] == public_mine["id"]
+    assert disc_after[0]["is_featured"] is True
+
+    # 5. Toggle Fablecast Plus demo plan
+    plus = await client.post("/api/monetization/toggle-plus-demo", headers=headers)
+    assert plus.status_code == 200
+    assert plus.json()["plan_tier"] == "plus"

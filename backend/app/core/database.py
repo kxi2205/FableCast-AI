@@ -48,8 +48,13 @@ async def init_db() -> None:
         # Lightweight additive migration for existing local SQLite databases
         if settings.database_url.startswith("sqlite"):
             for table, col_name, col_def in [
+                ("users", "plan_tier", "VARCHAR(20) DEFAULT 'free'"),
+                ("users", "reward_credits", "INTEGER DEFAULT 0"),
                 ("character_bots", "like_count", "INTEGER DEFAULT 0"),
+                ("character_bots", "featured_until", "DATETIME"),
                 ("stories", "like_count", "INTEGER DEFAULT 0"),
+                ("stories", "featured_until", "DATETIME"),
+                ("stories", "book_affiliate_url", "VARCHAR(500) DEFAULT ''"),
                 ("chat_sessions", "story_id", "VARCHAR(36)"),
                 ("chat_sessions", "user_role_id", "VARCHAR(36)"),
                 ("chat_sessions", "current_chapter_index", "INTEGER DEFAULT 0"),

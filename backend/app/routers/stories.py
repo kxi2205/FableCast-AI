@@ -1,11 +1,13 @@
 from datetime import datetime, timezone
 from typing import Optional
+from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import get_current_user, get_optional_user
 from app.models.story import Story, StoryChapter, StoryRole
@@ -49,6 +51,24 @@ def _clean_tags(tags: list[str]) -> list[str]:
     return cleaned[:10]
 
 
+def _is_featured(dt: Optional[datetime]) -> bool:
+    if dt is None:
+        return False
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt > datetime.now(timezone.utc)
+
+
+def _resolve_affiliate_url(story: Story) -> str:
+    if story.book_affiliate_url:
+        return story.book_affiliate_url
+    if story.source_type != "imported":
+        return ""
+    tag = get_settings().amazon_associate_tag.strip()
+    q = quote_plus(f"{story.title} book")
+    return f"https://www.amazon.com/s?k={q}" + (f"&tag={quote_plus(tag)}" if tag else "")
+
+
 def _serialize_card(story: Story) -> StoryCardOut:
     return StoryCardOut(
         id=story.id,
@@ -63,6 +83,9 @@ def _serialize_card(story: Story) -> StoryCardOut:
         status=story.status,
         play_count=story.play_count,
         like_count=story.like_count or 0,
+        is_featured=_is_featured(story.featured_until),
+        featured_until=story.featured_until,
+        book_affiliate_url=_resolve_affiliate_url(story),
         chapter_count=len(story.chapters or []),
         roles=[StoryRoleOut.model_validate(r) for r in (story.roles or [])],
         created_at=story.created_at,
@@ -124,7 +147,9 @@ async def discover_stories(
         stmt = stmt.order_by(Story.play_count.desc(), Story.created_at.desc())
 
     res = await db.execute(stmt.limit(50))
-    return [_serialize_card(s) for s in res.scalars().all()]
+    cards = [_serialize_card(s) for s in res.scalars().all()]
+    cards.sort(key=lambda c: c.is_featured, reverse=True)
+    return cards
 
 
 @router.get("/mine", response_model=list[StoryCardOut])

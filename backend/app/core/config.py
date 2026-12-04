@@ -17,9 +17,18 @@ class Settings(BaseSettings):
     llm_provider: str = "auto"  # auto | gemini | groq | demo
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_plus_model: str = "gemini-3.5-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
+    groq_plus_model: str = "openai/gpt-oss-120b"
+
+    # Monetization & Affiliate Config (plug in once live)
+    adsense_client_id: str = ""  # e.g., ca-pub-1234567890123456
+    amazon_associate_tag: str = ""  # e.g., fablecast-21
+    plus_checkout_url: str = ""  # Lemon Squeezy / Razorpay / Stripe payment link
+    boost_checkout_url: str = ""
+    allow_demo_billing: bool = True  # Set False in production once payment webhooks are live
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 

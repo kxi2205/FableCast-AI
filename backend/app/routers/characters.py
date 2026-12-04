@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -34,6 +35,14 @@ def _clean_tags(tags: list[str]) -> list[str]:
     return cleaned[:12]
 
 
+def _is_featured(dt: Optional[datetime]) -> bool:
+    if dt is None:
+        return False
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt > datetime.now(timezone.utc)
+
+
 def _serialize_card(bot: CharacterBot) -> CharacterCardOut:
     return CharacterCardOut(
         id=bot.id,
@@ -53,6 +62,8 @@ def _serialize_card(bot: CharacterBot) -> CharacterCardOut:
         chat_count=bot.chat_count,
         cast_count=bot.cast_count,
         like_count=bot.like_count or 0,
+        is_featured=_is_featured(bot.featured_until),
+        featured_until=bot.featured_until,
         created_at=bot.created_at,
         updated_at=bot.updated_at,
     )
@@ -122,7 +133,10 @@ async def discover_characters(
         tag_lower = tag.strip().lower()
         bots = [b for b in bots if tag_lower in [t.lower() for t in (b.tags or [])]]
 
-    return [_serialize_card(b) for b in bots]
+    cards = [_serialize_card(b) for b in bots]
+    # Float actively boosted/featured characters to the top of Discover
+    cards.sort(key=lambda c: c.is_featured, reverse=True)
+    return cards
 
 
 @router.get("/mine", response_model=list[CharacterCardOut])

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from typing import Optional
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -49,10 +50,11 @@ class CharacterBot(Base):
     definition_public: Mapped[bool] = mapped_column(Boolean, default=False)
     allow_story_casting: Mapped[bool] = mapped_column(Boolean, default=True)
 
-    # Engagement counters
+    # Engagement counters & creator boosts
     chat_count: Mapped[int] = mapped_column(Integer, default=0)
     cast_count: Mapped[int] = mapped_column(Integer, default=0)
     like_count: Mapped[int] = mapped_column(Integer, default=0)
+    featured_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(

@@ -241,6 +241,16 @@ async def create_story_playthrough(
         if role_id in valid_role_ids and bot_id:
             cleaned_assignments[role_id] = bot_id
 
+    # Free users can recast up to 2 roles freely; 3+ roles require Plus OR 1 free Reward Pass
+    if len(cleaned_assignments) > 2 and (current_user.plan_tier or "free") != "plus":
+        if (current_user.reward_credits or 0) >= 1:
+            current_user.reward_credits -= 1
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail="REWARD_OR_PLUS_REQUIRED:Free users can recast up to 2 roles. Watch a quick 15s unlock clip for a free Reward Pass or upgrade to Fablecast Plus to recast 3+ roles at once.",
+            )
+
     bots_by_id = await _load_bots_for_cast(db, cleaned_assignments)
     for role_id, bot_id in list(cleaned_assignments.items()):
         if not bot_id:

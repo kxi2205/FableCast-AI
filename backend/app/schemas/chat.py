@@ -65,6 +65,8 @@ class ChatStorySummary(BaseModel):
     title: str
     genre: str
     synopsis: str
+    source_type: str = "original"
+    book_affiliate_url: str = ""
     chapter_count: int = 0
 
 
