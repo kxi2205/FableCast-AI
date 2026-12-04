@@ -1,5 +1,5 @@
 from collections.abc import AsyncGenerator
-from pathlib import Path
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -35,12 +35,10 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
-from sqlalchemy import text
-
-
 async def init_db() -> None:
-    # Import all models so SQLAlchemy registers metadata before create_all
-    from app.models import character, chat, community, rag, story, user  # noqa: F401
+    # Import package so SQLAlchemy registers all model metadata before create_all
+    import app.models as _models  # noqa: F401
+    assert _models is not None
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

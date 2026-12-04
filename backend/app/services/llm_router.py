@@ -188,59 +188,6 @@ def _generate_demo_response(
     ]
 
 
-async def _call_gemini(
-    api_key: str,
-    model: str,
-    system_prompt: str,
-    history: list[dict[str, str]],
-) -> str:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    contents = [
-        {
-            "role": "model" if msg["role"] == "assistant" else "user",
-            "parts": [{"text": msg["content"]}],
-        }
-        for msg in history
-    ]
-    payload = {
-        "system_instruction": {"parts": [{"text": system_prompt}]},
-        "contents": contents,
-        "generationConfig": {
-            "temperature": 0.85,
-            "maxOutputTokens": 650,
-        },
-    }
-    async with httpx.AsyncClient(timeout=35.0) as client:
-        resp = await client.post(url, params={"key": api_key}, json=payload)
-        resp.raise_for_status()
-        data = resp.json()
-    candidates = data.get("candidates") or []
-    parts = candidates[0]["content"]["parts"] if candidates else []
-    return "".join(str(p.get("text", "")) for p in parts).strip()
-
-
-async def _call_groq(
-    api_key: str,
-    model: str,
-    system_prompt: str,
-    history: list[dict[str, str]],
-) -> str:
-    url = "https://api.groq.com/openai/v1/chat/completions"
-    messages = [{"role": "system", "content": system_prompt}] + history
-    payload = {
-        "model": model,
-        "messages": messages,
-        "temperature": 0.85,
-        "max_tokens": 650,
-    }
-    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-    async with httpx.AsyncClient(timeout=35.0) as client:
-        resp = await client.post(url, headers=headers, json=payload)
-        resp.raise_for_status()
-        data = resp.json()
-    return str(data["choices"][0]["message"]["content"]).strip()
-
-
 async def generate_raw_text(
     system_prompt: str,
     history: list[dict[str, str]],

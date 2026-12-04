@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from typing import Any
 
-from app.models.story import StoryChapter, StoryRole
+from app.models.story import StoryRole
 from app.services.llm_router import generate_raw_text
 
 VALID_SLOTS = {"male_lead", "female_lead", "supporting", "antagonist", "custom"}
