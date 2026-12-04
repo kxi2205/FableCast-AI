@@ -151,3 +151,11 @@ class PublishConfirmRole(BaseModel):
 
 class PublishStoryRequest(BaseModel):
     roles: Optional[list[PublishConfirmRole]] = None
+
+
+class ImportBookResponse(BaseModel):
+    story: StoryDetailOut
+    chapters_imported: int
+    roles_detected: int
+    chunks_indexed: int
+    word_count: int

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.character import CharacterBot
 from app.models.chat import ChatSession, Message
+from app.models.rag import RagChunk
 from app.models.story import Story
 from app.models.user import User, UserPersona
 from app.schemas.chat import (
@@ -22,9 +23,12 @@ from app.schemas.chat import (
     ChatSessionSummary,
     ChatSessionUpdate,
     ChatStorySummary,
+    MemoryChunkOut,
     MessageOut,
+    PinMemoryRequest,
     SendMessageRequest,
     SendMessageResponse,
+    SessionMemoryOverview,
     StoryPlaythroughCreate,
 )
 from app.services.llm_router import generate_character_reply
@@ -32,6 +36,11 @@ from app.services.prompt_builder import (
     build_character_system_prompt,
     expand_macros,
     format_history_for_llm,
+)
+from app.services.rag_service import (
+    add_session_memory,
+    consolidate_session_memory,
+    retrieve_relevant_chunks,
 )
 from app.services.story_engine import (
     generate_story_opening,
@@ -446,6 +455,21 @@ async def send_message(
             user_role_id=session.user_role_id,
             user_display_name=user_name,
         )
+        # Scoped RAG retrieval across story/book knowledge, recast bots' lore, and playthrough memory
+        rag_story = await retrieve_relevant_chunks(
+            db, user_msg.content, namespace="story_knowledge", story_id=session.story.id, top_k=4
+        )
+        recast_bot_ids = [m.bot.id for m in cast if m.bot]
+        rag_chars = await retrieve_relevant_chunks(
+            db,
+            user_msg.content,
+            namespace="character_knowledge",
+            character_ids=recast_bot_ids,
+            top_k=3,
+        )
+        rag_mem = await retrieve_relevant_chunks(
+            db, user_msg.content, namespace="session_memory", session_id=session.id, top_k=3
+        )
         story_blocks, provider_used = await generate_story_turn(
             story=session.story,
             cast=cast,
@@ -455,6 +479,9 @@ async def send_message(
             user_message=user_msg.content,
             narrative_mode=session.narrative_mode,
             current_chapter_index=session.current_chapter_index or 0,
+            rag_story_snippets=[f"[{c.title}] {c.content}" for c in rag_story],
+            rag_character_snippets=[f"[{c.title}] {c.content}" for c in rag_chars],
+            rag_session_memories=[f"[{c.title}] {c.content}" for c in rag_mem],
         )
         for idx, block in enumerate(story_blocks):
             msg = Message(
@@ -477,6 +504,12 @@ async def send_message(
                 detail="The character for this chat is no longer available.",
             )
         bot = session.character
+        rag_chars = await retrieve_relevant_chunks(
+            db, user_msg.content, namespace="character_knowledge", character_ids=[bot.id], top_k=3
+        )
+        rag_mem = await retrieve_relevant_chunks(
+            db, user_msg.content, namespace="session_memory", session_id=session.id, top_k=3
+        )
         system_prompt = build_character_system_prompt(
             bot=bot,
             user=current_user,
@@ -484,6 +517,8 @@ async def send_message(
             narrative_mode=session.narrative_mode,
             recent_messages=all_messages,
             latest_input=user_msg.content,
+            rag_character_snippets=[f"[{c.title}] {c.content}" for c in rag_chars],
+            rag_session_memories=[f"[{c.title}] {c.content}" for c in rag_mem],
         )
         history = format_history_for_llm(all_messages)
         gen = await generate_character_reply(
@@ -509,6 +544,9 @@ async def send_message(
             db.add(msg)
             assistant_msgs.append(msg)
 
+    full_transcript = all_messages + assistant_msgs
+    consolidated = await consolidate_session_memory(db, session, full_transcript, force=False)
+
     session.updated_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(user_msg)
@@ -519,6 +557,7 @@ async def send_message(
         user_message=MessageOut.model_validate(user_msg),
         assistant_messages=[MessageOut.model_validate(m) for m in assistant_msgs],
         provider_used=provider_used,
+        memory_consolidated=consolidated is not None,
     )
 
 
@@ -659,5 +698,149 @@ async def delete_chat(
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
 
+    await db.execute(
+        delete(RagChunk).where(
+            RagChunk.namespace == "session_memory", RagChunk.session_id == session.id
+        )
+    )
     await db.delete(session)
+    await db.commit()
+
+
+# --- RAG Memory Inspector, Pinning & Manual Consolidation ---
+
+
+@router.get("/{session_id}/memory", response_model=SessionMemoryOverview)
+async def get_session_memory(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(ChatSession).where(
+            ChatSession.id == session_id, ChatSession.user_id == current_user.id
+        )
+    )
+    session = res.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    mem_res = await db.execute(
+        select(RagChunk)
+        .where(RagChunk.namespace == "session_memory", RagChunk.session_id == session.id)
+        .order_by(RagChunk.created_at.desc())
+    )
+    memories = list(mem_res.scalars().all())
+
+    story_chunks_count = 0
+    if session.story_id:
+        sc_res = await db.execute(
+            select(func.count(RagChunk.id)).where(
+                RagChunk.namespace == "story_knowledge", RagChunk.story_id == session.story_id
+            )
+        )
+        story_chunks_count = int(sc_res.scalar() or 0)
+
+    char_ids: list[str] = []
+    if session.character_id:
+        char_ids.append(session.character_id)
+    for bid in (session.cast_assignments or {}).values():
+        if bid and bid not in char_ids:
+            char_ids.append(bid)
+
+    character_chunks_count = 0
+    if char_ids:
+        cc_res = await db.execute(
+            select(func.count(RagChunk.id)).where(
+                RagChunk.namespace == "character_knowledge",
+                RagChunk.character_id.in_(char_ids),
+            )
+        )
+        character_chunks_count = int(cc_res.scalar() or 0)
+
+    return SessionMemoryOverview(
+        session_id=session.id,
+        rolling_summary=session.rolling_summary or "",
+        story_chunks_count=story_chunks_count,
+        character_chunks_count=character_chunks_count,
+        session_memories=[MemoryChunkOut.model_validate(m) for m in memories],
+    )
+
+
+@router.post("/{session_id}/memory", response_model=MemoryChunkOut, status_code=status.HTTP_201_CREATED)
+async def pin_session_memory(
+    session_id: str,
+    payload: PinMemoryRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(ChatSession).where(
+            ChatSession.id == session_id, ChatSession.user_id == current_user.id
+        )
+    )
+    session = res.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    chunk = await add_session_memory(
+        db=db,
+        session_id=session.id,
+        title=payload.title.strip(),
+        content=payload.content.strip(),
+        chunk_type="pinned_note",
+    )
+    await db.commit()
+    await db.refresh(chunk)
+    return MemoryChunkOut.model_validate(chunk)
+
+
+@router.post("/{session_id}/memory/consolidate", response_model=MemoryChunkOut)
+async def trigger_memory_consolidation(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(ChatSession)
+        .options(selectinload(ChatSession.messages))
+        .where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+    )
+    session = res.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    chunk = await consolidate_session_memory(db, session, list(session.messages), force=True)
+    if chunk is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Exchange a couple of messages first before consolidating storyline memory.",
+        )
+    await db.commit()
+    await db.refresh(chunk)
+    return MemoryChunkOut.model_validate(chunk)
+
+
+@router.delete("/{session_id}/memory/{chunk_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_session_memory(
+    session_id: str,
+    chunk_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(ChatSession).where(
+            ChatSession.id == session_id, ChatSession.user_id == current_user.id
+        )
+    )
+    if not res.scalar_one_or_none():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    await db.execute(
+        delete(RagChunk).where(
+            RagChunk.id == chunk_id,
+            RagChunk.session_id == session_id,
+            RagChunk.namespace == "session_memory",
+        )
+    )
     await db.commit()

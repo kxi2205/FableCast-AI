@@ -2,6 +2,7 @@ from app.models.user import User, UserPersona
 from app.models.character import CharacterBot
 from app.models.story import Story, StoryChapter, StoryRole
 from app.models.chat import ChatSession, Message
+from app.models.rag import RagChunk
 
 __all__ = [
     "User",
@@ -12,4 +13,5 @@ __all__ = [
     "StoryRole",
     "ChatSession",
     "Message",
+    "RagChunk",
 ]

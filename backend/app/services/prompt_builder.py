@@ -36,6 +36,8 @@ def build_character_system_prompt(
     narrative_mode: str,
     recent_messages: list[Message],
     latest_input: str,
+    rag_character_snippets: Optional[list[str]] = None,
+    rag_session_memories: Optional[list[str]] = None,
 ) -> str:
     user_name = persona.name if persona else user.display_name
     char_name = bot.name
@@ -74,6 +76,17 @@ def build_character_system_prompt(
             for entry in triggered_lore
         ]
         sections.append("## Relevant Lorebook Memory\n" + "\n".join(lore_lines))
+
+    if rag_character_snippets:
+        sections.append(
+            "## Retrieved Character Lore (RAG)\n"
+            + "\n".join(f"- {_m(s)}" for s in rag_character_snippets)
+        )
+    if rag_session_memories:
+        sections.append(
+            "## Long-Term Conversation Memory (Stay Canon-Consistent)\n"
+            + "\n".join(f"- {s}" for s in rag_session_memories)
+        )
 
     if persona and persona.description:
         sections.append(f"## About {user_name} (The User's Persona)\n{_m(persona.description)}")

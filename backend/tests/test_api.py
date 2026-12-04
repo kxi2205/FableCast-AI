@@ -302,3 +302,103 @@ async def test_story_studio_hybrid_cast_detection_and_recasting(client: AsyncCli
     assert len(blocks) >= 2
     assert any(b["message_type"] == "speech" for b in blocks)
     assert any(b["message_type"] == "narration" for b in blocks)
+
+
+async def test_book_import_rag_indexing_and_memory_drawer(client: AsyncClient):
+    login = await client.post(
+        "/api/auth/login",
+        json={"identifier": "founder_khush", "password": "supersecretpassword"},
+    )
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    # 1. Upload a multi-chapter .txt short novel
+    book_text = (
+        "Chapter 1: The Silver Observatory\n"
+        "Beneath the frozen dome of Starfall Peak, Arthur adjusted the brass telescope while snow drifted past the archways. "
+        "Arthur whispered to Morgana that the comet was returning three days ahead of prophecy.\n\n"
+        '"Then we leave tonight," Morgana replied, fastening her crimson cloak and checking the star-compass.\n\n'
+        "Chapter 2: The Sunken Vault of Aethel\n"
+        "Deep beneath the ice lake lay the Sunken Vault of Aethel, guarded by the Sapphire Astrolabe. "
+        "Morgana smiled when she unlocked the rune door, revealing an ancient scroll warning of the Eclipse King.\n"
+    ).encode("utf-8")
+
+    imp = await client.post(
+        "/api/stories/import",
+        headers=headers,
+        data={"title": "The Starfall Chronicle", "genre": "fantasy", "auto_extract_cast": "true"},
+        files={"file": ("starfall_chronicle.txt", book_text, "text/plain")},
+    )
+    assert imp.status_code == 201
+    imp_data = imp.json()
+    assert imp_data["chapters_imported"] == 2
+    assert imp_data["chunks_indexed"] >= 2
+    assert imp_data["roles_detected"] >= 1
+    imported_story = imp_data["story"]
+    assert imported_story["source_type"] == "imported"
+
+    # 2. Verify RAG retrieves the exact Chapter 2 passage about the Sapphire Astrolabe
+    from app.services.rag_service import retrieve_relevant_chunks
+
+    async with AsyncSessionLocal() as db:
+        hits = await retrieve_relevant_chunks(
+            db,
+            "Where is the Sapphire Astrolabe hidden inside the Sunken Vault?",
+            namespace="story_knowledge",
+            story_id=imported_story["id"],
+            top_k=2,
+        )
+        assert len(hits) >= 1
+        assert "Sapphire Astrolabe" in hits[0].content
+
+    # 3. Launch a recast playthrough on the imported book (even while draft since user is owner!)
+    bots = (await client.get("/api/characters/discover")).json()
+    sera = next(b for b in bots if b["name"] == "Sera Lin")
+    first_role_id = imported_story["roles"][0]["id"]
+
+    play_res = await client.post(
+        "/api/chats/story",
+        headers=headers,
+        json={
+            "story_id": imported_story["id"],
+            "cast_assignments": {first_role_id: sera["id"]},
+            "narrative_mode": "split_scene",
+        },
+    )
+    assert play_res.status_code == 201
+    session_id = play_res.json()["id"]
+
+    # Send 1 turn so we have enough messages to consolidate memory
+    msg_res = await client.post(
+        f"/api/chats/{session_id}/messages",
+        headers=headers,
+        json={"content": "Let's check the Sapphire Astrolabe before the Eclipse King arrives!", "message_type": "speech"},
+    )
+    assert msg_res.status_code == 200
+
+    # 4. Inspect RAG Memory Drawer, Pin a Canon Note, Consolidate & Delete
+    mem_before = await client.get(f"/api/chats/{session_id}/memory", headers=headers)
+    assert mem_before.status_code == 200
+    assert mem_before.json()["story_chunks_count"] >= 2
+    assert mem_before.json()["character_chunks_count"] >= 1
+
+    pin = await client.post(
+        f"/api/chats/{session_id}/memory",
+        headers=headers,
+        json={
+            "title": "Secret Pact",
+            "content": "Sera Lin promised to share the Starfall map only after the vault opens.",
+        },
+    )
+    assert pin.status_code == 201
+    pin_id = pin.json()["id"]
+
+    cons = await client.post(f"/api/chats/{session_id}/memory/consolidate", headers=headers)
+    assert cons.status_code == 200
+    assert cons.json()["chunk_type"] == "rolling_summary"
+
+    mem_after = await client.get(f"/api/chats/{session_id}/memory", headers=headers)
+    assert len(mem_after.json()["session_memories"]) >= 2
+
+    del_pin = await client.delete(f"/api/chats/{session_id}/memory/{pin_id}", headers=headers)
+    assert del_pin.status_code == 204

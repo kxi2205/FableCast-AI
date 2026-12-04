@@ -2,11 +2,14 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.security import hash_password
 from app.models.character import CharacterBot
+from app.models.rag import RagChunk
 from app.models.story import Story, StoryChapter, StoryRole
 from app.models.user import User
+from app.services.rag_service import index_character_knowledge, index_story_knowledge
 
 
 STARTER_BOTS = [
@@ -250,3 +253,18 @@ async def seed_starter_data(db: AsyncSession) -> None:
         )
 
     await db.commit()
+
+    # Ensure starter bots & showcase story are indexed into RAG on first run
+    existing_rag = await db.execute(select(RagChunk.id).limit(1))
+    if existing_rag.scalar_one_or_none() is None:
+        bots_res = await db.execute(select(CharacterBot))
+        for b in bots_res.scalars().all():
+            await index_character_knowledge(db, b)
+
+        stories_res = await db.execute(
+            select(Story).options(selectinload(Story.chapters), selectinload(Story.roles))
+        )
+        for st in stories_res.scalars().all():
+            await index_story_knowledge(db, st)
+
+        await db.commit()

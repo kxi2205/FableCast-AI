@@ -77,6 +77,9 @@ def build_story_system_prompt(
     persona: Optional[UserPersona],
     narrative_mode: str,
     current_chapter_index: int,
+    rag_story_snippets: Optional[list[str]] = None,
+    rag_character_snippets: Optional[list[str]] = None,
+    rag_session_memories: Optional[list[str]] = None,
 ) -> str:
     user_name = persona.name if persona else user.display_name
     chapters = story.chapters or []
@@ -146,6 +149,22 @@ def build_story_system_prompt(
         )
 
     sections.append("## Active Cast\n" + "\n\n".join(cast_lines))
+
+    if rag_story_snippets:
+        sections.append(
+            "## Retrieved Story / Book Context (RAG — Maintain Canon Continuity)\n"
+            + "\n".join(f"- {s}" for s in rag_story_snippets)
+        )
+    if rag_character_snippets:
+        sections.append(
+            "## Retrieved Guest Cast Backstory & Lore (RAG)\n"
+            + "\n".join(f"- {s}" for s in rag_character_snippets)
+        )
+    if rag_session_memories:
+        sections.append(
+            "## Playthrough Long-Term Memory (Earlier Events in This Run)\n"
+            + "\n".join(f"- {s}" for s in rag_session_memories)
+        )
 
     ai_names = [m.active_name for m in cast if not m.is_user_role]
     names_hint = ", ".join(ai_names) if ai_names else "Narrator"
@@ -366,6 +385,9 @@ async def generate_story_turn(
     user_message: str,
     narrative_mode: str,
     current_chapter_index: int = 0,
+    rag_story_snippets: Optional[list[str]] = None,
+    rag_character_snippets: Optional[list[str]] = None,
+    rag_session_memories: Optional[list[str]] = None,
 ) -> tuple[list[StoryOutputBlock], str]:
     user_name = persona.name if persona else user.display_name
     system_prompt = build_story_system_prompt(
@@ -375,6 +397,9 @@ async def generate_story_turn(
         persona=persona,
         narrative_mode=narrative_mode,
         current_chapter_index=current_chapter_index,
+        rag_story_snippets=rag_story_snippets,
+        rag_character_snippets=rag_character_snippets,
+        rag_session_memories=rag_session_memories,
     )
     history = format_history_for_llm(recent_messages, limit=24)
 

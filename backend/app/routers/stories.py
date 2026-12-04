@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -16,6 +16,7 @@ from app.schemas.story import (
     ChapterCreate,
     ChapterOut,
     ChapterUpdate,
+    ImportBookResponse,
     PublishReviewOut,
     PublishStoryRequest,
     StoryCardOut,
@@ -26,11 +27,13 @@ from app.schemas.story import (
     StoryRoleUpdate,
     StoryUpdate,
 )
+from app.services.book_importer import parse_txt_bytes, parse_uploaded_book
 from app.services.cast_extractor import (
     match_existing_role,
     scan_chapter_for_cast,
     strip_html_to_text,
 )
+from app.services.rag_service import index_story_knowledge
 
 router = APIRouter(prefix="/api/stories", tags=["stories"])
 
@@ -176,6 +179,102 @@ async def create_story(
     loaded = await _load_story(db, story.id)
     assert loaded is not None
     return _serialize_detail(loaded, current_user)
+
+
+@router.post("/import", response_model=ImportBookResponse, status_code=status.HTTP_201_CREATED)
+async def import_book_or_novel(
+    file: Optional[UploadFile] = File(default=None),
+    pasted_text: Optional[str] = Form(default=None),
+    title: Optional[str] = Form(default=None),
+    genre: str = Form(default="fantasy"),
+    synopsis: Optional[str] = Form(default=None),
+    auto_extract_cast: bool = Form(default=True),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Import a .txt, .pdf, or .epub novel/short story (or pasted text), index into RAG, and extract roles."""
+    if file is not None:
+        raw_bytes = await file.read()
+        if not raw_bytes:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
+        if len(raw_bytes) > 12 * 1024 * 1024:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File exceeds 12MB limit.")
+        try:
+            parsed = parse_uploaded_book(raw_bytes, file.filename or "imported.txt")
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Could not parse uploaded book: {exc}",
+            )
+    elif pasted_text and pasted_text.strip():
+        parsed = parse_txt_bytes(pasted_text.strip().encode("utf-8"), f"{title or 'Imported Story'}.txt")
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please upload a .txt/.pdf/.epub file or paste story text.",
+        )
+
+    if not parsed.chapters:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No readable story text could be extracted from that input.",
+        )
+
+    final_title = (title or parsed.title or "Imported Story").strip()[:160]
+    auto_synopsis = (
+        synopsis.strip()
+        if synopsis and synopsis.strip()
+        else parsed.chapters[0].content_text[:320].strip() + "..."
+    )
+
+    story = Story(
+        author_id=current_user.id,
+        title=final_title,
+        synopsis=auto_synopsis,
+        genre=(genre or "fantasy").strip().lower()[:60],
+        source_type="imported",
+        status="draft",
+        tags=["imported", (genre or "fantasy").strip().lower()[:30]],
+    )
+    db.add(story)
+    await db.flush()
+
+    for idx, ch in enumerate(parsed.chapters, start=1):
+        db.add(
+            StoryChapter(
+                story_id=story.id,
+                chapter_number=idx,
+                title=ch.title[:160],
+                content_html=ch.content_html,
+                content_text=ch.content_text,
+            )
+        )
+    await db.flush()
+
+    loaded = await _load_story(db, story.id)
+    assert loaded is not None
+
+    # Scan opening chapters (up to 3) to extract recastable character roles & plot beats cleanly
+    if auto_extract_cast:
+        for ch in loaded.chapters[:3]:
+            if len(ch.content_text.strip()) >= 25:
+                await _apply_chapter_scan(db, loaded, ch)
+                await db.flush()
+                loaded = await _load_story(db, story.id)
+                assert loaded is not None
+
+    chunks_indexed = await index_story_knowledge(db, loaded)
+    await db.commit()
+
+    final_story = await _load_story(db, story.id)
+    assert final_story is not None
+    return ImportBookResponse(
+        story=_serialize_detail(final_story, current_user),
+        chapters_imported=len(final_story.chapters),
+        roles_detected=len(final_story.roles),
+        chunks_indexed=chunks_indexed,
+        word_count=parsed.word_count,
+    )
 
 
 @router.get("/{story_id}", response_model=StoryDetailOut)
@@ -553,6 +652,11 @@ async def publish_story(
     story.status = "published"
     story.published_at = story.published_at or datetime.now(timezone.utc)
     story.updated_at = datetime.now(timezone.utc)
+    await db.flush()
+
+    refreshed_for_rag = await _load_story(db, story_id)
+    assert refreshed_for_rag is not None
+    await index_story_knowledge(db, refreshed_for_rag)
     await db.commit()
 
     refreshed = await _load_story(db, story_id)

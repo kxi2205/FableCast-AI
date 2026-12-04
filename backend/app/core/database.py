@@ -40,7 +40,7 @@ from sqlalchemy import text
 
 async def init_db() -> None:
     # Import all models so SQLAlchemy registers metadata before create_all
-    from app.models import character, chat, story, user  # noqa: F401
+    from app.models import character, chat, rag, story, user  # noqa: F401
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

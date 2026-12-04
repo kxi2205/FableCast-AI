@@ -110,3 +110,29 @@ class SendMessageResponse(BaseModel):
     user_message: MessageOut
     assistant_messages: list[MessageOut]
     provider_used: str
+    memory_consolidated: bool = False
+
+
+class MemoryChunkOut(BaseModel):
+    id: str
+    namespace: str
+    chunk_type: str
+    title: str
+    content: str
+    embedding_model: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class PinMemoryRequest(BaseModel):
+    title: str = Field(default="Pinned Canon Note", min_length=1, max_length=120)
+    content: str = Field(..., min_length=3, max_length=2000)
+
+
+class SessionMemoryOverview(BaseModel):
+    session_id: str
+    rolling_summary: str
+    story_chunks_count: int
+    character_chunks_count: int
+    session_memories: list[MemoryChunkOut] = Field(default_factory=list)

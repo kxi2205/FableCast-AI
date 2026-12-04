@@ -18,6 +18,7 @@ from app.schemas.character import (
     CreatorSummary,
     LorebookEntry,
 )
+from app.services.rag_service import index_character_knowledge
 
 router = APIRouter(prefix="/api/characters", tags=["characters"])
 
@@ -167,6 +168,8 @@ async def create_character(
         allow_story_casting=payload.allow_story_casting,
     )
     db.add(bot)
+    await db.flush()
+    await index_character_knowledge(db, bot)
     await db.commit()
     await db.refresh(bot, attribute_names=["creator"])
     return _serialize_detail(bot, current_user)
@@ -224,6 +227,8 @@ async def import_character_card_v2(
         allow_story_casting=payload.allow_story_casting,
     )
     db.add(bot)
+    await db.flush()
+    await index_character_knowledge(db, bot)
     await db.commit()
     await db.refresh(bot, attribute_names=["creator"])
     return _serialize_detail(bot, current_user)
@@ -347,6 +352,7 @@ async def update_character(
             value = value.strip()
         setattr(bot, field, value)
 
+    await index_character_knowledge(db, bot)
     await db.commit()
     await db.refresh(bot)
     return _serialize_detail(bot, current_user)
