@@ -3,12 +3,12 @@ import {
   Clapperboard,
   Plus,
   Save,
-  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { InfoTooltip } from "../components/InfoTooltip";
 import { api } from "../lib/api";
 import type { CharacterFormPayload, ContentRating, LorebookEntry, Visibility } from "../types";
 
@@ -206,13 +206,12 @@ export function CharacterStudioPage() {
             {isEditing ? `Edit ${form.name || "Character"}` : "Character Creation Studio"}
           </h1>
           <p className="text-sm text-zinc-400">
-            Build expressive AI characters (Character.ai + CCv2 aligned) ready for 1-on-1 roleplay
-            and interactive story recasting.
+            Craft expressive characters ready for 1-on-1 roleplay and interactive story recasting.
           </p>
         </div>
 
         {!isEditing && (
-          <div>
+          <div className="flex items-center gap-1">
             <input
               ref={fileInputRef}
               type="file"
@@ -228,6 +227,10 @@ export function CharacterStudioPage() {
               <Upload className="h-3.5 w-3.5 text-violet-300" />
               Import CCv2 JSON
             </button>
+            <InfoTooltip
+              align="right"
+              text="Have a Character Card V2 (.json) file saved? Upload it here to automatically fill in your character's name, greeting, personality, backstory, and lorebook in one click."
+            />
           </div>
         )}
       </div>
@@ -249,11 +252,10 @@ export function CharacterStudioPage() {
         <button
           type="button"
           onClick={() => setTab("advanced")}
-          className={`relative inline-flex items-center gap-1.5 pb-2 text-sm font-bold transition ${
+          className={`relative pb-2 text-sm font-bold transition ${
             tab === "advanced" ? "text-white" : "text-zinc-400 hover:text-zinc-100"
           }`}
         >
-          <Sparkles className="h-4 w-4 text-violet-300" />
           2. Personality, Backstory &amp; Lorebook
           {tab === "advanced" && (
             <span className="absolute bottom-[-13px] left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 shadow-[0_0_10px_#a855f7]" />
@@ -325,8 +327,9 @@ export function CharacterStudioPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                <label className="mb-1 flex items-center text-xs font-semibold text-zinc-300">
                   Tagline (1-line Discovery Hook)
+                  <InfoTooltip text="A punchy one-liner shown right under your character's name on Discover cards to grab readers' attention." />
                 </label>
                 <input
                   maxLength={120}
@@ -339,8 +342,9 @@ export function CharacterStudioPage() {
 
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs font-semibold text-zinc-300">
+                  <label className="flex items-center text-xs font-semibold text-zinc-300">
                     Short Description (Public Bio)
+                    <InfoTooltip text="A quick overview of who your character is and what vibe to expect. Visible to everyone on your character's profile." />
                   </label>
                   <span className="text-[11px] text-zinc-500">
                     {form.short_description.length} / 1000
@@ -360,7 +364,10 @@ export function CharacterStudioPage() {
             {/* Panel 2: Greeting & Alternate Openings */}
             <div className="cosmic-card space-y-4 rounded-3xl p-6">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-extrabold text-white">Greeting Message *</h2>
+                <h2 className="flex items-center text-sm font-extrabold text-white">
+                  Greeting Message *
+                  <InfoTooltip text="The very first line your character says when a new chat opens. This teaches the AI your character's tone and pacing! Use {{user}} to auto-insert the player's name and {{char}} for this character's name." />
+                </h2>
                 <div className="flex gap-1.5">
                   <button
                     type="button"
@@ -394,8 +401,9 @@ export function CharacterStudioPage() {
 
               <div className="space-y-2 border-t border-white/10 pt-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-zinc-300">
+                  <label className="flex items-center text-xs font-semibold text-zinc-300">
                     Alternate Greetings ({form.alternate_greetings.length}/6)
+                    <InfoTooltip text="Optional extra opening scenes! Players can swipe left/right on your character's profile to pick which starting situation they want to jump into." />
                   </label>
                   <button
                     type="button"
@@ -518,109 +526,123 @@ export function CharacterStudioPage() {
         ) : (
           <div className="cosmic-card space-y-5 rounded-3xl p-6">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+              <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
                 Personality Traits &amp; Psychology
+                <InfoTooltip text="Describe how this character thinks, feels, and reacts under pressure—including strengths, flaws, morals, and pet peeves. This drives how they behave when cast into any story!" />
               </label>
               <textarea
                 rows={3}
                 value={form.personality_traits}
                 onChange={(e) => updateField("personality_traits", e.target.value)}
                 placeholder="Sarcastic, fiercely loyal, impatient with bureaucracy, hides vulnerability behind dry humor..."
-                className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+                className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
               />
             </div>
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
                   Appearance
+                  <InfoTooltip text="Key visual details like height, hair, eyes, scars, or signature outfits so the scene narrator describes them consistently." />
                 </label>
                 <textarea
                   rows={3}
                   value={form.appearance}
                   onChange={(e) => updateField("appearance", e.target.value)}
                   placeholder="Tall, silver-streaked hair, sharp slate eyes, weathered navy coat..."
-                  className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
                   Speaking Style &amp; Quirks
+                  <InfoTooltip
+                    align="right"
+                    text="Tell the AI HOW they talk: short & blunt, poetic, playful slang, Victorian formality, catchphrases, or nervous habits."
+                  />
                 </label>
                 <textarea
                   rows={3}
                   value={form.speaking_style}
                   onChange={(e) => updateField("speaking_style", e.target.value)}
                   placeholder="Measured cadence, uses chess metaphors, rarely raises voice..."
-                  className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                Backstory (Indexed for RAG Memory &amp; Story Adaptation)
+              <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
+                Backstory
+                <InfoTooltip text="Write their history, secrets, rivals, and turning points. Indexed automatically into RAG memory so the character remembers their past even in long stories." />
               </label>
               <textarea
                 rows={4}
                 value={form.backstory}
                 onChange={(e) => updateField("backstory", e.target.value)}
                 placeholder="Key life events, secrets, loyalties, and grudges that shape how this character reacts in any story..."
-                className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+                className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+              <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
                 Default Scenario (For 1-on-1 Chats)
+                <InfoTooltip text="Sets the starting time, place, and relationship when someone opens a regular 1-on-1 chat (ignored when this character is recast inside someone else's story)." />
               </label>
               <textarea
                 rows={2}
                 value={form.scenario}
                 onChange={(e) => updateField("scenario", e.target.value)}
                 placeholder="A rain-soaked harbor tavern at midnight where {{user}} seeks {{char}}'s help."
-                className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+                className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                Example Dialogues (Locks in Authentic Voice)
+              <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
+                Example Dialogues
+                <InfoTooltip text="Optional mini sample conversations showing the AI exact phrasing. Format lines with {{user}}: and {{char}}: (separated by <START>) so the AI mirrors their true voice instead of sounding generic." />
               </label>
               <textarea
                 rows={4}
                 value={form.example_dialogues}
                 onChange={(e) => updateField("example_dialogues", e.target.value)}
                 placeholder={"<START>\n{{user}}: Can I trust you?\n{{char}}: Trust is expensive. Luckily for you, our goals match."}
-                className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-violet-500"
+                className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-violet-400"
               />
             </div>
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                  Deep Character Definition (CCv2 Manual)
+                <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
+                  Deep Character Definition (Optional Advanced)
+                  <InfoTooltip text="Power-user scratchpad for detailed lore notes, relationships, or casting behavior hints (e.g., how this bot acts if cast as a villain or love interest). Beginners can safely leave this blank!" />
                 </label>
                 <textarea
                   rows={4}
                   value={form.character_definition}
                   onChange={(e) => updateField("character_definition", e.target.value)}
                   placeholder="Advanced shorthand, casting behavior notes, hidden motives..."
-                  className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-violet-500"
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-violet-400"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
                   Hard System Rules / Boundaries
+                  <InfoTooltip
+                    align="right"
+                    text="Strict do's and don'ts the character must never break—for example: 'Never forgive betrayal easily' or 'Always stay calm and deadpan in emergencies'."
+                  />
                 </label>
                 <textarea
                   rows={4}
                   value={form.system_rules}
                   onChange={(e) => updateField("system_rules", e.target.value)}
                   placeholder="Never break character. Keep dry humor intact even in high-stakes drama."
-                  className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
                 />
               </div>
             </div>
@@ -629,12 +651,14 @@ export function CharacterStudioPage() {
             <div className="space-y-3 border-t border-white/10 pt-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="inline-flex items-center gap-1.5 text-sm font-bold text-white">
+                  <h3 className="flex items-center gap-1.5 text-sm font-bold text-white">
                     <BookMarked className="h-4 w-4 text-violet-300" />
                     Character Lorebook Entries
+                    <InfoTooltip text="Mini encyclopedia entries for places, artifacts, magic rules, or side characters from this bot's world. Add trigger keywords (like 'crown, empire')—whenever a word comes up in chat, the AI automatically remembers the entry!" />
                   </h3>
                   <p className="text-xs text-zinc-400">
-                    Triggered automatically when keywords appear in chat (and indexed by RAG in Phase 3).
+                    Extra world facts &amp; secrets automatically recalled via keywords and RAG
+                    memory whenever mentioned.
                   </p>
                 </div>
                 <button
