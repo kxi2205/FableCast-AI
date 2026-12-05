@@ -92,10 +92,17 @@ export const api = {
   deletePersona: (id: string) => request<void>(`/api/personas/${id}`, { method: "DELETE" }),
 
   // Characters
-  discoverCharacters: (params?: { q?: string; tag?: string; castable_only?: boolean; sort?: "popular" | "newest" }) => {
+  discoverCharacters: (params?: {
+    q?: string;
+    tag?: string;
+    tags?: string[];
+    castable_only?: boolean;
+    sort?: "popular" | "newest";
+  }) => {
     const sp = new URLSearchParams();
     if (params?.q) sp.set("q", params.q);
-    if (params?.tag) sp.set("tag", params.tag);
+    if (params?.tags && params.tags.length > 0) sp.set("tags", params.tags.join(","));
+    else if (params?.tag) sp.set("tag", params.tag);
     if (params?.castable_only) sp.set("castable_only", "true");
     if (params?.sort) sp.set("sort", params.sort);
     const qs = sp.toString();
@@ -341,6 +348,25 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+
+  // Image Upload (Personas & Character Avatars)
+  uploadImage: async (file: File): Promise<{ url: string }> => {
+    const token = getStoredToken();
+    const form = new FormData();
+    form.append("file", file);
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`${API_BASE}/api/uploads/image`, {
+      method: "POST",
+      headers,
+      body: form,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(data?.detail || `Image upload failed (${res.status})`);
+    }
+    return data as { url: string };
+  },
 
   // Monetization: Config, Reward Passes, Creator Boosts & Plus Tier
   getMonetizationConfig: () => request<MonetizationConfig>("/api/monetization/config"),

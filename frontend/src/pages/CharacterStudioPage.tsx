@@ -40,11 +40,13 @@ export function CharacterStudioPage() {
   const isEditing = Boolean(id);
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const [tab, setTab] = useState<"basic" | "advanced">("basic");
   const [form, setForm] = useState<CharacterFormPayload>(EMPTY_FORM);
   const [tagsInput, setTagsInput] = useState("");
   const [loading, setLoading] = useState(isEditing);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -87,6 +89,22 @@ export function CharacterStudioPage() {
     value: CharacterFormPayload[K]
   ) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    setError("");
+    try {
+      const res = await api.uploadImage(file);
+      updateField("avatar_url", res.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to upload character portrait.");
+    } finally {
+      setUploadingAvatar(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
+    }
   };
 
   const handleImportCCv2 = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -275,13 +293,31 @@ export function CharacterStudioPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                      Avatar / Portrait URL
-                    </label>
+                    <div className="mb-1 flex items-center justify-between">
+                      <label className="text-xs font-semibold text-zinc-300">
+                        Avatar / Portrait
+                      </label>
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        onChange={handleUploadAvatar}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        disabled={uploadingAvatar}
+                        onClick={() => avatarInputRef.current?.click()}
+                        className="inline-flex items-center gap-1 rounded-md border border-violet-400/35 bg-violet-500/15 px-2 py-0.5 text-[10px] font-bold text-violet-200 hover:bg-violet-500/25 disabled:opacity-50"
+                      >
+                        <Upload className="h-3 w-3" />
+                        {uploadingAvatar ? "Uploading..." : "Upload Photo"}
+                      </button>
+                    </div>
                     <input
                       value={form.avatar_url}
                       onChange={(e) => updateField("avatar_url", e.target.value)}
-                      placeholder="https://... (auto-generated if blank)"
+                      placeholder="Upload above or paste image URL..."
                       className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2 text-xs text-white outline-none focus:border-violet-400"
                     />
                   </div>

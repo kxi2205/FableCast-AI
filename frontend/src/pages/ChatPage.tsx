@@ -302,6 +302,8 @@ export function ChatPage() {
   const castByName = new Map(
     session.active_cast.map((c, idx) => [c.active_name.toLowerCase(), { c, idx }])
   );
+  const activePersonaObj = personas.find((p) => p.id === session.user_persona_id);
+  const activeUserAvatar = activePersonaObj?.avatar_url || user?.avatar_url || undefined;
   const hasUserMessages = session.messages.some((m) => m.sender_type === "user");
 
   const resolveMessageActor = (msg: ChatMessage) => {
@@ -416,6 +418,7 @@ export function ChatPage() {
                 key={msg.id}
                 message={msg}
                 characterAvatar={actor.avatar}
+                userAvatar={activeUserAvatar}
                 roleBadge={actor.roleBadge}
                 colorIndex={actor.colorIndex}
               />

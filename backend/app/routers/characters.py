@@ -98,6 +98,7 @@ def _serialize_detail(bot: CharacterBot, viewer: Optional[User]) -> CharacterDet
 async def discover_characters(
     q: Optional[str] = Query(default=None, max_length=100),
     tag: Optional[str] = Query(default=None, max_length=40),
+    tags: Optional[str] = Query(default=None, max_length=240, description="Comma-separated multi-tag filter"),
     castable_only: bool = Query(default=False),
     sort: str = Query(default="popular", pattern="^(popular|newest)$"),
     db: AsyncSession = Depends(get_db),
@@ -129,9 +130,18 @@ async def discover_characters(
     result = await db.execute(stmt.limit(60))
     bots = result.scalars().all()
 
-    if tag:
-        tag_lower = tag.strip().lower()
-        bots = [b for b in bots if tag_lower in [t.lower() for t in (b.tags or [])]]
+    required_tags: list[str] = []
+    if tags:
+        required_tags.extend(t.strip().lower() for t in tags.split(",") if t.strip())
+    if tag and tag.strip().lower() not in required_tags:
+        required_tags.append(tag.strip().lower())
+
+    if required_tags:
+        bots = [
+            b
+            for b in bots
+            if all(req in [t.lower() for t in (b.tags or [])] for req in required_tags)
+        ]
 
     cards = [_serialize_card(b) for b in bots]
     # Float actively boosted/featured characters to the top of Discover

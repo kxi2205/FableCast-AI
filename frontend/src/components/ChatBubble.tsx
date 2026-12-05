@@ -4,6 +4,7 @@ import type { ChatMessage } from "../types";
 interface ChatBubbleProps {
   message: ChatMessage;
   characterAvatar: string;
+  userAvatar?: string;
   roleBadge?: string;
   colorIndex?: number;
 }
@@ -44,6 +45,7 @@ function renderClassicMarkdown(text: string) {
 export function ChatBubble({
   message,
   characterAvatar,
+  userAvatar,
   roleBadge,
   colorIndex = 0,
 }: ChatBubbleProps) {
@@ -71,9 +73,9 @@ export function ChatBubble({
   if (message.sender_type === "user") {
     const isUserNarration = message.message_type === "narration";
     return (
-      <div className="flex justify-end">
+      <div className="flex items-start justify-end gap-2.5">
         <div
-          className={`max-w-[82%] rounded-2xl px-4 py-3 sm:max-w-[72%] ${
+          className={`max-w-[80%] rounded-2xl px-4 py-3 sm:max-w-[70%] ${
             isUserNarration
               ? "border border-amber-400/35 bg-amber-500/15 text-amber-50 backdrop-blur-md"
               : "bg-gradient-to-br from-violet-600 to-purple-600 text-white shadow-lg shadow-violet-900/35"
@@ -99,6 +101,13 @@ export function ChatBubble({
               : message.content}
           </p>
         </div>
+        {userAvatar && (
+          <img
+            src={userAvatar}
+            alt={message.speaker_name}
+            className="mt-0.5 h-9 w-9 shrink-0 rounded-full border-2 border-violet-400/45 bg-zinc-900 object-cover shadow-md"
+          />
+        )}
       </div>
     );
   }

@@ -1,4 +1,4 @@
-import { Clapperboard, Feather, Plus, Sparkles } from "lucide-react";
+import { Clapperboard, Feather, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CharacterCard } from "../components/CharacterCard";
@@ -8,7 +8,6 @@ import { api } from "../lib/api";
 import type { CharacterCard as CharacterCardType } from "../types";
 
 const QUICK_TAGS = [
-  "all",
   "fantasy",
   "sci-fi",
   "mystery",
@@ -17,6 +16,8 @@ const QUICK_TAGS = [
   "female-lead",
   "anti-hero",
   "anime",
+  "slow-burn",
+  "adventure",
 ];
 
 export function DiscoverPage() {
@@ -27,10 +28,16 @@ export function DiscoverPage() {
   const [bots, setBots] = useState<CharacterCardType[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"trending" | "newest" | "favorites">("trending");
-  const [selectedTag, setSelectedTag] = useState("all");
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [castableOnly, setCastableOnly] = useState(false);
 
   const query = searchParams.get("q") || "";
+
+  const toggleTag = (tag: string) => {
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
 
   useEffect(() => {
     let active = true;
@@ -38,7 +45,7 @@ export function DiscoverPage() {
     api
       .discoverCharacters({
         q: query.trim() || undefined,
-        tag: selectedTag === "all" ? undefined : selectedTag,
+        tags: selectedTags.length > 0 ? selectedTags : undefined,
         castable_only: castableOnly,
         sort: activeTab === "newest" ? "newest" : "popular",
       })
@@ -52,7 +59,7 @@ export function DiscoverPage() {
     return () => {
       active = false;
     };
-  }, [query, selectedTag, castableOnly, activeTab]);
+  }, [query, selectedTags, castableOnly, activeTab]);
 
   const favIds = new Set([...reactions.liked_characters, ...reactions.bookmarked_characters]);
   const visibleBots =
@@ -63,12 +70,8 @@ export function DiscoverPage() {
       {/* Header Row */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-[11px] font-bold text-violet-200">
-            <Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />
-            Fablecast AI Universe
-          </span>
-          <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-            Explore AI Characters &amp; Roleplay Worlds
+          <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            Explore Characters &amp; Roleplay Worlds
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
             Chat 1-on-1 in separated scene bubbles, or cast any character below into interactive
@@ -94,7 +97,7 @@ export function DiscoverPage() {
         </div>
       </div>
 
-      {/* Tabs + Castable Filter (matching mockup underlined tab bar) */}
+      {/* Tabs + Castable Filter */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-b border-violet-500/15 pb-3">
         <div className="flex items-center gap-6">
           {[
@@ -132,30 +135,54 @@ export function DiscoverPage() {
         </button>
       </div>
 
-      {/* Tag Filter Pills (horizontally swipeable on mobile) */}
-      <div className="mt-4 flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
-        {QUICK_TAGS.map((tag) => (
+      {/* Multi-Select Tag Filter Pills (select multiple tags at once to narrow results!) */}
+      <div className="mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
+        <button
+          type="button"
+          onClick={() => setSelectedTags([])}
+          className={`shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold transition ${
+            selectedTags.length === 0
+              ? "bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-600/30"
+              : "border border-violet-400/20 bg-[#14172e]/80 text-zinc-300 hover:border-violet-400/45 hover:text-white"
+          }`}
+        >
+          All Genres
+        </button>
+        {QUICK_TAGS.map((tag) => {
+          const active = selectedTags.includes(tag);
+          return (
+            <button
+              key={tag}
+              type="button"
+              onClick={() => toggleTag(tag)}
+              className={`shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold capitalize transition ${
+                active
+                  ? "bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-600/30"
+                  : "border border-violet-400/20 bg-[#14172e]/80 text-zinc-300 hover:border-violet-400/45 hover:text-white"
+              }`}
+            >
+              {tag}
+            </button>
+          );
+        })}
+        {selectedTags.length > 0 && (
           <button
-            key={tag}
             type="button"
-            onClick={() => setSelectedTag(tag)}
-            className={`shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold capitalize transition ${
-              selectedTag === tag
-                ? "bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-600/30"
-                : "border border-violet-400/20 bg-[#14172e]/80 text-zinc-300 hover:border-violet-400/45 hover:text-white"
-            }`}
+            onClick={() => setSelectedTags([])}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20"
           >
-            {tag === "all" ? "All Genres" : tag}
+            <X className="h-3 w-3" />
+            Clear ({selectedTags.length})
           </button>
-        ))}
+        )}
         {query && (
-          <span className="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-200">
+          <span className="shrink-0 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-200">
             Search: &ldquo;{query}&rdquo;
           </span>
         )}
       </div>
 
-      {/* 4-Column Visual Artwork Grid (matching mockup density!) */}
+      {/* 4-Column Visual Artwork Grid */}
       <section className="mt-6">
         {loading ? (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -171,13 +198,22 @@ export function DiscoverPage() {
             <p className="text-base font-bold text-white">
               {activeTab === "favorites"
                 ? "No favorite characters yet."
-                : "No characters match your filter."}
+                : "No characters match all selected tags."}
             </p>
             <p className="mt-1 text-sm text-zinc-400">
               {activeTab === "favorites"
                 ? "Tap the heart or bookmark icon on any character card to build your favorites shelf."
-                : "Try another tag or create a brand-new character bot."}
+                : "Try removing one of the tag filters or create a character bot with that exact vibe."}
             </p>
+            {selectedTags.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedTags([])}
+                className="mt-4 rounded-xl border border-violet-400/30 bg-white/5 px-4 py-2 text-xs font-bold text-violet-200 hover:bg-white/10"
+              >
+                Clear Tag Filters
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
