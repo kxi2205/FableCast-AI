@@ -474,7 +474,7 @@ export function StoryStudioPage() {
     );
 
     return (
-      <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
         <div className="mb-6">
           <h1 className="text-2xl font-extrabold text-white sm:text-3xl">Start a New Story</h1>
           <p className="mt-1 text-sm text-zinc-400">

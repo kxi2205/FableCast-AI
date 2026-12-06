@@ -77,7 +77,7 @@ export function ImportBookPage() {
 
   if (result) {
     return (
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-7 sm:px-6">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
         {/* Top Summary Banner */}
         <div className="cosmic-card rounded-3xl border border-emerald-500/30 p-6 sm:p-7">
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
@@ -219,7 +219,7 @@ export function ImportBookPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
       <div className="mb-6 flex items-center gap-3.5">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
           <BookUp className="h-6 w-6" />

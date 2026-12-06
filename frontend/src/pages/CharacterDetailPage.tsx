@@ -126,7 +126,7 @@ export function CharacterDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-12">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="h-80 animate-pulse rounded-3xl bg-[#12121c]" />
       </div>
     );
@@ -149,7 +149,7 @@ export function CharacterDetailPage() {
     `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(bot.name)}&backgroundColor=1e1b4b`;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <div className="rounded-3xl border border-white/10 bg-[#12121c] p-6 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
           <img
