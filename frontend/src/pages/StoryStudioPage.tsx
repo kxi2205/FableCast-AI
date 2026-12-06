@@ -3,6 +3,7 @@ import {
   Clapperboard,
   FilePlus2,
   Globe,
+  Pencil,
   Plus,
   Save,
   ScanSearch,
@@ -124,6 +125,16 @@ export function StoryStudioPage() {
   const [roleDesc, setRoleDesc] = useState("");
   const [rolePersonality, setRolePersonality] = useState("");
   const [roleRecastable, setRoleRecastable] = useState(true);
+
+  // Inline edit role state
+  const [editingRoleId, setEditingRoleId] = useState<string | null>(null);
+  const [editRoleCharName, setEditRoleCharName] = useState("");
+  const [editRoleSlot, setEditRoleSlot] = useState<RoleSlotType>("supporting");
+  const [editRoleLabel, setEditRoleLabel] = useState("");
+  const [editRoleDesc, setEditRoleDesc] = useState("");
+  const [editRolePersonality, setEditRolePersonality] = useState("");
+  const [editRoleRecastable, setEditRoleRecastable] = useState(true);
+  const [savingRole, setSavingRole] = useState(false);
 
   // Status & Modals
   const [mobilePane, setMobilePane] = useState<"write" | "chapters" | "cast">("write");
@@ -367,8 +378,44 @@ export function StoryStudioPage() {
 
   const handleDeleteRole = async (roleId: string) => {
     if (!story) return;
+    if (editingRoleId === roleId) setEditingRoleId(null);
     await api.deleteRole(story.id, roleId);
     setStory(await api.getStory(story.id));
+  };
+
+  const startEditRole = (role: StoryRole) => {
+    setAddingRole(false);
+    setEditingRoleId(role.id);
+    setEditRoleCharName(role.character_name);
+    setEditRoleSlot(role.slot_type);
+    setEditRoleLabel(role.role_name);
+    setEditRoleDesc(role.role_description || "");
+    setEditRolePersonality(role.default_personality || "");
+    setEditRoleRecastable(role.is_recastable);
+  };
+
+  const handleSaveRoleEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!story || !editingRoleId || !editRoleCharName.trim()) return;
+    setSavingRole(true);
+    setError("");
+    try {
+      await api.updateRole(story.id, editingRoleId, {
+        character_name: editRoleCharName.trim(),
+        slot_type: editRoleSlot,
+        role_name: editRoleLabel.trim() || editRoleSlot.replace("_", " "),
+        role_description: editRoleDesc.trim(),
+        default_personality: editRolePersonality.trim(),
+        is_recastable: editRoleRecastable,
+        is_confirmed: true,
+      });
+      setStory(await api.getStory(story.id));
+      setEditingRoleId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update role.");
+    } finally {
+      setSavingRole(false);
+    }
   };
 
   const handleOpenPublishReview = async () => {
@@ -1081,64 +1128,155 @@ export function StoryStudioPage() {
                   No cast members yet. Add roles above or write a scene and scan it!
                 </div>
               ) : (
-                story.roles.map((role) => (
-                  <div
-                    key={role.id}
-                    className="rounded-xl border border-white/10 bg-[#0d0d16] p-3 text-xs"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="font-bold text-white">{role.character_name}</span>
-                        <span className="ml-1.5 rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200">
-                          {role.role_name}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteRole(role.id)}
-                        className="text-zinc-500 hover:text-rose-300"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
-                    {role.source === "ai_detected" && !role.is_confirmed && (
-                      <div className="mt-1.5 flex items-center justify-between rounded-lg bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200">
-                        <span>AI-detected from text</span>
+                story.roles.map((role) =>
+                  editingRoleId === role.id ? (
+                    <form
+                      key={role.id}
+                      onSubmit={handleSaveRoleEdit}
+                      className="space-y-2 rounded-xl border border-violet-400/50 bg-[#0b0b12] p-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-violet-200">Edit Role</span>
                         <button
                           type="button"
-                          onClick={() => handleConfirmRole(role)}
-                          className="inline-flex items-center gap-1 font-bold hover:underline"
+                          onClick={() => setEditingRoleId(null)}
+                          className="text-zinc-500 hover:text-white"
+                          aria-label="Cancel edit"
                         >
-                          <CheckCircle2 className="h-3 w-3" />
-                          Confirm
+                          <X className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                    )}
+                      <input
+                        required
+                        value={editRoleCharName}
+                        onChange={(e) => setEditRoleCharName(e.target.value)}
+                        placeholder="Character Name"
+                        className="w-full rounded-lg border border-white/10 bg-[#12121c] px-2.5 py-1.5 text-xs text-white outline-none focus:border-violet-400"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <CosmicSelect
+                          size="xs"
+                          ariaLabel="Edit Role Slot"
+                          value={editRoleSlot}
+                          onChange={(val) => setEditRoleSlot(val as RoleSlotType)}
+                          options={SLOT_OPTIONS}
+                        />
+                        <input
+                          value={editRoleLabel}
+                          onChange={(e) => setEditRoleLabel(e.target.value)}
+                          placeholder="Role Label"
+                          className="rounded-lg border border-white/10 bg-[#12121c] px-2 py-1.5 text-xs text-white outline-none focus:border-violet-400"
+                        />
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={editRoleDesc}
+                        onChange={(e) => setEditRoleDesc(e.target.value)}
+                        placeholder="Role in the plot..."
+                        className="w-full rounded-lg border border-white/10 bg-[#12121c] px-2.5 py-1.5 text-xs text-white outline-none focus:border-violet-400"
+                      />
+                      <input
+                        value={editRolePersonality}
+                        onChange={(e) => setEditRolePersonality(e.target.value)}
+                        placeholder="Default personality (if not recast)"
+                        className="w-full rounded-lg border border-white/10 bg-[#12121c] px-2.5 py-1.5 text-xs text-white outline-none focus:border-violet-400"
+                      />
+                      <label className="flex items-center gap-2 text-[11px] text-zinc-300">
+                        <input
+                          type="checkbox"
+                          checked={editRoleRecastable}
+                          onChange={(e) => setEditRoleRecastable(e.target.checked)}
+                          className="accent-amber-400"
+                        />
+                        Allow readers to recast
+                      </label>
+                      <div className="flex justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setEditingRoleId(null)}
+                          className="rounded-lg px-2.5 py-1 text-xs text-zinc-400 hover:text-white"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingRole}
+                          className="rounded-lg bg-violet-600 px-3 py-1 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                        >
+                          {savingRole ? "Saving..." : "Save"}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div
+                      key={role.id}
+                      className="rounded-xl border border-white/10 bg-[#0d0d16] p-3 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-bold text-white">{role.character_name}</span>
+                          <span className="ml-1.5 rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200">
+                            {role.role_name}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => startEditRole(role)}
+                            title="Edit role"
+                            className="text-zinc-500 transition hover:text-violet-300"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRole(role.id)}
+                            title="Delete role"
+                            className="text-zinc-500 transition hover:text-rose-300"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
 
-                    {role.role_description && (
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
-                        {role.role_description}
-                      </p>
-                    )}
+                      {role.source === "ai_detected" && !role.is_confirmed && (
+                        <div className="mt-1.5 flex items-center justify-between rounded-lg bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200">
+                          <span>AI-detected from text</span>
+                          <button
+                            type="button"
+                            onClick={() => handleConfirmRole(role)}
+                            className="inline-flex items-center gap-1 font-bold hover:underline"
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                            Confirm
+                          </button>
+                        </div>
+                      )}
 
-                    <div className="mt-2 flex items-center justify-between border-t border-white/5 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleRecastable(role)}
-                        className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
-                          role.is_recastable ? "text-amber-300" : "text-zinc-500"
-                        }`}
-                      >
-                        <Clapperboard className="h-3 w-3" />
-                        {role.is_recastable ? "Recastable" : "Locked Default"}
-                      </button>
-                      <span className="text-[10px] uppercase text-zinc-500">
-                        {role.slot_type.replace("_", " ")}
-                      </span>
+                      {role.role_description && (
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
+                          {role.role_description}
+                        </p>
+                      )}
+
+                      <div className="mt-2 flex items-center justify-between border-t border-white/5 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleRecastable(role)}
+                          className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
+                            role.is_recastable ? "text-amber-300" : "text-zinc-500"
+                          }`}
+                        >
+                          <Clapperboard className="h-3 w-3" />
+                          {role.is_recastable ? "Recastable" : "Locked Default"}
+                        </button>
+                        <span className="text-[10px] uppercase text-zinc-500">
+                          {role.slot_type.replace("_", " ")}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  )
+                )
               )}
             </div>
           </div>
