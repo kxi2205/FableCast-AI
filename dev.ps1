@@ -1,4 +1,4 @@
-﻿# Fablecast AI — One-Command Auto-Reloading Dev Launcher
+# Fablecast AI — One-Command Auto-Reloading Dev Launcher
 # Launches FastAPI (with --reload) and Vite (with HMR + config auto-restart) together.
 
 $ErrorActionPreference = "Stop"
