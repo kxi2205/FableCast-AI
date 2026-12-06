@@ -22,6 +22,7 @@ class StoryUpdate(BaseModel):
     synopsis: Optional[str] = Field(default=None, max_length=3000)
     genre: Optional[str] = Field(default=None, max_length=60)
     cover_url: Optional[str] = Field(default=None, max_length=500)
+    book_affiliate_url: Optional[str] = Field(default=None, max_length=500)
     world_lore: Optional[str] = Field(default=None, max_length=12000)
     tags: Optional[list[str]] = None
 

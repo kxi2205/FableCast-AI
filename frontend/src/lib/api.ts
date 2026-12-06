@@ -213,6 +213,7 @@ export const api = {
       synopsis: string;
       genre: string;
       cover_url: string;
+      book_affiliate_url: string;
       world_lore: string;
       tags: string[];
     }>
@@ -307,6 +308,8 @@ export const api = {
     genre?: string;
     synopsis?: string;
     autoExtractCast?: boolean;
+    isPublishedBook?: boolean;
+    bookAffiliateUrl?: string;
   }): Promise<ImportBookResponse> => {
     const token = getStoredToken();
     const form = new FormData();
@@ -316,6 +319,8 @@ export const api = {
     form.append("genre", params.genre || "fantasy");
     if (params.synopsis) form.append("synopsis", params.synopsis);
     form.append("auto_extract_cast", String(params.autoExtractCast ?? true));
+    form.append("is_published_book", String(params.isPublishedBook ?? false));
+    if (params.bookAffiliateUrl) form.append("book_affiliate_url", params.bookAffiliateUrl);
 
     const headers: Record<string, string> = {};
     if (token) headers.Authorization = `Bearer ${token}`;

@@ -6,9 +6,6 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from urllib.parse import quote_plus
-
-from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.character import CharacterBot
@@ -27,6 +24,7 @@ from app.schemas.community import (
     ToggleReactionRequest,
     ToggleReactionResponse,
 )
+from app.services.book_affiliate import append_amazon_tag
 from app.services.story_engine import resolve_story_cast
 
 router = APIRouter(tags=["community"])
@@ -88,11 +86,7 @@ async def _serialize_playthrough_card(
 ) -> PublishedPlaythroughCard:
     story_summary = None
     if session.story:
-        aff_url = session.story.book_affiliate_url or ""
-        if not aff_url and session.story.source_type == "imported":
-            tag = get_settings().amazon_associate_tag.strip()
-            q = quote_plus(f"{session.story.title} book")
-            aff_url = f"https://www.amazon.com/s?k={q}" + (f"&tag={quote_plus(tag)}" if tag else "")
+        aff_url = append_amazon_tag(session.story.book_affiliate_url or "")
         story_summary = ChatStorySummary(
             id=session.story.id,
             title=session.story.title,

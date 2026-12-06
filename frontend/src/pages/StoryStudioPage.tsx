@@ -116,6 +116,7 @@ export function StoryStudioPage() {
   const [storyTags, setStoryTags] = useState<string[]>([]);
   const [storySynopsis, setStorySynopsis] = useState("");
   const [storyLore, setStoryLore] = useState("");
+  const [storyBookUrl, setStoryBookUrl] = useState("");
 
   // Live Cast side panel state
   const [addingRole, setAddingRole] = useState(false);
@@ -166,6 +167,7 @@ export function StoryStudioPage() {
         setStoryTags(s.tags && s.tags.length > 0 ? s.tags : s.genre ? [s.genre] : []);
         setStorySynopsis(s.synopsis);
         setStoryLore(s.world_lore);
+        setStoryBookUrl(s.book_affiliate_url || "");
         if (s.chapters.length > 0) {
           setActiveChapterId(s.chapters[0].id);
           setChapterTitle(s.chapters[0].title);
@@ -275,6 +277,7 @@ export function StoryStudioPage() {
           tags: storyTags.length > 0 ? storyTags : [storyGenre],
           synopsis: storySynopsis,
           world_lore: storyLore,
+          book_affiliate_url: storyBookUrl.trim(),
         }),
         api.updateChapter(story.id, activeChapterId, {
           title: chapterTitle.trim() || "Untitled Chapter",
@@ -987,6 +990,18 @@ export function StoryStudioPage() {
                 value={storyLore}
                 onChange={(e) => setStoryLore(e.target.value)}
                 placeholder="Magic rules, factions, timeline, or setting details for the AI Director..."
+                className="w-full rounded-lg border border-white/10 bg-[#0b0b12] px-2.5 py-1.5 text-xs text-white outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 flex items-center text-[11px] font-semibold text-zinc-400">
+                Published Book Link (Optional)
+                <InfoTooltip text="If this story is based on a published book, paste its Amazon or store URL here to show a 'Buy the Book' card. Leave blank to keep it hidden." />
+              </label>
+              <input
+                value={storyBookUrl}
+                onChange={(e) => setStoryBookUrl(e.target.value)}
+                placeholder="https://www.amazon.com/..."
                 className="w-full rounded-lg border border-white/10 bg-[#0b0b12] px-2.5 py-1.5 text-xs text-white outline-none"
               />
             </div>

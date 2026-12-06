@@ -1,13 +1,11 @@
 from datetime import datetime, timezone
 from typing import Optional
-from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import get_current_user, get_optional_user
 from app.models.story import Story, StoryChapter, StoryRole
@@ -28,6 +26,11 @@ from app.schemas.story import (
     StoryRoleOut,
     StoryRoleUpdate,
     StoryUpdate,
+)
+from app.services.book_affiliate import (
+    append_amazon_tag,
+    build_amazon_search_url,
+    detect_published_book_url,
 )
 from app.services.book_importer import parse_txt_bytes, parse_uploaded_book
 from app.services.cast_extractor import (
@@ -60,13 +63,8 @@ def _is_featured(dt: Optional[datetime]) -> bool:
 
 
 def _resolve_affiliate_url(story: Story) -> str:
-    if story.book_affiliate_url:
-        return story.book_affiliate_url
-    if story.source_type != "imported":
-        return ""
-    tag = get_settings().amazon_associate_tag.strip()
-    q = quote_plus(f"{story.title} book")
-    return f"https://www.amazon.com/s?k={q}" + (f"&tag={quote_plus(tag)}" if tag else "")
+    """Only shows an Amazon book link when explicitly set or verified as a published book."""
+    return append_amazon_tag(story.book_affiliate_url or "")
 
 
 def _serialize_card(story: Story) -> StoryCardOut:
@@ -215,6 +213,8 @@ async def import_book_or_novel(
     genre: str = Form(default="fantasy"),
     synopsis: Optional[str] = Form(default=None),
     auto_extract_cast: bool = Form(default=True),
+    is_published_book: bool = Form(default=False),
+    book_affiliate_url: Optional[str] = Form(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -253,12 +253,21 @@ async def import_book_or_novel(
         else parsed.chapters[0].content_text[:320].strip() + "..."
     )
 
+    resolved_book_url = ""
+    if book_affiliate_url and book_affiliate_url.strip():
+        resolved_book_url = append_amazon_tag(book_affiliate_url.strip())[:500]
+    elif is_published_book:
+        resolved_book_url = build_amazon_search_url(final_title)[:500]
+    else:
+        resolved_book_url = (await detect_published_book_url(final_title))[:500]
+
     story = Story(
         author_id=current_user.id,
         title=final_title,
         synopsis=auto_synopsis,
         genre=(genre or "fantasy").strip().lower()[:60],
         source_type="imported",
+        book_affiliate_url=resolved_book_url,
         status="draft",
         tags=["imported", (genre or "fantasy").strip().lower()[:30]],
     )

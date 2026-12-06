@@ -40,6 +40,8 @@ export function ImportBookPage() {
   const [genre, setGenre] = useState("fantasy");
   const [synopsis, setSynopsis] = useState("");
   const [autoExtractCast, setAutoExtractCast] = useState(true);
+  const [isPublishedBook, setIsPublishedBook] = useState(false);
+  const [bookAffiliateUrl, setBookAffiliateUrl] = useState("");
 
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
@@ -66,6 +68,8 @@ export function ImportBookPage() {
         genre,
         synopsis: synopsis.trim() || undefined,
         autoExtractCast,
+        isPublishedBook,
+        bookAffiliateUrl: isPublishedBook ? bookAffiliateUrl.trim() || undefined : undefined,
       });
       setResult(res);
     } catch (err) {
@@ -105,6 +109,8 @@ export function ImportBookPage() {
                   setPastedText("");
                   setTitle("");
                   setSynopsis("");
+                  setIsPublishedBook(false);
+                  setBookAffiliateUrl("");
                 }}
                 className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10"
               >
@@ -392,7 +398,7 @@ export function ImportBookPage() {
                 />
               </div>
 
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-violet-400/20 bg-[#0c0e1e] p-3.5 text-xs">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-violet-400/20 bg-[#0c0e1e] p-3 text-xs">
                 <input
                   type="checkbox"
                   checked={autoExtractCast}
@@ -404,12 +410,42 @@ export function ImportBookPage() {
                     <Database className="h-3.5 w-3.5" />
                     Auto-detect cast roles &amp; build story memory
                   </span>
-                  <span className="mt-0.5 block text-zinc-400">
-                    Scans opening chapters for lead &amp; supporting characters and saves passages
-                    into storyline memory so the AI stays true to the plot.
+                  <span className="mt-0.5 block text-[11px] text-zinc-400">
+                    Finds lead &amp; side characters and saves passages for storyline continuity.
                   </span>
                 </span>
               </label>
+
+              <div className="space-y-2 rounded-2xl border border-violet-400/20 bg-[#0c0e1e] p-3 text-xs">
+                <label className="flex cursor-pointer items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={isPublishedBook}
+                    onChange={(e) => setIsPublishedBook(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-amber-400"
+                  />
+                  <span>
+                    <span className="inline-flex items-center font-semibold text-zinc-100">
+                      This is a published book (show Buy Link)
+                      <InfoTooltip
+                        align="right"
+                        text="Check this if you're importing a published novel so readers can support the original author on Amazon. If left unchecked, we still auto-verify well-known published books and hide the card for personal drafts or PDFs."
+                      />
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-zinc-400">
+                      Hidden automatically for personal drafts &amp; unpublished files.
+                    </span>
+                  </span>
+                </label>
+                {isPublishedBook && (
+                  <input
+                    value={bookAffiliateUrl}
+                    onChange={(e) => setBookAffiliateUrl(e.target.value)}
+                    placeholder="Optional Amazon / store URL (auto-built from title if blank)"
+                    className="w-full rounded-xl border border-violet-400/25 bg-[#12152c] px-3 py-1.5 text-xs text-white outline-none focus:border-violet-400"
+                  />
+                )}
+              </div>
             </div>
 
             <div className="shrink-0 space-y-2.5 border-t border-white/10 pt-3.5">
