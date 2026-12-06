@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -101,6 +101,7 @@ async def discover_characters(
     tags: Optional[str] = Query(default=None, max_length=240, description="Comma-separated multi-tag filter"),
     castable_only: bool = Query(default=False),
     sort: str = Query(default="popular", pattern="^(popular|newest)$"),
+    limit: int = Query(default=60, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ):
     stmt = (
@@ -112,29 +113,31 @@ async def discover_characters(
     if castable_only:
         stmt = stmt.where(CharacterBot.allow_story_casting.is_(True))
 
-    if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(
-            or_(
-                CharacterBot.name.ilike(like),
-                CharacterBot.tagline.ilike(like),
-                CharacterBot.short_description.ilike(like),
-            )
-        )
-
     if sort == "newest":
         stmt = stmt.order_by(CharacterBot.created_at.desc())
     else:
         stmt = stmt.order_by(CharacterBot.chat_count.desc(), CharacterBot.created_at.desc())
-
-    result = await db.execute(stmt.limit(60))
-    bots = result.scalars().all()
 
     required_tags: list[str] = []
     if tags:
         required_tags.extend(t.strip().lower() for t in tags.split(",") if t.strip())
     if tag and tag.strip().lower() not in required_tags:
         required_tags.append(tag.strip().lower())
+
+    q_clean = q.strip().lower() if q and q.strip() else ""
+    fetch_cap = 250 if (required_tags or q_clean) else limit
+    result = await db.execute(stmt.limit(fetch_cap))
+    bots = list(result.scalars().all())
+
+    if q_clean:
+        bots = [
+            b
+            for b in bots
+            if q_clean in (b.name or "").lower()
+            or q_clean in (b.tagline or "").lower()
+            or q_clean in (b.short_description or "").lower()
+            or any(q_clean in t.lower() for t in (b.tags or []))
+        ]
 
     if required_tags:
         bots = [
@@ -146,7 +149,7 @@ async def discover_characters(
     cards = [_serialize_card(b) for b in bots]
     # Float actively boosted/featured characters to the top of Discover
     cards.sort(key=lambda c: c.is_featured, reverse=True)
-    return cards
+    return cards[:limit]
 
 
 @router.get("/mine", response_model=list[CharacterCardOut])

@@ -16,6 +16,7 @@ import { CosmicSelect } from "../components/CosmicSelect";
 import { PreviousChatsDropdown } from "../components/PreviousChatsDropdown";
 import { RewardUnlockModal } from "../components/RewardUnlockModal";
 import { useAuth } from "../context/AuthContext";
+import { useReactions } from "../context/ReactionsContext";
 import { api } from "../lib/api";
 import type {
   CharacterCard,
@@ -44,6 +45,19 @@ const NARRATIVE_MODES: { id: NarrativeMode; label: string; desc: string }[] = [
   },
 ];
 
+const CAST_TAG_FILTERS = [
+  "fantasy",
+  "sci-fi",
+  "mystery",
+  "romance",
+  "male-lead",
+  "female-lead",
+  "anti-hero",
+  "anime",
+  "slow-burn",
+  "adventure",
+];
+
 function avatarFor(name: string, url?: string) {
   return (
     url ||
@@ -54,10 +68,13 @@ function avatarFor(name: string, url?: string) {
 export function StoryCastingLobbyPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { reactions } = useReactions();
   const navigate = useNavigate();
 
   const [story, setStory] = useState<StoryDetail | null>(null);
-  const [castableBots, setCastableBots] = useState<CharacterCard[]>([]);
+  const [myCastableBots, setMyCastableBots] = useState<CharacterCard[]>([]);
+  const [popularBots, setPopularBots] = useState<CharacterCard[]>([]);
+  const [botCache, setBotCache] = useState<Record<string, CharacterCard>>({});
   const [personas, setPersonas] = useState<UserPersona[]>([]);
   const [previousChats, setPreviousChats] = useState<ChatSessionSummary[]>([]);
 
@@ -67,9 +84,12 @@ export function StoryCastingLobbyPage() {
   const [selectedPersonaId, setSelectedPersonaId] = useState<string>("");
   const [narrativeMode, setNarrativeMode] = useState<NarrativeMode>("split_scene");
 
-  // Bot picker modal
+  // Bot picker modal (tabs + live backend search + multi-tag filter)
   const [pickingRole, setPickingRole] = useState<StoryRole | null>(null);
+  const [pickerTab, setPickerTab] = useState<"popular" | "mine" | "favorites">("popular");
   const [botSearch, setBotSearch] = useState("");
+  const [selectedBotTags, setSelectedBotTags] = useState<string[]>([]);
+  const [searchingBots, setSearchingBots] = useState(false);
 
   // Manuscript reader toggle
   const [previewChapterIdx, setPreviewChapterIdx] = useState<number | null>(null);
@@ -85,21 +105,57 @@ export function StoryCastingLobbyPage() {
     setLoading(true);
     Promise.all([
       api.getStory(id),
-      api.discoverCharacters({ castable_only: true }),
+      api.discoverCharacters({ castable_only: true, limit: 24 }),
       user ? api.myCharacters() : Promise.resolve([]),
     ])
       .then(([s, pubBots, myBots]) => {
         setStory(s);
-        // Merge public castable bots + user's own bots (deduplicated)
-        const map = new Map<string, CharacterCard>();
-        for (const b of [...myBots, ...pubBots]) {
-          if (b.allow_story_casting) map.set(b.id, b);
+        const ownCastable = myBots.filter((b) => b.allow_story_casting);
+        setMyCastableBots(ownCastable);
+        setPopularBots(pubBots);
+        const nextCache: Record<string, CharacterCard> = {};
+        for (const b of [...ownCastable, ...pubBots]) {
+          nextCache[b.id] = b;
         }
-        setCastableBots(Array.from(map.values()));
+        setBotCache(nextCache);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load story."))
       .finally(() => setLoading(false));
   }, [id, user]);
+
+  // Live debounced backend search when modal is open on Popular tab
+  useEffect(() => {
+    if (!pickingRole || pickerTab !== "popular") return;
+    let active = true;
+    setSearchingBots(true);
+    const timer = setTimeout(() => {
+      api
+        .discoverCharacters({
+          q: botSearch.trim() || undefined,
+          tags: selectedBotTags.length > 0 ? selectedBotTags : undefined,
+          castable_only: true,
+          limit: 24,
+        })
+        .then((res) => {
+          if (!active) return;
+          setPopularBots(res);
+          setBotCache((prev) => {
+            const next = { ...prev };
+            for (const b of res) next[b.id] = b;
+            return next;
+          });
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setSearchingBots(false);
+        });
+    }, 220);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [pickingRole, pickerTab, botSearch, selectedBotTags]);
 
   useEffect(() => {
     if (!user) return;
@@ -129,7 +185,13 @@ export function StoryCastingLobbyPage() {
     setPreviousChats((prev) => prev.filter((c) => c.id !== sessionId));
   };
 
-  const botsById = new Map(castableBots.map((b) => [b.id, b]));
+  const botsById = new Map(Object.entries(botCache));
+
+  const toggleBotTag = (tag: string) => {
+    setSelectedBotTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
 
   const assignBotToRole = (roleId: string, botId: string | null) => {
     setAssignments((prev) => ({ ...prev, [roleId]: botId }));
@@ -197,15 +259,34 @@ export function StoryCastingLobbyPage() {
     );
   }
 
-  const filteredBots = castableBots.filter((b) => {
+  const favIds = new Set([...reactions.liked_characters, ...reactions.bookmarked_characters]);
+  const favoriteCastableBots = Object.values(botCache).filter(
+    (b) => b.allow_story_casting && favIds.has(b.id)
+  );
+
+  const filterLocally = (list: CharacterCard[]) => {
     const q = botSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      b.name.toLowerCase().includes(q) ||
-      b.tagline.toLowerCase().includes(q) ||
-      b.tags.some((t) => t.toLowerCase().includes(q))
-    );
-  });
+    return list.filter((b) => {
+      if (selectedBotTags.length > 0) {
+        const lowerTags = (b.tags || []).map((t) => t.toLowerCase());
+        if (!selectedBotTags.every((req) => lowerTags.includes(req))) return false;
+      }
+      if (!q) return true;
+      return (
+        b.name.toLowerCase().includes(q) ||
+        b.tagline.toLowerCase().includes(q) ||
+        b.short_description.toLowerCase().includes(q) ||
+        (b.tags || []).some((t) => t.toLowerCase().includes(q))
+      );
+    });
+  };
+
+  const filteredBots =
+    pickerTab === "popular"
+      ? popularBots
+      : pickerTab === "mine"
+        ? filterLocally(myCastableBots)
+        : filterLocally(favoriteCastableBots);
 
   const recastCount = Object.values(assignments).filter(Boolean).length;
 
@@ -397,6 +478,8 @@ export function StoryCastingLobbyPage() {
                         type="button"
                         onClick={() => {
                           setBotSearch("");
+                          setSelectedBotTags([]);
+                          setPickerTab("popular");
                           setPickingRole(role);
                         }}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-400/25"
@@ -519,8 +602,14 @@ export function StoryCastingLobbyPage() {
 
       {/* Platform Bot Casting Picker Modal */}
       {pickingRole && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121c] shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setPickingRole(null)}
+        >
+          <div
+            className="flex max-h-[84vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-violet-400/25 bg-[#12121c] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
               <div>
                 <h3 className="text-base font-extrabold text-white">
@@ -539,15 +628,88 @@ export function StoryCastingLobbyPage() {
               </button>
             </div>
 
-            <div className="border-b border-white/10 px-6 py-3">
+            {/* Tabs + Search + Multi-Tag Filter */}
+            <div className="space-y-3 border-b border-white/10 px-6 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1 rounded-xl border border-violet-400/20 bg-[#0b0d1a] p-1 text-xs">
+                  {(
+                    [
+                      { id: "popular", label: "Popular" },
+                      ...(user
+                        ? [
+                            { id: "mine", label: `My Bots (${myCastableBots.length})` },
+                            {
+                              id: "favorites",
+                              label: `Favorites (${favoriteCastableBots.length})`,
+                            },
+                          ]
+                        : []),
+                    ] as { id: "popular" | "mine" | "favorites"; label: string }[]
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setPickerTab(t.id)}
+                      className={`rounded-lg px-3 py-1 font-semibold transition ${
+                        pickerTab === t.id
+                          ? "bg-violet-600 text-white"
+                          : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {pickerTab === "popular" && (
+                  <span className="text-[11px] text-zinc-500">
+                    {searchingBots ? "Searching platform..." : `Showing top ${filteredBots.length}`}
+                  </span>
+                )}
+              </div>
+
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                 <input
                   value={botSearch}
                   onChange={(e) => setBotSearch(e.target.value)}
-                  placeholder="Search platform character bots by name or tag..."
-                  className="w-full rounded-xl border border-white/10 bg-[#0b0b12] py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-violet-500"
+                  placeholder={
+                    pickerTab === "popular"
+                      ? "Search all castable bots on the platform by name, vibe, or tag..."
+                      : "Filter bots by name or tag..."
+                  }
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0b0d1a] py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-violet-400"
                 />
+              </div>
+
+              {/* Multi-Tag Filter Row */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {CAST_TAG_FILTERS.map((tag) => {
+                  const active = selectedBotTags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => toggleBotTag(tag)}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize transition ${
+                        active
+                          ? "border-violet-400 bg-violet-600 text-white"
+                          : "border-white/10 bg-[#0b0d1a] text-zinc-400 hover:border-violet-400/45 hover:text-zinc-100"
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  );
+                })}
+                {selectedBotTags.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBotTags([])}
+                    className="ml-1 text-[11px] font-semibold text-violet-300 hover:underline"
+                  >
+                    Clear ({selectedBotTags.length})
+                  </button>
+                )}
               </div>
             </div>
 
@@ -566,19 +728,34 @@ export function StoryCastingLobbyPage() {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-white">{bot.name}</span>
-                      <span className="text-[11px] font-semibold text-amber-300">Cast →</span>
+                      <span className="truncate font-bold text-white">{bot.name}</span>
+                      <span className="shrink-0 text-[11px] font-semibold text-amber-300">
+                        Cast →
+                      </span>
                     </div>
                     <p className="line-clamp-1 text-xs text-violet-200/90">{bot.tagline}</p>
                     <p className="mt-0.5 line-clamp-1 text-[11px] text-zinc-400">
                       {bot.short_description}
                     </p>
+                    {bot.tags && bot.tags.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {bot.tags.slice(0, 4).map((t) => (
+                          <span
+                            key={t}
+                            className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-zinc-400"
+                          >
+                            #{t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </button>
               ))}
-              {filteredBots.length === 0 && (
+              {!searchingBots && filteredBots.length === 0 && (
                 <p className="py-8 text-center text-xs text-zinc-500">
-                  No matching castable character bots found.
+                  No matching castable character bots found. Try clearing a tag or searching a
+                  different name.
                 </p>
               )}
             </div>

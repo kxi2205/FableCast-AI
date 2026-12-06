@@ -98,6 +98,7 @@ export const api = {
     tags?: string[];
     castable_only?: boolean;
     sort?: "popular" | "newest";
+    limit?: number;
   }) => {
     const sp = new URLSearchParams();
     if (params?.q) sp.set("q", params.q);
@@ -105,6 +106,7 @@ export const api = {
     else if (params?.tag) sp.set("tag", params.tag);
     if (params?.castable_only) sp.set("castable_only", "true");
     if (params?.sort) sp.set("sort", params.sort);
+    if (params?.limit) sp.set("limit", String(params.limit));
     const qs = sp.toString();
     return request<CharacterCard[]>(`/api/characters/discover${qs ? `?${qs}` : ""}`);
   },
