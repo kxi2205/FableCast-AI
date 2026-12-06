@@ -28,18 +28,53 @@ const SPEAKER_THEMES = [
   },
 ];
 
-function renderClassicMarkdown(text: string) {
-  const parts = text.split(/(\*[^*]+\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-      return (
-        <em key={idx} className="font-editorial text-violet-200/85">
-          {part.slice(1, -1)}
-        </em>
-      );
+function renderClassicMarkdown(text: string, isUser = false) {
+  const actionClass = isUser
+    ? "font-editorial italic text-violet-100/85"
+    : "font-editorial italic text-violet-200/85";
+
+  // 1. If asterisks are present, italicize *actions* and keep dialogue crisp
+  if (/\*[^*]+\*/.test(text)) {
+    const parts = text.split(/(\*[^*]+\*)/g);
+    return parts.map((part, idx) => {
+      if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+        return (
+          <em key={idx} className={actionClass}>
+            {part.slice(1, -1)}
+          </em>
+        );
+      }
+      return <span key={idx}>{part}</span>;
+    });
+  }
+
+  // 2. Novel style without asterisks: "spoken dialogue" alongside unquoted action prose
+  const quotePattern = /("[^"]+"|\u201c[^\u201d]+\u201d)/g;
+  if (quotePattern.test(text)) {
+    const parts = text.split(quotePattern);
+    const hasUnquotedProse = parts.some(
+      (p) => p.trim().length > 0 && !/^("[^"]+"|\u201c[^\u201d]+\u201d)$/.test(p)
+    );
+    if (hasUnquotedProse) {
+      return parts.map((part, idx) => {
+        if (!part) return null;
+        if (/^("[^"]+"|\u201c[^\u201d]+\u201d)$/.test(part)) {
+          return (
+            <span key={idx} className="font-normal not-italic">
+              {part}
+            </span>
+          );
+        }
+        return (
+          <em key={idx} className={actionClass}>
+            {part}
+          </em>
+        );
+      });
     }
-    return <span key={idx}>{part}</span>;
-  });
+  }
+
+  return text;
 }
 
 export function ChatBubble({
@@ -93,7 +128,7 @@ export function ChatBubble({
             }`}
           >
             {message.message_type === "classic_rp"
-              ? renderClassicMarkdown(message.content)
+              ? renderClassicMarkdown(message.content, true)
               : message.content}
           </p>
         </div>

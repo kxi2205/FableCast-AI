@@ -27,7 +27,7 @@ const NARRATIVE_MODES: { id: NarrativeMode; label: string; desc: string }[] = [
   {
     id: "classic_rp",
     label: "Classic RP",
-    desc: "Single combined bubble mixing *actions* and spoken dialogue.",
+    desc: 'Single combined bubble mixing scene actions and "spoken dialogue".',
   },
 ];
 

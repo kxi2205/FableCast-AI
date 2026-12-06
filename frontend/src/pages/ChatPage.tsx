@@ -46,7 +46,7 @@ const MODE_OPTIONS: { id: NarrativeMode; label: string; hint: string }[] = [
   {
     id: "classic_rp",
     label: "Classic RP",
-    hint: "Single combined *action* & dialogue bubble",
+    hint: 'Single combined bubble for actions & "dialogue"',
   },
 ];
 
@@ -612,7 +612,7 @@ export function ChatPage() {
             ) : (
               <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
                 <Clapperboard className="h-3.5 w-3.5 text-amber-300" />
-                Wrap actions in *asterisks* and dialogue normally
+                Write naturally — use &ldquo;quotes&rdquo; for speech or *asterisks* for actions
               </span>
             )}
 
@@ -690,7 +690,7 @@ export function ChatPage() {
               }}
               placeholder={
                 session.narrative_mode === "classic_rp"
-                  ? `Write *actions* and dialogue... (Enter to send)`
+                  ? `Write actions and "spoken dialogue" naturally... (Enter to send)`
                   : userInputType === "narration"
                     ? `Direct the next plot or scene beat...`
                     : `Say something in-character... (Enter to send, Shift+Enter for new line)`

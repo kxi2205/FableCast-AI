@@ -169,6 +169,15 @@ def build_story_system_prompt(
     ai_names = [m.active_name for m in cast if not m.is_user_role]
     names_hint = ", ".join(ai_names) if ai_names else "Narrator"
 
+    sections.append(
+        "## Reading User Input (Dialogue vs. Scene Action)\n"
+        f"{user_name} may write actions and spoken dialogue in any natural style—even without asterisks:\n"
+        f'- Text inside quotation marks ("...") is ALWAYS spoken aloud by {user_name}.\n'
+        "- Unquoted prose around quotation marks (or text inside *asterisks*) is scene action, movement, or plot narration—NOT spoken aloud.\n"
+        f"- If {user_name} writes plain text without quotes or asterisks, infer naturally from context what is spoken vs. narrated.\n"
+        "Cast characters must only hear spoken dialogue and observe visible actions."
+    )
+
     if narrative_mode == "split_scene":
         sections.append(
             "## Output Format — Split Scene Mode (STRICT JSON)\n"
@@ -195,7 +204,7 @@ def build_story_system_prompt(
     else:
         sections.append(
             "## Output Format — Classic Roleplay Mode\n"
-            "Write a cohesive scene reply blending *italicized narration/actions* and character dialogue naturally. Do NOT output JSON."
+            "Write a cohesive scene reply blending scene narration/actions and \"spoken character dialogue\" naturally. Do NOT output JSON."
         )
 
     return "\n\n".join(sections)

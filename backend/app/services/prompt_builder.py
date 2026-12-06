@@ -93,6 +93,15 @@ def build_character_system_prompt(
     else:
         sections.append(f"## User Name\nThe user is known as {user_name}.")
 
+    sections.append(
+        "## Reading User Input (Dialogue vs. Scene Action)\n"
+        f"{user_name} may mix scene actions and spoken dialogue in any natural style—even without asterisks:\n"
+        f'- Text inside quotation marks ("...") is ALWAYS spoken aloud by {user_name}.\n'
+        "- Unquoted prose surrounding quotation marks (as well as text inside *asterisks*) is physical action, scene movement, or narration—NOT spoken words.\n"
+        f"- If {user_name} writes plain text without quotes or asterisks, infer naturally from context which parts are actions/plot beats and which parts are spoken dialogue.\n"
+        f"React only to what {char_name} can actually hear or observe; never treat unspoken narration or internal thoughts as spoken dialogue."
+    )
+
     if narrative_mode == "split_scene":
         sections.append(
             "## Output Format — Split Scene Mode (STRICT JSON)\n"
@@ -119,7 +128,7 @@ def build_character_system_prompt(
     else:
         sections.append(
             "## Output Format — Classic Roleplay Mode\n"
-            "Reply in a single immersive character message blending *italicized actions* and \"spoken dialogue\" naturally in-character. "
+            "Reply in a single immersive character message blending scene actions and \"spoken dialogue\" naturally in-character (you may use *asterisks* or novel-style prose with quotation marks). "
             "Do NOT output JSON."
         )
 
