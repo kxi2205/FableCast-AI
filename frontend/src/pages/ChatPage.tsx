@@ -358,7 +358,7 @@ export function ChatPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-8 sm:px-7">
         <div className="h-[75vh] animate-pulse rounded-3xl bg-[#14172e]/70" />
       </div>
     );
@@ -417,7 +417,7 @@ export function ChatPage() {
   };
 
   return (
-    <div className="mx-auto grid h-full max-w-[1440px] grid-cols-1 gap-3 overflow-hidden px-2 py-2 sm:px-5 sm:py-2.5 lg:grid-cols-12 lg:gap-4">
+    <div className="mx-auto grid h-full w-full max-w-[1600px] grid-cols-1 gap-3 overflow-hidden px-2 py-2 sm:px-5 sm:py-2.5 lg:grid-cols-12 lg:gap-4">
       {/* Main Chat / Roleplay Column */}
       <div className="cosmic-card flex min-h-0 flex-col overflow-hidden rounded-2xl sm:rounded-3xl lg:col-span-8 xl:col-span-9">
         {/* Header */}

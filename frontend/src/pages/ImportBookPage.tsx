@@ -77,26 +77,26 @@ export function ImportBookPage() {
 
   if (result) {
     return (
-      <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
-        {/* Top Summary Banner */}
-        <div className="cosmic-card rounded-3xl border border-emerald-500/30 p-6 sm:p-7">
-          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-            <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300">
-                <CheckCircle2 className="h-7 w-7" />
+      <div className="mx-auto flex h-full w-full max-w-[1600px] flex-col gap-4 overflow-hidden px-4 py-4 sm:px-7">
+        {/* Compact Top Summary Banner */}
+        <div className="cosmic-card shrink-0 rounded-3xl border border-emerald-500/30 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300">
+                <CheckCircle2 className="h-6 w-6" />
               </div>
-              <div>
-                <h1 className="text-2xl font-extrabold text-white">
+              <div className="min-w-0">
+                <h1 className="truncate text-xl font-extrabold text-white sm:text-2xl">
                   &ldquo;{result.story.title}&rdquo; Imported &amp; Ready!
                 </h1>
-                <p className="mt-1 text-sm text-zinc-400">
-                  Your book has been split into chapters, saved into storyline memory for
-                  continuity, and scanned for recastable roles.
+                <p className="text-xs text-zinc-400">
+                  Split into chapters, saved into storyline memory, and scanned for recastable
+                  roles.
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -106,53 +106,53 @@ export function ImportBookPage() {
                   setTitle("");
                   setSynopsis("");
                 }}
-                className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-semibold text-zinc-300 hover:bg-white/10"
+                className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10"
               >
                 Import Another
               </button>
               <Link
                 to={`/stories/edit/${result.story.id}`}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-zinc-100 hover:bg-white/10"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-zinc-100 hover:bg-white/10"
               >
-                <Edit3 className="h-4 w-4" />
+                <Edit3 className="h-3.5 w-3.5" />
                 Review Cast &amp; Chapters
               </Link>
               <Link
                 to={`/stories/${result.story.id}`}
-                className="cosmic-glow-btn inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold text-white"
+                className="cosmic-glow-btn inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white"
               >
-                <Clapperboard className="h-4 w-4" />
+                <Clapperboard className="h-3.5 w-3.5" />
                 Open Casting Lobby &amp; Play →
               </Link>
             </div>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-4 text-center">
-              <p className="text-2xl font-extrabold text-white">{result.chapters_imported}</p>
-              <p className="text-xs text-zinc-400">Chapters</p>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] px-4 py-3 text-center">
+              <p className="text-xl font-extrabold text-white">{result.chapters_imported}</p>
+              <p className="text-[11px] text-zinc-400">Chapters</p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-4 text-center">
-              <p className="text-2xl font-extrabold text-amber-300">{result.roles_detected}</p>
-              <p className="text-xs text-zinc-400">Cast Roles Found</p>
+            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] px-4 py-3 text-center">
+              <p className="text-xl font-extrabold text-amber-300">{result.roles_detected}</p>
+              <p className="text-[11px] text-zinc-400">Cast Roles Found</p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-4 text-center">
-              <p className="text-2xl font-extrabold text-violet-300">{result.chunks_indexed}</p>
-              <p className="text-xs text-zinc-400">Story Passages Indexed</p>
+            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] px-4 py-3 text-center">
+              <p className="text-xl font-extrabold text-violet-300">{result.chunks_indexed}</p>
+              <p className="text-[11px] text-zinc-400">Story Passages Indexed</p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-4 text-center">
-              <p className="text-2xl font-extrabold text-emerald-300">
+            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] px-4 py-3 text-center">
+              <p className="text-xl font-extrabold text-emerald-300">
                 {(result.word_count || 0).toLocaleString()}
               </p>
-              <p className="text-xs text-zinc-400">Total Words</p>
+              <p className="text-[11px] text-zinc-400">Total Words</p>
             </div>
           </div>
         </div>
 
-        {/* Bottom 2-Column Preview: Detected Cast + Imported Chapters */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="cosmic-card rounded-3xl p-6 lg:col-span-6">
-            <h2 className="mb-3 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+        {/* Bottom 2-Column Viewport-Locked Preview: Only Lists Scroll Internally */}
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden lg:grid-cols-12">
+          <div className="cosmic-card flex min-h-0 flex-col overflow-hidden rounded-3xl p-5 lg:col-span-6">
+            <h2 className="mb-3 inline-flex shrink-0 items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
               <Users className="h-4 w-4" />
               Detected Cast Roles ({result.story.roles.length})
             </h2>
@@ -162,7 +162,7 @@ export function ImportBookPage() {
                 manually.
               </p>
             ) : (
-              <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
                 {result.story.roles.map((role) => (
                   <div
                     key={role.id}
@@ -190,12 +190,12 @@ export function ImportBookPage() {
             )}
           </div>
 
-          <div className="cosmic-card rounded-3xl p-6 lg:col-span-6">
-            <h2 className="mb-3 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-violet-300">
+          <div className="cosmic-card flex min-h-0 flex-col overflow-hidden rounded-3xl p-5 lg:col-span-6">
+            <h2 className="mb-3 inline-flex shrink-0 items-center gap-2 text-xs font-bold uppercase tracking-wider text-violet-300">
               <BookOpen className="h-4 w-4" />
               Imported Chapters ({result.story.chapters.length})
             </h2>
-            <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
               {result.story.chapters.map((ch) => (
                 <div
                   key={ch.id}
@@ -219,16 +219,16 @@ export function ImportBookPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
-      <div className="mb-6 flex items-center gap-3.5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
-          <BookUp className="h-6 w-6" />
+    <div className="mx-auto flex h-full w-full max-w-[1600px] flex-col overflow-y-auto px-4 py-4 sm:px-7 lg:overflow-hidden">
+      <div className="mb-4 flex shrink-0 items-center gap-3.5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
+          <BookUp className="h-5 w-5" />
         </div>
         <div>
-          <h1 className="text-2xl font-extrabold text-white sm:text-3xl">
+          <h1 className="text-xl font-extrabold text-white sm:text-2xl">
             Import a Book, Novel, or Short Story
           </h1>
-          <p className="mt-0.5 text-sm text-zinc-400">
+          <p className="text-xs text-zinc-400 sm:text-sm">
             Upload <code className="text-xs text-violet-300">.txt</code>,{" "}
             <code className="text-xs text-violet-300">.pdf</code>, or{" "}
             <code className="text-xs text-violet-300">.epub</code> (or paste text) — we&apos;ll
@@ -237,17 +237,17 @@ export function ImportBookPage() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <form onSubmit={handleSubmit} className="min-h-0 flex-1">
+        <div className="grid h-full min-h-0 grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left Column: File Upload / Paste Source */}
-          <div className="cosmic-card flex flex-col justify-between space-y-5 rounded-3xl p-6 lg:col-span-7">
-            <div className="space-y-4">
+          <div className="cosmic-card flex min-h-0 flex-col justify-between gap-4 rounded-3xl p-5 lg:col-span-7">
+            <div className="flex min-h-0 flex-1 flex-col gap-3.5">
               {/* Mode Switch */}
-              <div className="grid grid-cols-2 rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-1">
+              <div className="grid shrink-0 grid-cols-2 rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-1">
                 <button
                   type="button"
                   onClick={() => setTab("file")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold transition ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
                     tab === "file"
                       ? "bg-violet-600 text-white shadow-md shadow-violet-600/25"
                       : "text-zinc-400 hover:text-white"
@@ -259,7 +259,7 @@ export function ImportBookPage() {
                 <button
                   type="button"
                   onClick={() => setTab("paste")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold transition ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
                     tab === "paste"
                       ? "bg-violet-600 text-white shadow-md shadow-violet-600/25"
                       : "text-zinc-400 hover:text-white"
@@ -271,7 +271,7 @@ export function ImportBookPage() {
               </div>
 
               {tab === "file" ? (
-                <div>
+                <div className="flex min-h-0 flex-1 flex-col">
                   <input
                     ref={fileRef}
                     type="file"
@@ -288,12 +288,12 @@ export function ImportBookPage() {
                       const dropped = e.dataTransfer.files?.[0];
                       if (dropped) setFile(dropped);
                     }}
-                    className="flex min-h-[260px] w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-400/25 bg-[#0b0d1a] px-6 py-10 text-center transition hover:border-violet-400/60 hover:bg-[#101327]"
+                    className="flex min-h-[200px] w-full flex-1 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-400/25 bg-[#0b0d1a] px-6 py-8 text-center transition hover:border-violet-400/60 hover:bg-[#101327]"
                   >
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-300">
                       <Upload className="h-6 w-6" />
                     </div>
-                    <p className="mt-3.5 text-sm font-bold text-white">
+                    <p className="mt-3 text-sm font-bold text-white">
                       {file ? file.name : "Click or drag & drop a .txt, .pdf, or .epub file"}
                     </p>
                     <p className="mt-1 text-xs text-zinc-400">
@@ -304,38 +304,37 @@ export function ImportBookPage() {
                   </button>
                 </div>
               ) : (
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <label className="mb-1.5 block shrink-0 text-xs font-semibold text-zinc-300">
                     Story / Novel Text *
                   </label>
                   <textarea
-                    rows={12}
                     value={pastedText}
                     onChange={(e) => setPastedText(e.target.value)}
                     placeholder={
                       "Chapter 1: The Awakening\nPaste your story text here...\n\nChapter 2: ..."
                     }
-                    className="w-full rounded-2xl border border-violet-400/25 bg-[#0b0d1a] px-4 py-3 text-sm leading-relaxed text-white placeholder-zinc-500 outline-none focus:border-violet-400"
+                    className="min-h-[200px] w-full flex-1 resize-none rounded-2xl border border-violet-400/25 bg-[#0b0d1a] px-4 py-3 text-sm leading-relaxed text-white placeholder-zinc-500 outline-none focus:border-violet-400"
                   />
                 </div>
               )}
             </div>
 
             {/* Clean 3-step summary strip */}
-            <div className="grid grid-cols-1 gap-2.5 border-t border-white/10 pt-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-white/5 bg-[#0c0e1e] px-3 py-2.5">
+            <div className="grid shrink-0 grid-cols-1 gap-2.5 border-t border-white/10 pt-3.5 sm:grid-cols-3">
+              <div className="rounded-xl border border-white/5 bg-[#0c0e1e] px-3 py-2">
                 <p className="text-[11px] font-bold text-violet-200">1. Auto-Split Chapters</p>
                 <p className="mt-0.5 text-[11px] text-zinc-400">
                   Detects chapter breaks so you can edit or jump in anywhere.
                 </p>
               </div>
-              <div className="rounded-xl border border-white/5 bg-[#0c0e1e] px-3 py-2.5">
+              <div className="rounded-xl border border-white/5 bg-[#0c0e1e] px-3 py-2">
                 <p className="text-[11px] font-bold text-amber-200">2. Detect Cast Roles</p>
                 <p className="mt-0.5 text-[11px] text-zinc-400">
                   Finds leads &amp; side characters ready for bot recasting.
                 </p>
               </div>
-              <div className="rounded-xl border border-white/5 bg-[#0c0e1e] px-3 py-2.5">
+              <div className="rounded-xl border border-white/5 bg-[#0c0e1e] px-3 py-2">
                 <p className="text-[11px] font-bold text-emerald-200">3. Storyline Memory</p>
                 <p className="mt-0.5 text-[11px] text-zinc-400">
                   Recalls exact book passages during interactive scenes.
@@ -345,12 +344,12 @@ export function ImportBookPage() {
           </div>
 
           {/* Right Column: Metadata & Import Action */}
-          <div className="cosmic-card flex flex-col justify-between space-y-5 rounded-3xl p-6 lg:col-span-5">
-            <div className="space-y-4">
+          <div className="cosmic-card flex min-h-0 flex-col justify-between gap-4 rounded-3xl p-5 lg:col-span-5">
+            <div className="space-y-3.5">
               <h2 className="text-sm font-extrabold text-white">Story Settings</h2>
 
               <div>
-                <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
+                <label className="mb-1 flex items-center text-xs font-semibold text-zinc-300">
                   Title (Optional)
                   <InfoTooltip
                     align="right"
@@ -361,13 +360,14 @@ export function ImportBookPage() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Auto-detected from file if left blank..."
-                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2 text-sm text-white outline-none focus:border-violet-400"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">Genre</label>
+                <label className="mb-1 block text-xs font-semibold text-zinc-300">Genre</label>
                 <CosmicSelect
+                  size="sm"
                   ariaLabel="Genre"
                   value={genre}
                   onChange={setGenre}
@@ -376,7 +376,7 @@ export function ImportBookPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
+                <label className="mb-1 flex items-center text-xs font-semibold text-zinc-300">
                   Synopsis Override (Optional)
                   <InfoTooltip
                     align="right"
@@ -384,15 +384,15 @@ export function ImportBookPage() {
                   />
                 </label>
                 <textarea
-                  rows={4}
+                  rows={3}
                   value={synopsis}
                   onChange={(e) => setSynopsis(e.target.value)}
                   placeholder="Leave blank to auto-generate from Chapter 1..."
-                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2 text-sm text-white outline-none focus:border-violet-400"
                 />
               </div>
 
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-violet-400/20 bg-[#0c0e1e] p-4 text-xs">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-violet-400/20 bg-[#0c0e1e] p-3.5 text-xs">
                 <input
                   type="checkbox"
                   checked={autoExtractCast}
@@ -412,9 +412,9 @@ export function ImportBookPage() {
               </label>
             </div>
 
-            <div className="space-y-3 border-t border-white/10 pt-4">
+            <div className="shrink-0 space-y-2.5 border-t border-white/10 pt-3.5">
               {error && (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
                   {error}
                 </div>
               )}
@@ -422,7 +422,7 @@ export function ImportBookPage() {
               <button
                 type="submit"
                 disabled={importing}
-                className="cosmic-glow-btn inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-white transition disabled:opacity-60"
+                className="cosmic-glow-btn inline-flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold text-white transition disabled:opacity-60"
               >
                 <BookUp className="h-4 w-4" />
                 {importing ? "Parsing, Detecting Cast & Building Memory..." : "Import & Prepare Story"}

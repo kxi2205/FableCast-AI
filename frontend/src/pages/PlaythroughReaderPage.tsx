@@ -58,7 +58,7 @@ export function PlaythroughReaderPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-10">
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-10 sm:px-7">
         <div className="h-[70vh] animate-pulse rounded-3xl bg-[#14172e]/70" />
       </div>
     );
@@ -109,7 +109,7 @@ export function PlaythroughReaderPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-7">
       <Link
         to="/playthroughs"
         className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white"

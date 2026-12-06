@@ -54,7 +54,7 @@ export function AuthPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-6xl items-center px-4 py-10 sm:px-6">
+    <div className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-[1600px] items-center px-4 py-10 sm:px-7">
       <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-12">
         {/* Left Brand & Value Proposition Panel */}
         <div className="space-y-6 lg:col-span-7">

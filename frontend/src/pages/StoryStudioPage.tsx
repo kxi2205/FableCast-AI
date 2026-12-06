@@ -474,7 +474,7 @@ export function StoryStudioPage() {
     );
 
     return (
-      <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-7">
         <div className="mb-6">
           <h1 className="text-2xl font-extrabold text-white sm:text-3xl">Start a New Story</h1>
           <p className="mt-1 text-sm text-zinc-400">
@@ -750,14 +750,14 @@ export function StoryStudioPage() {
 
   if (loading || !story) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-10">
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-10 sm:px-7">
         <div className="h-[75vh] animate-pulse rounded-3xl bg-[#12121c]" />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex h-full max-w-[1440px] flex-col overflow-hidden px-3 py-2.5 sm:px-5 sm:py-3">
+    <div className="mx-auto flex h-full w-full max-w-[1600px] flex-col overflow-hidden px-3 py-2.5 sm:px-6 sm:py-3">
       {/* Top Studio Bar */}
       <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] px-4 py-2.5">
         <div className="flex min-w-0 flex-1 items-center gap-3">

@@ -33,7 +33,9 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 function AppRoutes() {
   const location = useLocation();
   const isLockedViewport =
-    location.pathname.startsWith("/chat/") || location.pathname.startsWith("/stories/edit/");
+    location.pathname.startsWith("/chat/") ||
+    location.pathname.startsWith("/stories/edit/") ||
+    location.pathname.startsWith("/stories/import");
 
   return (
     <div

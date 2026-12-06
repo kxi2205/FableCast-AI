@@ -98,7 +98,7 @@ export function PersonasPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
+    <div className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-7">
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-400/30 bg-violet-500/15 text-violet-300">
           <Users className="h-5 w-5" />

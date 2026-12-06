@@ -180,7 +180,7 @@ export function StoryCastingLobbyPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-12 sm:px-7">
         <div className="h-96 animate-pulse rounded-3xl bg-[#12121c]" />
       </div>
     );
@@ -210,7 +210,7 @@ export function StoryCastingLobbyPage() {
   const recastCount = Object.values(assignments).filter(Boolean).length;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 space-y-6">
+    <div className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-7 space-y-6">
       {/* Story Overview Header */}
       <div className="rounded-3xl border border-white/10 bg-[#12121c] p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">

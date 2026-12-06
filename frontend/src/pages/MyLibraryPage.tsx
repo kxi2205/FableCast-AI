@@ -262,7 +262,7 @@ export function MyLibraryPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
+    <div className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-7">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>

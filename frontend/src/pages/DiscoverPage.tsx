@@ -66,7 +66,7 @@ export function DiscoverPage() {
     activeTab === "favorites" ? bots.filter((b) => favIds.has(b.id)) : bots;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-7">
       {/* Header Row */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
