@@ -39,7 +39,7 @@ export function RichStoryEditor({ content, onChange, chapterKey }: RichStoryEdit
     editorProps: {
       attributes: {
         class:
-          "min-h-[460px] focus:outline-none font-editorial text-[17px] leading-8 text-zinc-100 space-y-4 px-6 py-5",
+          "min-h-full focus:outline-none font-editorial text-[17px] leading-8 text-zinc-100 space-y-4 px-6 py-5",
       },
     },
   });
@@ -65,9 +65,9 @@ export function RichStoryEditor({ content, onChange, chapterKey }: RichStoryEdit
     }`;
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d16]">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d16]">
       {/* Formatting Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#131320] px-3 py-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#131320] px-3 py-2">
         <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
@@ -162,9 +162,9 @@ export function RichStoryEditor({ content, onChange, chapterKey }: RichStoryEdit
         <span className="text-xs font-medium text-zinc-500">{wordCount.toLocaleString()} words</span>
       </div>
 
-      {/* Document Surface */}
-      <div className="tiptap-doc flex-1 overflow-y-auto bg-[#0c0c14]">
-        <EditorContent editor={editor} />
+      {/* Document Surface (scrolls internally when content grows) */}
+      <div className="tiptap-doc min-h-0 flex-1 overflow-y-auto bg-[#0c0c14]">
+        <EditorContent editor={editor} className="h-full" />
       </div>
     </div>
   );

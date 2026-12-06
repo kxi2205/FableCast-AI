@@ -32,12 +32,13 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 function AppRoutes() {
   const location = useLocation();
-  const isChatRoute = location.pathname.startsWith("/chat/");
+  const isLockedViewport =
+    location.pathname.startsWith("/chat/") || location.pathname.startsWith("/stories/edit/");
 
   return (
     <div
       className={
-        isChatRoute
+        isLockedViewport
           ? "flex h-[100dvh] flex-col overflow-hidden text-zinc-100"
           : "min-h-screen text-zinc-100"
       }
@@ -45,7 +46,7 @@ function AppRoutes() {
       <Navbar />
       <div
         className={
-          isChatRoute
+          isLockedViewport
             ? "min-h-0 flex-1 overflow-hidden pb-[3.75rem] md:pb-0 md:pl-[78px]"
             : "pb-20 md:pb-6 md:pl-[78px]"
         }

@@ -710,9 +710,9 @@ export function StoryStudioPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+    <div className="mx-auto flex h-full max-w-[1440px] flex-col overflow-hidden px-3 py-2.5 sm:px-5 sm:py-3">
       {/* Top Studio Bar */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] px-4 py-3">
+      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] px-4 py-2.5">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <input
             value={storyTitle}
@@ -770,13 +770,13 @@ export function StoryStudioPage() {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+        <div className="mb-3 shrink-0 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
           {error}
         </div>
       )}
 
       {/* Mobile Studio Pane Tabs */}
-      <div className="mb-3 grid grid-cols-3 rounded-xl border border-violet-400/20 bg-[#12152c] p-1 lg:hidden">
+      <div className="mb-2.5 grid shrink-0 grid-cols-3 rounded-xl border border-violet-400/20 bg-[#12152c] p-1 lg:hidden">
         {[
           { id: "write" as const, label: "Write" },
           { id: "chapters" as const, label: `Chapters (${story.chapters.length})` },
@@ -795,12 +795,14 @@ export function StoryStudioPage() {
         ))}
       </div>
 
-      {/* 3-Column Doc Workspace */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      {/* 3-Column Viewport-Locked Doc Workspace */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 overflow-hidden lg:grid-cols-12">
         {/* Left: Chapters & Story Details */}
-        <aside className={`${mobilePane === "chapters" ? "block" : "hidden"} space-y-4 lg:col-span-3 lg:block`}>
-          <div className="rounded-2xl border border-white/10 bg-[#12121c] p-4">
-            <div className="mb-3 flex items-center justify-between">
+        <aside
+          className={`${mobilePane === "chapters" ? "flex" : "hidden"} min-h-0 flex-col gap-3 overflow-hidden lg:col-span-3 lg:flex`}
+        >
+          <div className="flex shrink-0 flex-col rounded-2xl border border-white/10 bg-[#12121c] p-3.5">
+            <div className="mb-2.5 flex items-center justify-between">
               <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400">Chapters</h2>
               <button
                 type="button"
@@ -811,7 +813,7 @@ export function StoryStudioPage() {
                 Add
               </button>
             </div>
-            <div className="space-y-1.5">
+            <div className="max-h-28 space-y-1.5 overflow-y-auto pr-0.5">
               {story.chapters.map((ch) => (
                 <div
                   key={ch.id}
@@ -842,7 +844,7 @@ export function StoryStudioPage() {
             </div>
           </div>
 
-          <div className="space-y-3 rounded-2xl border border-white/10 bg-[#12121c] p-4">
+          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto rounded-2xl border border-white/10 bg-[#12121c] p-3.5">
             <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
               Story Details
             </h2>
@@ -923,7 +925,7 @@ export function StoryStudioPage() {
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-zinc-400">Synopsis</label>
               <textarea
-                rows={3}
+                rows={2}
                 value={storySynopsis}
                 onChange={(e) => setStorySynopsis(e.target.value)}
                 className="w-full rounded-lg border border-white/10 bg-[#0b0b12] px-2.5 py-1.5 text-xs text-white outline-none"
@@ -934,7 +936,7 @@ export function StoryStudioPage() {
                 World Lore &amp; Rules
               </label>
               <textarea
-                rows={4}
+                rows={2}
                 value={storyLore}
                 onChange={(e) => setStoryLore(e.target.value)}
                 placeholder="Magic rules, factions, timeline, or setting details for the AI Director..."
@@ -944,13 +946,15 @@ export function StoryStudioPage() {
           </div>
         </aside>
 
-        {/* Center: Tiptap Rich Document Editor */}
-        <main className={`${mobilePane === "write" ? "block" : "hidden"} space-y-3 lg:col-span-6 lg:block`}>
+        {/* Center: Tiptap Rich Document Editor (only editor body scrolls) */}
+        <main
+          className={`${mobilePane === "write" ? "flex" : "hidden"} min-h-0 flex-col gap-2.5 overflow-hidden lg:col-span-6 lg:flex`}
+        >
           <input
             value={chapterTitle}
             onChange={(e) => setChapterTitle(e.target.value)}
             placeholder="Chapter Title"
-            className="w-full rounded-2xl border border-white/10 bg-[#12121c] px-4 py-2.5 text-base font-bold text-white outline-none focus:border-violet-500"
+            className="w-full shrink-0 rounded-2xl border border-white/10 bg-[#12121c] px-4 py-2 text-base font-bold text-white outline-none focus:border-violet-500"
           />
 
           <RichStoryEditor
@@ -960,11 +964,11 @@ export function StoryStudioPage() {
           />
 
           {activeChapter && activeChapter.extracted_plot_beats.length > 0 && (
-            <div className="rounded-2xl border border-white/10 bg-[#12121c] p-4">
-              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-violet-300">
+            <div className="max-h-28 shrink-0 overflow-y-auto rounded-2xl border border-white/10 bg-[#12121c] p-3">
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-violet-300">
                 Indexed Chapter Plot Beats
               </p>
-              <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-zinc-300">
+              <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-zinc-300">
                 {activeChapter.extracted_plot_beats.map((beat, idx) => (
                   <li key={idx}>{beat}</li>
                 ))}
@@ -973,10 +977,12 @@ export function StoryStudioPage() {
           )}
         </main>
 
-        {/* Right: Live Cast & Roles Side Panel */}
-        <aside className={`${mobilePane === "cast" ? "block" : "hidden"} space-y-3 lg:col-span-3 lg:block`}>
-          <div className="rounded-2xl border border-white/10 bg-[#12121c] p-4">
-            <div className="mb-3 flex items-center justify-between">
+        {/* Right: Live Cast & Roles Side Panel (only cast list scrolls) */}
+        <aside
+          className={`${mobilePane === "cast" ? "flex" : "hidden"} min-h-0 flex-col overflow-hidden lg:col-span-3 lg:flex`}
+        >
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#12121c] p-3.5">
+            <div className="mb-2.5 flex shrink-0 items-center justify-between">
               <h2 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
                 <Users className="h-4 w-4" />
                 Story Cast &amp; Roles ({story.roles.length})
@@ -991,10 +997,12 @@ export function StoryStudioPage() {
               </button>
             </div>
 
-            <p className="mb-3 text-[11px] leading-relaxed text-zinc-400">
+            <p className="mb-2.5 shrink-0 text-[11px] leading-relaxed text-zinc-400">
               Add roles manually as you write, or click <strong>Scan Chapter for Cast</strong> to
               detect characters automatically.
             </p>
+
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
 
             {addingRole && (
               <form
@@ -1068,8 +1076,7 @@ export function StoryStudioPage() {
               </form>
             )}
 
-            <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
-              {story.roles.length === 0 ? (
+            {story.roles.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-white/10 p-5 text-center text-xs text-zinc-500">
                   No cast members yet. Add roles above or write a scene and scan it!
                 </div>
