@@ -52,7 +52,7 @@ const MODE_OPTIONS: { id: NarrativeMode; label: string; hint: string }[] = [
 export function ChatPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const { user } = useAuth();
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const feedRef = useRef<HTMLDivElement>(null);
 
   const [session, setSession] = useState<ChatSessionDetail | null>(null);
   const [personas, setPersonas] = useState<UserPersona[]>([]);
@@ -113,7 +113,10 @@ export function ChatPage() {
   }, [user]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = feedRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    }
   }, [session?.messages.length, sending]);
 
   const handleModeChange = async (nextMode: NarrativeMode) => {
@@ -373,7 +376,7 @@ export function ChatPage() {
   };
 
   return (
-    <div className="mx-auto grid h-[calc(100dvh-3.5rem-3.75rem)] max-w-[1440px] grid-cols-1 gap-3 px-2 py-2 sm:px-5 sm:py-3 md:h-[calc(100dvh-4rem)] lg:grid-cols-12 lg:gap-4">
+    <div className="mx-auto grid h-full max-w-[1440px] grid-cols-1 gap-3 overflow-hidden px-2 py-2 sm:px-5 sm:py-2.5 lg:grid-cols-12 lg:gap-4">
       {/* Main Chat / Roleplay Column */}
       <div className="cosmic-card flex min-h-0 flex-col overflow-hidden rounded-2xl sm:rounded-3xl lg:col-span-8 xl:col-span-9">
         {/* Header */}
@@ -456,8 +459,8 @@ export function ChatPage() {
           </div>
         )}
 
-        {/* Messages Feed */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
+        {/* Messages Feed (only scrollable region on chat screen) */}
+        <div ref={feedRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
           {session.messages.map((msg) => {
             const actor = resolveMessageActor(msg);
             return (
@@ -488,7 +491,6 @@ export function ChatPage() {
               </div>
             </div>
           )}
-          <div ref={bottomRef} />
         </div>
 
         {/* Composer */}
@@ -658,10 +660,12 @@ export function ChatPage() {
         </form>
       </div>
 
-      {/* Right "Active Scene & Cast" Sidebar */}
-      <aside className="cosmic-card hidden min-h-0 overflow-y-auto rounded-3xl p-4 lg:col-span-4 lg:block xl:col-span-3 space-y-4">
-        <div className="flex items-center justify-between border-b border-violet-500/15 pb-3">
-          <h2 className="text-sm font-extrabold text-white">Active Scene &amp; Cast</h2>
+      {/* Right "Active Scene & Cast" Sidebar — compact, zero outer scroll */}
+      <aside className="cosmic-card hidden h-full min-h-0 flex-col justify-between gap-2.5 overflow-hidden rounded-3xl p-3 lg:col-span-4 lg:flex xl:col-span-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-violet-500/15 pb-2">
+          <h2 className="text-xs font-extrabold uppercase tracking-wider text-white">
+            Active Scene &amp; Cast
+          </h2>
           {session.is_published && (
             <Link
               to={`/playthroughs/${session.id}`}
@@ -674,15 +678,15 @@ export function ChatPage() {
         </div>
 
         {/* Active Scene Card */}
-        <div className="rounded-2xl border border-violet-400/20 bg-[#0e1022] p-3.5">
+        <div className="shrink-0 rounded-2xl border border-violet-400/20 bg-[#0e1022] px-3 py-2.5">
           <div className="flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
             <span className="text-[10px] font-bold uppercase tracking-widest text-violet-300">
               Active Scene
             </span>
           </div>
-          <h3 className="mt-1.5 text-sm font-bold text-white">{sceneTitle}</h3>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+          <h3 className="mt-1 truncate text-xs font-bold text-white">{sceneTitle}</h3>
+          <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-400">
             {isStory
               ? session.story?.synopsis
               : session.character?.tagline || "1-on-1 character roleplay"}
@@ -690,17 +694,17 @@ export function ChatPage() {
         </div>
 
         {/* Cast in Room */}
-        <div>
-          <p className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-            <Users className="h-3.5 w-3.5 text-violet-300" />
+        <div className="min-h-0 shrink">
+          <p className="mb-1.5 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+            <Users className="h-3 w-3 text-violet-300" />
             Cast in Room
           </p>
-          <div className="space-y-2">
+          <div className={`space-y-1.5 ${isStory && session.active_cast.length > 2 ? "max-h-24 overflow-y-auto pr-0.5" : ""}`}>
             {isStory ? (
               session.active_cast.map((c) => (
                 <div
                   key={c.role_id}
-                  className={`flex items-center gap-2.5 rounded-xl border p-2.5 ${
+                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 ${
                     c.is_recast
                       ? "border-amber-400/35 bg-amber-400/[0.07]"
                       : c.is_user_role
@@ -711,7 +715,7 @@ export function ChatPage() {
                   <img
                     src={c.avatar_url}
                     alt={c.active_name}
-                    className="h-9 w-9 rounded-full border border-white/15 object-cover"
+                    className="h-7 w-7 rounded-full border border-white/15 object-cover"
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-bold text-white">{c.active_name}</p>
@@ -723,11 +727,11 @@ export function ChatPage() {
                 </div>
               ))
             ) : (
-              <div className="flex items-center gap-2.5 rounded-xl border border-violet-400/30 bg-[#0e1022] p-2.5">
+              <div className="flex items-center gap-2.5 rounded-xl border border-violet-400/30 bg-[#0e1022] px-2.5 py-2">
                 <img
                   src={defaultAvatar}
                   alt={sceneTitle}
-                  className="h-9 w-9 rounded-full border border-violet-400/35 object-cover"
+                  className="h-8 w-8 rounded-full border border-violet-400/35 object-cover"
                 />
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-white">{sceneTitle}</p>
@@ -739,24 +743,24 @@ export function ChatPage() {
         </div>
 
         {/* Narrative Control Mode */}
-        <div>
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+        <div className="shrink-0">
+          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
             Narrative Mode
           </p>
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             {MODE_OPTIONS.map((m) => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => handleModeChange(m.id)}
-                className={`w-full rounded-xl border px-3 py-2 text-left transition ${
+                className={`w-full rounded-xl border px-2.5 py-1.5 text-left transition ${
                   session.narrative_mode === m.id
                     ? "border-violet-400/60 bg-violet-500/20 text-white"
                     : "border-white/10 bg-[#0e1022] text-zinc-400 hover:border-violet-400/30 hover:text-zinc-200"
                 }`}
               >
-                <p className="text-xs font-bold">{m.label}</p>
-                <p className="text-[10px] opacity-80">{m.hint}</p>
+                <p className="text-xs font-bold leading-tight">{m.label}</p>
+                <p className="truncate text-[10px] leading-tight opacity-80">{m.hint}</p>
               </button>
             ))}
           </div>
@@ -764,14 +768,14 @@ export function ChatPage() {
 
         {/* Active Persona Picker */}
         {personas.length > 0 && (
-          <div>
-            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+          <div className="shrink-0">
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
               Your Persona
             </p>
             <select
               value={session.user_persona_id || ""}
               onChange={(e) => handlePersonaChange(e.target.value)}
-              className="w-full rounded-xl border border-violet-400/25 bg-[#0e1022] px-3 py-2 text-xs text-white outline-none"
+              className="w-full rounded-xl border border-violet-400/25 bg-[#0e1022] px-2.5 py-1.5 text-xs text-white outline-none"
             >
               <option value="">Account ({user?.display_name})</option>
               {personas.map((p) => (
@@ -784,7 +788,7 @@ export function ChatPage() {
         )}
 
         {/* Scene Memory Live Preview Card */}
-        <div className="rounded-2xl border border-violet-400/25 bg-[#0e1022] p-3.5">
+        <div className="shrink-0 rounded-2xl border border-violet-400/25 bg-[#0e1022] px-3 py-2.5">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-200">
               <Brain className="h-3.5 w-3.5" />
@@ -798,7 +802,7 @@ export function ChatPage() {
               Manage →
             </button>
           </div>
-          <p className="mt-2 line-clamp-3 text-[11px] leading-relaxed text-zinc-400">
+          <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-zinc-400">
             {memoryOverview?.rolling_summary ||
               (isStory
                 ? `${memoryOverview?.story_chunks_count ?? 0} story passages & ${memoryOverview?.character_chunks_count ?? 0} cast lore notes active.`

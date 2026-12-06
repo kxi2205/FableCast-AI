@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ReactionsProvider } from "./context/ReactionsContext";
@@ -31,10 +31,25 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 function AppRoutes() {
+  const location = useLocation();
+  const isChatRoute = location.pathname.startsWith("/chat/");
+
   return (
-    <div className="min-h-screen text-zinc-100">
+    <div
+      className={
+        isChatRoute
+          ? "flex h-[100dvh] flex-col overflow-hidden text-zinc-100"
+          : "min-h-screen text-zinc-100"
+      }
+    >
       <Navbar />
-      <div className="pb-20 md:pb-6 md:pl-[78px]">
+      <div
+        className={
+          isChatRoute
+            ? "min-h-0 flex-1 overflow-hidden pb-[3.75rem] md:pb-0 md:pl-[78px]"
+            : "pb-20 md:pb-6 md:pl-[78px]"
+        }
+      >
         <Routes>
           <Route path="/" element={<DiscoverPage />} />
           <Route path="/auth" element={<AuthPage />} />

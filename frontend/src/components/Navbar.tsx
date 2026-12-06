@@ -59,7 +59,7 @@ export function Navbar() {
   return (
     <>
       {/* Top Cosmic Glassmorphic Header */}
-      <header className="sticky top-0 z-40 border-b border-violet-500/15 bg-[#0d1021]/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 shrink-0 border-b border-violet-500/15 bg-[#0d1021]/90 backdrop-blur-xl">
         <div className="flex h-14 items-center justify-between gap-2.5 px-3 sm:h-16 sm:gap-4 sm:px-6">
           {/* Brand Mark */}
           <Link to="/" className="flex shrink-0 items-center gap-2.5">
