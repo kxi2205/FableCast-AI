@@ -1,11 +1,35 @@
-import { Clapperboard, Clock, Edit3, Feather, Flame, MessageSquare, Plus, Trash2 } from "lucide-react";
+import {
+  Bookmark,
+  Clapperboard,
+  Clock,
+  Edit3,
+  ExternalLink,
+  EyeOff,
+  Feather,
+  Flame,
+  Globe,
+  Heart,
+  MessageSquare,
+  Plus,
+  ScrollText,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { RewardUnlockModal } from "../components/RewardUnlockModal";
 import { useAuth } from "../context/AuthContext";
+import { useReactions } from "../context/ReactionsContext";
 import { api } from "../lib/api";
 import { formatRelativeTime, parseUtcMs } from "../lib/timeAgo";
-import type { CharacterCard, ChatSessionSummary, StoryCard } from "../types";
+import type {
+  CharacterCard,
+  ChatSessionSummary,
+  PublishedPlaythroughCard,
+  StoryCard,
+} from "../types";
+
+type LibraryTab = "chats" | "published" | "saved" | "stories" | "bots";
+type SavedFilter = "all" | "bookmarked" | "liked";
 
 interface GroupedRecentChat {
   key: string;
@@ -17,13 +41,31 @@ interface GroupedRecentChat {
   latest: ChatSessionSummary;
 }
 
+const VALID_TABS: LibraryTab[] = ["chats", "published", "saved", "stories", "bots"];
+
 export function MyLibraryPage() {
   const { refreshUser } = useAuth();
+  const { reactions, isLiked, isBookmarked } = useReactions();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const initialTab = VALID_TABS.includes(searchParams.get("tab") as LibraryTab)
+    ? (searchParams.get("tab") as LibraryTab)
+    : "chats";
+  const [activeTab, setActiveTab] = useState<LibraryTab>(initialTab);
+  const [savedFilter, setSavedFilter] = useState<SavedFilter>("all");
+
   const [bots, setBots] = useState<CharacterCard[]>([]);
   const [stories, setStories] = useState<StoryCard[]>([]);
   const [chats, setChats] = useState<ChatSessionSummary[]>([]);
+
+  // Catalog lists used to hydrate Favorites & Bookmarks cards
+  const [allCharacters, setAllCharacters] = useState<CharacterCard[]>([]);
+  const [allStories, setAllStories] = useState<StoryCard[]>([]);
+  const [allPlaythroughs, setAllPlaythroughs] = useState<PublishedPlaythroughCard[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [boostMsg, setBoostMsg] = useState("");
+  const [unpublishingId, setUnpublishingId] = useState<string | null>(null);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [rewardReason, setRewardReason] = useState("");
   const [pendingBoost, setPendingBoost] = useState<{
@@ -31,6 +73,41 @@ export function MyLibraryPage() {
     target_id: string;
     name: string;
   } | null>(null);
+
+  const selectTab = (next: LibraryTab) => {
+    setActiveTab(next);
+    if (next === "chats") {
+      setSearchParams({});
+    } else {
+      setSearchParams({ tab: next });
+    }
+  };
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const [myBots, myStories, myChats, pubChars, pubStories, pubReads] = await Promise.all([
+        api.myCharacters(),
+        api.myStories(),
+        api.listChats(),
+        api.discoverCharacters().catch(() => []),
+        api.discoverStories().catch(() => []),
+        api.listPlaythroughs().catch(() => []),
+      ]);
+      setBots(myBots);
+      setStories(myStories);
+      setChats(myChats);
+      setAllCharacters(pubChars);
+      setAllStories(pubStories);
+      setAllPlaythroughs(pubReads);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
 
   const handleBoost = async (target_type: "character" | "story", target_id: string, name: string) => {
     setBoostMsg("");
@@ -54,26 +131,6 @@ export function MyLibraryPage() {
     }
   };
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const [myBots, myStories, myChats] = await Promise.all([
-        api.myCharacters(),
-        api.myStories(),
-        api.listChats(),
-      ]);
-      setBots(myBots);
-      setStories(myStories);
-      setChats(myChats);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void load();
-  }, []);
-
   const handleDeleteBot = async (id: string, name: string) => {
     if (!window.confirm(`Delete character "${name}"?`)) return;
     await api.deleteCharacter(id);
@@ -84,6 +141,16 @@ export function MyLibraryPage() {
     if (!window.confirm(`Delete story "${title}"?`)) return;
     await api.deleteStory(id);
     await load();
+  };
+
+  const handleUnpublishChat = async (sessionId: string) => {
+    setUnpublishingId(sessionId);
+    try {
+      await api.unpublishPlaythrough(sessionId);
+      await load();
+    } finally {
+      setUnpublishingId(null);
+    }
   };
 
   const groupedChats = useMemo<GroupedRecentChat[]>(() => {
@@ -132,274 +199,638 @@ export function MyLibraryPage() {
     return Array.from(byKey.values());
   }, [chats]);
 
+  const publishedChats = useMemo(
+    () =>
+      chats
+        .filter((c) => c.is_published)
+        .sort(
+          (a, b) =>
+            Math.max(parseUtcMs(b.updated_at), parseUtcMs(b.created_at)) -
+            Math.max(parseUtcMs(a.updated_at), parseUtcMs(a.created_at))
+        ),
+    [chats]
+  );
+
+  // Merge own bots/stories with public catalogs so even private/unlisted saved items appear
+  const savedCharacters = useMemo(() => {
+    const merged = new Map<string, CharacterCard>();
+    for (const b of [...allCharacters, ...bots]) merged.set(b.id, b);
+    const ids =
+      savedFilter === "bookmarked"
+        ? new Set(reactions.bookmarked_characters)
+        : savedFilter === "liked"
+          ? new Set(reactions.liked_characters)
+          : new Set([...reactions.bookmarked_characters, ...reactions.liked_characters]);
+    return Array.from(merged.values()).filter((b) => ids.has(b.id));
+  }, [allCharacters, bots, reactions, savedFilter]);
+
+  const savedStories = useMemo(() => {
+    const merged = new Map<string, StoryCard>();
+    for (const s of [...allStories, ...stories]) merged.set(s.id, s);
+    const ids =
+      savedFilter === "bookmarked"
+        ? new Set(reactions.bookmarked_stories)
+        : savedFilter === "liked"
+          ? new Set(reactions.liked_stories)
+          : new Set([...reactions.bookmarked_stories, ...reactions.liked_stories]);
+    return Array.from(merged.values()).filter((s) => ids.has(s.id));
+  }, [allStories, stories, reactions, savedFilter]);
+
+  const savedPlaythroughs = useMemo(() => {
+    const ids =
+      savedFilter === "bookmarked"
+        ? new Set(reactions.bookmarked_playthroughs)
+        : savedFilter === "liked"
+          ? new Set(reactions.liked_playthroughs)
+          : new Set([...reactions.bookmarked_playthroughs, ...reactions.liked_playthroughs]);
+    return allPlaythroughs.filter((p) => ids.has(p.id));
+  }, [allPlaythroughs, reactions, savedFilter]);
+
+  const totalSavedAll = useMemo(() => {
+    const cIds = new Set([...reactions.bookmarked_characters, ...reactions.liked_characters]);
+    const sIds = new Set([...reactions.bookmarked_stories, ...reactions.liked_stories]);
+    const pIds = new Set([...reactions.bookmarked_playthroughs, ...reactions.liked_playthroughs]);
+    return cIds.size + sIds.size + pIds.size;
+  }, [reactions]);
+
+  const tabs: { id: LibraryTab; label: string; count: number }[] = [
+    { id: "chats", label: "Recent Chats", count: groupedChats.length },
+    { id: "published", label: "Published Chats", count: publishedChats.length },
+    { id: "saved", label: "Favorites & Bookmarks", count: totalSavedAll },
+    { id: "stories", label: "My Stories", count: stories.length },
+    { id: "bots", label: "My Bots", count: bots.length },
+  ];
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-10">
-      {boostMsg && (
-        <div className="rounded-2xl border border-amber-400/35 bg-amber-400/10 px-4 py-3 text-xs font-semibold text-amber-200">
-          {boostMsg}
-        </div>
-      )}
-      {/* Recent Chats */}
-      <section>
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-extrabold text-white">Recent Chats</h1>
-            <p className="text-sm text-zinc-400">Pick up right where your scene left off.</p>
-          </div>
-          <Link
-            to="/"
-            className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/10"
-          >
-            Explore Characters
-          </Link>
+    <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold text-white sm:text-3xl">My Library</h1>
+          <p className="mt-1 text-sm text-zinc-400">
+            Your chats, published reads, saved favorites, stories, and created character bots.
+          </p>
         </div>
 
-        {loading ? (
-          <div className="mt-4 h-28 animate-pulse rounded-2xl bg-[#12121c]" />
-        ) : groupedChats.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-8 text-center text-sm text-zinc-400">
-            No chats yet. Pick a character from Discover to start your first scene.
-          </div>
-        ) : (
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {groupedChats.map((group) => (
-              <Link
-                key={group.key}
-                to={group.to}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] p-4 transition hover:border-violet-500/40"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                  {group.avatarUrl ? (
-                    <img
-                      src={group.avatarUrl}
-                      alt={group.title}
-                      className="h-11 w-11 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
-                      {group.isStory ? (
-                        <Clapperboard className="h-5 w-5 text-amber-300" />
-                      ) : (
-                        <MessageSquare className="h-5 w-5" />
-                      )}
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="truncate text-sm font-bold text-white">{group.title}</h3>
-                      {group.count > 1 && (
-                        <span className="rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
-                          {group.count} chats
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-                        <Clock className="h-3 w-3" />
-                        {formatRelativeTime(group.latest.created_at)}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-xs text-zinc-400">
-                      {group.latest.last_message_preview || "Open character page to resume..."}
-                    </p>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* My Stories */}
-      <section>
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-extrabold text-white">My Stories</h2>
-            <p className="text-sm text-zinc-400">
-              Continue drafting chapters, scan for cast roles, or launch your own stories.
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/stories/new"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-amber-300"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400/20"
           >
-            <Feather className="h-4 w-4" />
+            <Feather className="h-3.5 w-3.5" />
             Write Story
           </Link>
-        </div>
-
-        {loading ? (
-          <div className="mt-4 h-28 animate-pulse rounded-2xl bg-[#12121c]" />
-        ) : stories.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-8 text-center text-sm text-zinc-400">
-            You haven&apos;t written any stories yet.
-          </div>
-        ) : (
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {stories.map((story) => (
-              <div
-                key={story.id}
-                className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#12121c] p-5"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <Link
-                      to={
-                        story.status === "published"
-                          ? `/stories/${story.id}`
-                          : `/stories/edit/${story.id}`
-                      }
-                      className="truncate text-base font-bold text-white hover:text-amber-300"
-                    >
-                      {story.title}
-                    </Link>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        story.status === "published"
-                          ? "bg-emerald-500/15 text-emerald-300"
-                          : "bg-white/10 text-zinc-300"
-                      }`}
-                    >
-                      {story.status}
-                    </span>
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
-                    {story.synopsis || "Draft manuscript"}
-                  </p>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
-                  <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
-                    <Clapperboard className="h-3.5 w-3.5 text-amber-300" />
-                    {story.roles.length} roles • {story.chapter_count} ch
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {story.status === "published" && (
-                      <button
-                        type="button"
-                        onClick={() => handleBoost("story", story.id, story.title)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20"
-                      >
-                        <Flame className="h-3 w-3" />
-                        {story.is_featured ? "Featured" : "Boost"}
-                      </button>
-                    )}
-                    <Link
-                      to={`/stories/edit/${story.id}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                      Edit
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteStory(story.id, story.title)}
-                      className="rounded-lg border border-white/10 p-1.5 text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* My Created Character Bots */}
-      <section>
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-extrabold text-white">My Character Bots</h2>
-            <p className="text-sm text-zinc-400">
-              Manage visibility, deep personality definitions, and story-casting permissions.
-            </p>
-          </div>
           <Link
             to="/studio/new"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+            className="cosmic-glow-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             New Character Bot
           </Link>
         </div>
+      </div>
 
-        {loading ? (
-          <div className="mt-4 h-28 animate-pulse rounded-2xl bg-[#12121c]" />
-        ) : bots.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-8 text-center text-sm text-zinc-400">
-            You haven&apos;t created any character bots yet.
-          </div>
-        ) : (
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {bots.map((bot) => {
-              const avatarSrc =
-                bot.avatar_url ||
-                `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(bot.name)}&backgroundColor=1e1b4b`;
-              return (
-              <div
-                key={bot.id}
-                className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#12121c] p-5"
+      {/* Library Tabs */}
+      <div className="mt-6 flex items-center gap-5 overflow-x-auto border-b border-violet-500/15 pb-3">
+        {tabs.map((t) => {
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => selectTab(t.id)}
+              className={`relative flex shrink-0 items-center gap-2 pb-2 text-sm font-bold transition ${
+                active ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <span>{t.label}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                  active ? "bg-violet-500/30 text-violet-100" : "bg-white/5 text-zinc-400"
+                }`}
               >
-                <div className="flex items-start gap-3.5">
-                  <Link to={`/characters/${bot.id}`} className="shrink-0">
-                    <img
-                      src={avatarSrc}
-                      alt={bot.name}
-                      className="h-14 w-14 rounded-xl border border-violet-400/25 bg-zinc-900 object-cover transition hover:border-violet-400/60"
-                    />
-                  </Link>
-                  <div className="min-w-0 flex-1">
+                {t.count}
+              </span>
+              {active && (
+                <span className="absolute bottom-[-13px] left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 shadow-[0_0_10px_#a855f7]" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {boostMsg && (
+        <div className="mt-5 rounded-2xl border border-amber-400/35 bg-amber-400/10 px-4 py-3 text-xs font-semibold text-amber-200">
+          {boostMsg}
+        </div>
+      )}
+
+      {/* TAB 1: Recent Chats */}
+      {activeTab === "chats" && (
+        <section className="mt-6">
+          {loading ? (
+            <div className="h-28 animate-pulse rounded-2xl bg-[#12121c]" />
+          ) : groupedChats.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-10 text-center">
+              <p className="text-sm text-zinc-400">
+                No chats yet. Pick a character from Discover to start your first scene.
+              </p>
+              <Link
+                to="/"
+                className="cosmic-glow-btn mt-4 inline-flex rounded-xl px-4 py-2 text-xs font-bold text-white"
+              >
+                Explore Characters
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {groupedChats.map((group) => (
+                <Link
+                  key={group.key}
+                  to={group.to}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] p-4 transition hover:border-violet-500/40"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                    {group.avatarUrl ? (
+                      <img
+                        src={group.avatarUrl}
+                        alt={group.title}
+                        className="h-11 w-11 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
+                        {group.isStory ? (
+                          <Clapperboard className="h-5 w-5 text-amber-300" />
+                        ) : (
+                          <MessageSquare className="h-5 w-5" />
+                        )}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="truncate text-sm font-bold text-white">{group.title}</h3>
+                        {group.count > 1 && (
+                          <span className="rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
+                            {group.count} chats
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
+                          <Clock className="h-3 w-3" />
+                          {formatRelativeTime(group.latest.created_at)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-zinc-400">
+                        {group.latest.last_message_preview || "Open character page to resume..."}
+                      </p>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 2: My Published Chats & Story Runs */}
+      {activeTab === "published" && (
+        <section className="mt-6">
+          {loading ? (
+            <div className="h-28 animate-pulse rounded-2xl bg-[#12121c]" />
+          ) : publishedChats.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-10 text-center">
+              <Globe className="mx-auto h-7 w-7 text-violet-300" />
+              <p className="mt-2.5 text-sm font-bold text-white">No published chats yet</p>
+              <p className="mt-1 text-xs text-zinc-400">
+                Open any character chat or story playthrough and click{" "}
+                <strong className="text-violet-200">Publish</strong> in the top header to share it
+                with the community.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {publishedChats.map((chat) => {
+                const isStory = chat.mode === "story_playthrough";
+                const subjectName = isStory
+                  ? chat.story?.title || "Story Playthrough"
+                  : chat.character?.name || "Character Chat";
+                const avatarSrc = !isStory
+                  ? chat.character?.avatar_url ||
+                    `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(subjectName)}&backgroundColor=1e1b4b`
+                  : undefined;
+
+                return (
+                  <div
+                    key={chat.id}
+                    className="flex flex-col justify-between rounded-2xl border border-violet-400/20 bg-[#12121c] p-5"
+                  >
+                    <div className="flex items-start gap-3.5">
+                      {avatarSrc ? (
+                        <img
+                          src={avatarSrc}
+                          alt={subjectName}
+                          className="h-12 w-12 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
+                          <Clapperboard className="h-5 w-5" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
+                            Published
+                          </span>
+                          <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
+                            {isStory ? "Recast Story" : "1-on-1 Chat"}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
+                            <Clock className="h-3 w-3" />
+                            {formatRelativeTime(chat.updated_at || chat.created_at)}
+                          </span>
+                        </div>
+                        <Link
+                          to={`/playthroughs/${chat.id}`}
+                          className="mt-1.5 block truncate text-base font-bold text-white hover:text-violet-300"
+                        >
+                          {chat.published_title || chat.title}
+                        </Link>
+                        <p className="mt-0.5 text-xs text-violet-200/80">{subjectName}</p>
+                        {chat.published_summary && (
+                          <p className="mt-1.5 line-clamp-2 text-xs text-zinc-400">
+                            {chat.published_summary}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          to={`/playthroughs/${chat.id}`}
+                          className="inline-flex items-center gap-1 rounded-lg bg-violet-600/25 px-3 py-1.5 text-xs font-semibold text-violet-100 hover:bg-violet-600/40"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          View Live
+                        </Link>
+                        <Link
+                          to={`/chat/${chat.id}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          Open Chat
+                        </Link>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={unpublishingId === chat.id}
+                        onClick={() => handleUnpublishChat(chat.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                      >
+                        <EyeOff className="h-3.5 w-3.5" />
+                        {unpublishingId === chat.id ? "Updating..." : "Make Private"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 3: Favorites & Bookmarks */}
+      {activeTab === "saved" && (
+        <section className="mt-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-1 text-xs">
+              {(
+                [
+                  { id: "all", label: "All Saved" },
+                  { id: "bookmarked", label: "Bookmarked" },
+                  { id: "liked", label: "Liked" },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setSavedFilter(f.id)}
+                  className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+                    savedFilter === f.id
+                      ? "bg-violet-600 text-white"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="h-28 animate-pulse rounded-2xl bg-[#12121c]" />
+          ) : savedCharacters.length === 0 &&
+            savedStories.length === 0 &&
+            savedPlaythroughs.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-10 text-center">
+              <Bookmark className="mx-auto h-7 w-7 text-violet-300" />
+              <p className="mt-2.5 text-sm font-bold text-white">Nothing saved here yet</p>
+              <p className="mt-1 text-xs text-zinc-400">
+                Tap the heart or bookmark icon on any Character Bot, Story, or Published Read to
+                keep it right here.
+              </p>
+              <Link
+                to="/"
+                className="cosmic-glow-btn mt-4 inline-flex rounded-xl px-4 py-2 text-xs font-bold text-white"
+              >
+                Explore Discover
+              </Link>
+            </div>
+          ) : (
+            <>
+              {savedCharacters.length > 0 && (
+                <div>
+                  <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                    Character Bots ({savedCharacters.length})
+                  </h2>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {savedCharacters.map((bot) => {
+                      const avatarSrc =
+                        bot.avatar_url ||
+                        `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(bot.name)}&backgroundColor=1e1b4b`;
+                      return (
+                        <Link
+                          key={bot.id}
+                          to={`/characters/${bot.id}`}
+                          className="flex items-center gap-3.5 rounded-2xl border border-white/10 bg-[#12121c] p-4 transition hover:border-violet-500/40"
+                        >
+                          <img
+                            src={avatarSrc}
+                            alt={bot.name}
+                            className="h-12 w-12 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="truncate text-sm font-bold text-white">{bot.name}</h3>
+                              <div className="flex shrink-0 items-center gap-1">
+                                {isLiked("character", bot.id) && (
+                                  <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
+                                )}
+                                {isBookmarked("character", bot.id) && (
+                                  <Bookmark className="h-3.5 w-3.5 fill-violet-300 text-violet-300" />
+                                )}
+                              </div>
+                            </div>
+                            <p className="mt-0.5 truncate text-xs text-zinc-400">
+                              {bot.tagline || bot.short_description}
+                            </p>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {savedStories.length > 0 && (
+                <div>
+                  <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                    Stories ({savedStories.length})
+                  </h2>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {savedStories.map((story) => (
+                      <Link
+                        key={story.id}
+                        to={`/stories/${story.id}`}
+                        className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] p-4 transition hover:border-amber-400/40"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <Clapperboard className="h-4 w-4 shrink-0 text-amber-300" />
+                            <h3 className="truncate text-sm font-bold text-white">{story.title}</h3>
+                          </div>
+                          <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+                            {story.synopsis}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {isLiked("story", story.id) && (
+                            <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
+                          )}
+                          {isBookmarked("story", story.id) && (
+                            <Bookmark className="h-3.5 w-3.5 fill-violet-300 text-violet-300" />
+                          )}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {savedPlaythroughs.length > 0 && (
+                <div>
+                  <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                    Published Reads ({savedPlaythroughs.length})
+                  </h2>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {savedPlaythroughs.map((read) => (
+                      <Link
+                        key={read.id}
+                        to={`/playthroughs/${read.id}`}
+                        className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] p-4 transition hover:border-fuchsia-400/40"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <ScrollText className="h-4 w-4 shrink-0 text-fuchsia-300" />
+                            <h3 className="truncate text-sm font-bold text-white">
+                              {read.published_title}
+                            </h3>
+                          </div>
+                          <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+                            {read.published_summary || read.story?.title || read.character?.name}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {isLiked("playthrough", read.id) && (
+                            <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
+                          )}
+                          {isBookmarked("playthrough", read.id) && (
+                            <Bookmark className="h-3.5 w-3.5 fill-violet-300 text-violet-300" />
+                          )}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {/* TAB 4: My Stories */}
+      {activeTab === "stories" && (
+        <section className="mt-6">
+          {loading ? (
+            <div className="h-28 animate-pulse rounded-2xl bg-[#12121c]" />
+          ) : stories.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-10 text-center text-sm text-zinc-400">
+              You haven&apos;t written any stories yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {stories.map((story) => (
+                <div
+                  key={story.id}
+                  className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#12121c] p-5"
+                >
+                  <div>
                     <div className="flex items-center justify-between gap-2">
                       <Link
-                        to={`/characters/${bot.id}`}
-                        className="truncate text-base font-bold text-white hover:text-violet-300"
+                        to={
+                          story.status === "published"
+                            ? `/stories/${story.id}`
+                            : `/stories/edit/${story.id}`
+                        }
+                        className="truncate text-base font-bold text-white hover:text-amber-300"
                       >
-                        {bot.name}
+                        {story.title}
                       </Link>
-                      <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-300">
-                        {bot.visibility}
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          story.status === "published"
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : "bg-white/10 text-zinc-300"
+                        }`}
+                      >
+                        {story.status}
                       </span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
-                      {bot.tagline || bot.short_description}
+                      {story.synopsis || "Draft manuscript"}
                     </p>
                   </div>
-                </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
-                  <span className="text-xs text-zinc-500">{bot.chat_count} chats</span>
-                  <div className="flex items-center gap-1.5">
-                    {bot.visibility === "public" && (
+                  <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
+                    <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
+                      <Clapperboard className="h-3.5 w-3.5 text-amber-300" />
+                      {story.roles.length} roles • {story.chapter_count} ch
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {story.status === "published" && (
+                        <button
+                          type="button"
+                          onClick={() => handleBoost("story", story.id, story.title)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20"
+                        >
+                          <Flame className="h-3 w-3" />
+                          {story.is_featured ? "Featured" : "Boost"}
+                        </button>
+                      )}
+                      <Link
+                        to={`/stories/edit/${story.id}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Edit
+                      </Link>
                       <button
                         type="button"
-                        onClick={() => handleBoost("character", bot.id, bot.name)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20"
+                        onClick={() => handleDeleteStory(story.id, story.title)}
+                        className="rounded-lg border border-white/10 p-1.5 text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
                       >
-                        <Flame className="h-3 w-3" />
-                        {bot.is_featured ? "Featured" : "Boost"}
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
-                    )}
-                    <Link
-                      to={`/studio/edit/${bot.id}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                      Edit
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteBot(bot.id, bot.name)}
-                      className="rounded-lg border border-white/10 p-1.5 text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 5: My Created Character Bots */}
+      {activeTab === "bots" && (
+        <section className="mt-6">
+          {loading ? (
+            <div className="h-28 animate-pulse rounded-2xl bg-[#12121c]" />
+          ) : bots.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-10 text-center text-sm text-zinc-400">
+              You haven&apos;t created any character bots yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {bots.map((bot) => {
+                const avatarSrc =
+                  bot.avatar_url ||
+                  `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(bot.name)}&backgroundColor=1e1b4b`;
+                return (
+                  <div
+                    key={bot.id}
+                    className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#12121c] p-5"
+                  >
+                    <div className="flex items-start gap-3.5">
+                      <Link to={`/characters/${bot.id}`} className="shrink-0">
+                        <img
+                          src={avatarSrc}
+                          alt={bot.name}
+                          className="h-14 w-14 rounded-xl border border-violet-400/25 bg-zinc-900 object-cover transition hover:border-violet-400/60"
+                        />
+                      </Link>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <Link
+                            to={`/characters/${bot.id}`}
+                            className="truncate text-base font-bold text-white hover:text-violet-300"
+                          >
+                            {bot.name}
+                          </Link>
+                          <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-300">
+                            {bot.visibility}
+                          </span>
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+                          {bot.tagline || bot.short_description}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
+                      <span className="text-xs text-zinc-500">{bot.chat_count} chats</span>
+                      <div className="flex items-center gap-1.5">
+                        {bot.visibility === "public" && (
+                          <button
+                            type="button"
+                            onClick={() => handleBoost("character", bot.id, bot.name)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20"
+                          >
+                            <Flame className="h-3 w-3" />
+                            {bot.is_featured ? "Featured" : "Boost"}
+                          </button>
+                        )}
+                        <Link
+                          to={`/studio/edit/${bot.id}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          Edit
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBot(bot.id, bot.name)}
+                          className="rounded-lg border border-white/10 p-1.5 text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       <RewardUnlockModal
         open={rewardOpen}

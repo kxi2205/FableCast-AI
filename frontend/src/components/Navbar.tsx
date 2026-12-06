@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  BookMarked,
   BookOpen,
   BookUp,
   Clapperboard,
@@ -8,7 +9,6 @@ import {
   Feather,
   LogOut,
   Menu,
-  MessageSquare,
   ScrollText,
   Search,
   User as UserIcon,
@@ -47,7 +47,7 @@ export function Navbar() {
     { to: "/", label: "Discover", icon: Compass, auth: false },
     { to: "/stories", label: "Stories", icon: Clapperboard, auth: false },
     { to: "/playthroughs", label: "Reads", icon: ScrollText, auth: false },
-    { to: "/library", label: "Chats", icon: MessageSquare, auth: true },
+    { to: "/library", label: "Library", icon: BookMarked, auth: true },
     { to: "/studio/new", label: "Create Bot", icon: UserPlus, auth: true },
     { to: "/stories/new", label: "Write", icon: Feather, auth: true },
     { to: "/stories/import", label: "Import", icon: BookUp, auth: true },

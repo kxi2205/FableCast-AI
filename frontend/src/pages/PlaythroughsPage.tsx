@@ -22,7 +22,9 @@ export function PlaythroughsPage() {
 
   const [items, setItems] = useState<PublishedPlaythroughCard[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"all" | "story_playthrough" | "character_chat" | "saved">("all");
+  const [tab, setTab] = useState<
+    "all" | "story_playthrough" | "character_chat" | "saved" | "mine"
+  >("all");
   const [sort, setSort] = useState<"newest" | "popular">("popular");
 
   const query = searchParams.get("q") || "";
@@ -48,7 +50,12 @@ export function PlaythroughsPage() {
   }, [query, tab, sort]);
 
   const savedIds = new Set([...reactions.bookmarked_playthroughs, ...reactions.liked_playthroughs]);
-  const visible = tab === "saved" ? items.filter((i) => savedIds.has(i.id)) : items;
+  const visible =
+    tab === "saved"
+      ? items.filter((i) => savedIds.has(i.id))
+      : tab === "mine" && user
+        ? items.filter((i) => i.author?.id === user.id)
+        : items;
 
   const handleToggle = async (
     e: React.MouseEvent,
@@ -103,6 +110,7 @@ export function PlaythroughsPage() {
             { id: "story_playthrough" as const, label: "Recast Stories" },
             { id: "character_chat" as const, label: "Character Chats" },
             { id: "saved" as const, label: "Saved" },
+            ...(user ? [{ id: "mine" as const, label: "My Published" }] : []),
           ].map((t) => (
             <button
               key={t.id}
