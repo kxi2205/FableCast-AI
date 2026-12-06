@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   BookUp,
   CheckCircle2,
   Clapperboard,
@@ -6,6 +7,7 @@ import {
   Edit3,
   FileText,
   Upload,
+  Users,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -75,49 +77,141 @@ export function ImportBookPage() {
 
   if (result) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <div className="cosmic-card rounded-3xl border border-emerald-500/30 p-8 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300">
-            <CheckCircle2 className="h-8 w-8" />
-          </div>
-          <h1 className="mt-4 text-2xl font-extrabold text-white">
-            &ldquo;{result.story.title}&rdquo; Imported &amp; Ready!
-          </h1>
-          <p className="mt-1.5 text-sm text-zinc-400">
-            Your book has been split into chapters, saved into storyline memory for continuity, and
-            scanned for recastable roles.
-          </p>
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-7 sm:px-6">
+        {/* Top Summary Banner */}
+        <div className="cosmic-card rounded-3xl border border-emerald-500/30 p-6 sm:p-7">
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300">
+                <CheckCircle2 className="h-7 w-7" />
+              </div>
+              <div>
+                <h1 className="text-2xl font-extrabold text-white">
+                  &ldquo;{result.story.title}&rdquo; Imported &amp; Ready!
+                </h1>
+                <p className="mt-1 text-sm text-zinc-400">
+                  Your book has been split into chapters, saved into storyline memory for
+                  continuity, and scanned for recastable roles.
+                </p>
+              </div>
+            </div>
 
-          <div className="mt-6 grid grid-cols-3 gap-3">
-            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setResult(null);
+                  setFile(null);
+                  setPastedText("");
+                  setTitle("");
+                  setSynopsis("");
+                }}
+                className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-semibold text-zinc-300 hover:bg-white/10"
+              >
+                Import Another
+              </button>
+              <Link
+                to={`/stories/edit/${result.story.id}`}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-zinc-100 hover:bg-white/10"
+              >
+                <Edit3 className="h-4 w-4" />
+                Review Cast &amp; Chapters
+              </Link>
+              <Link
+                to={`/stories/${result.story.id}`}
+                className="cosmic-glow-btn inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold text-white"
+              >
+                <Clapperboard className="h-4 w-4" />
+                Open Casting Lobby &amp; Play →
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-4 text-center">
               <p className="text-2xl font-extrabold text-white">{result.chapters_imported}</p>
               <p className="text-xs text-zinc-400">Chapters</p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-4">
+            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-4 text-center">
               <p className="text-2xl font-extrabold text-amber-300">{result.roles_detected}</p>
               <p className="text-xs text-zinc-400">Cast Roles Found</p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-4">
+            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-4 text-center">
               <p className="text-2xl font-extrabold text-violet-300">{result.chunks_indexed}</p>
               <p className="text-xs text-zinc-400">Story Passages Indexed</p>
             </div>
+            <div className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-4 text-center">
+              <p className="text-2xl font-extrabold text-emerald-300">
+                {(result.word_count || 0).toLocaleString()}
+              </p>
+              <p className="text-xs text-zinc-400">Total Words</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom 2-Column Preview: Detected Cast + Imported Chapters */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="cosmic-card rounded-3xl p-6 lg:col-span-6">
+            <h2 className="mb-3 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+              <Users className="h-4 w-4" />
+              Detected Cast Roles ({result.story.roles.length})
+            </h2>
+            {result.story.roles.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-xs text-zinc-400">
+                No characters were auto-detected. Open Review Cast &amp; Chapters to add cast roles
+                manually.
+              </p>
+            ) : (
+              <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+                {result.story.roles.map((role) => (
+                  <div
+                    key={role.id}
+                    className="rounded-2xl border border-white/10 bg-[#0b0d1a] p-3.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-white">{role.character_name}</span>
+                        <span className="rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
+                          {role.role_name}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-semibold uppercase text-zinc-500">
+                        {role.slot_type.replace("_", " ")}
+                      </span>
+                    </div>
+                    {role.role_description && (
+                      <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                        {role.role_description}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Link
-              to={`/stories/edit/${result.story.id}`}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-zinc-100 hover:bg-white/10"
-            >
-              <Edit3 className="h-4 w-4" />
-              Review Cast &amp; Chapters
-            </Link>
-            <Link
-              to={`/stories/${result.story.id}`}
-              className="cosmic-glow-btn inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white"
-            >
-              <Clapperboard className="h-4 w-4" />
-              Open Casting Lobby &amp; Play →
-            </Link>
+          <div className="cosmic-card rounded-3xl p-6 lg:col-span-6">
+            <h2 className="mb-3 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-violet-300">
+              <BookOpen className="h-4 w-4" />
+              Imported Chapters ({result.story.chapters.length})
+            </h2>
+            <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
+              {result.story.chapters.map((ch) => (
+                <div
+                  key={ch.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0b0d1a] px-3.5 py-2.5 text-xs"
+                >
+                  <span className="truncate font-semibold text-zinc-100">
+                    {ch.chapter_number}. {ch.title}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-zinc-500">
+                    {ch.content_text
+                      ? `${ch.content_text.trim().split(/\s+/).length.toLocaleString()} words`
+                      : "—"}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
