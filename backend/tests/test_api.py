@@ -521,9 +521,20 @@ async def test_monetization_reward_pass_boost_and_plus_tier(client: AsyncClient)
     )
     assert allowed.status_code == 201
 
-    # 4. Creator Boost floats user's bot to the very top of Discover
+    # 4. Creator Boost requires Plus or 1 Reward Pass (Option B)
     my_bots = (await client.get("/api/characters/mine", headers=headers)).json()
     public_mine = next(b for b in my_bots if b["visibility"] == "public")
+    boost_blocked = await client.post(
+        "/api/monetization/boost",
+        headers=headers,
+        json={"target_type": "character", "target_id": public_mine["id"], "hours": 24},
+    )
+    assert boost_blocked.status_code == 402
+    assert "REWARD_OR_PLUS_REQUIRED" in boost_blocked.json()["detail"]
+
+    # Earn 1 Reward Pass -> Boost succeeds and floats bot to top of Discover!
+    reward2 = await client.post("/api/monetization/reward-unlock", headers=headers)
+    assert reward2.status_code == 200
     boost = await client.post(
         "/api/monetization/boost",
         headers=headers,

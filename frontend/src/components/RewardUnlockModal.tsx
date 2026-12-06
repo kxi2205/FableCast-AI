@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 
 interface RewardUnlockModalProps {
   open: boolean;
+  title?: string;
   reason?: string;
   onClose: () => void;
   onUnlocked: () => void;
@@ -13,6 +14,7 @@ interface RewardUnlockModalProps {
 
 export function RewardUnlockModal({
   open,
+  title = "Unlock Full-Cast Recasting",
   reason,
   onClose,
   onUnlocked,
@@ -61,7 +63,7 @@ export function RewardUnlockModal({
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
             <Clapperboard className="h-5 w-5 text-amber-300" />
-            <h2 className="text-base font-extrabold text-white">Unlock Full-Cast Recasting</h2>
+            <h2 className="text-base font-extrabold text-white">{title}</h2>
           </div>
           <button
             type="button"

@@ -1,6 +1,8 @@
 import { Clapperboard, Clock, Edit3, Feather, Flame, MessageSquare, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { RewardUnlockModal } from "../components/RewardUnlockModal";
+import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
 import { formatRelativeTime, parseUtcMs } from "../lib/timeAgo";
 import type { CharacterCard, ChatSessionSummary, StoryCard } from "../types";
@@ -16,20 +18,39 @@ interface GroupedRecentChat {
 }
 
 export function MyLibraryPage() {
+  const { refreshUser } = useAuth();
   const [bots, setBots] = useState<CharacterCard[]>([]);
   const [stories, setStories] = useState<StoryCard[]>([]);
   const [chats, setChats] = useState<ChatSessionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [boostMsg, setBoostMsg] = useState("");
+  const [rewardOpen, setRewardOpen] = useState(false);
+  const [rewardReason, setRewardReason] = useState("");
+  const [pendingBoost, setPendingBoost] = useState<{
+    target_type: "character" | "story";
+    target_id: string;
+    name: string;
+  } | null>(null);
 
   const handleBoost = async (target_type: "character" | "story", target_id: string, name: string) => {
     setBoostMsg("");
     try {
       const res = await api.boostCreation({ target_type, target_id, hours: 24 });
+      await refreshUser();
       setBoostMsg(`"${name}" — ${res.message}`);
+      setPendingBoost(null);
       await load();
     } catch (err) {
-      setBoostMsg(err instanceof Error ? err.message : "Could not boost right now.");
+      const msg = err instanceof Error ? err.message : "Could not boost right now.";
+      if (msg.includes("REWARD_OR_PLUS_REQUIRED") || msg.includes("Reward Pass")) {
+        setPendingBoost({ target_type, target_id, name });
+        setRewardReason(
+          `Featuring "${name}" pins it to the top of Discover for 24 hours. Use Fablecast Plus or watch a quick 15s clip to earn 1 Reward Pass:`
+        );
+        setRewardOpen(true);
+      } else {
+        setBoostMsg(msg);
+      }
     }
   };
 
@@ -379,6 +400,18 @@ export function MyLibraryPage() {
           </div>
         )}
       </section>
+
+      <RewardUnlockModal
+        open={rewardOpen}
+        title="Unlock 24h Featured Boost"
+        reason={rewardReason}
+        onClose={() => setRewardOpen(false)}
+        onUnlocked={() => {
+          if (pendingBoost) {
+            void handleBoost(pendingBoost.target_type, pendingBoost.target_id, pendingBoost.name);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -81,7 +81,6 @@ async def boost_creation(
     db: AsyncSession = Depends(get_db),
 ):
     """Features a creator's Character Bot or Story at the top of Discover for 24h."""
-    settings = get_settings()
     if payload.target_type == "character":
         obj = (
             await db.execute(
@@ -107,12 +106,15 @@ async def boost_creation(
             detail="Creation not found or you are not the creator.",
         )
 
-    # In production with demo billing disabled, require a Reward Pass or payment verification
-    if not settings.allow_demo_billing and current_user.plan_tier != "plus":
+    # Option B: Included on Fablecast Plus, or spend 1 Reward Pass (earned via 15s opt-in clip)
+    if (current_user.plan_tier or "free") != "plus":
         if (current_user.reward_credits or 0) < 1:
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
-                detail="Complete checkout or earn a Reward Pass to boost this creation.",
+                detail=(
+                    "REWARD_OR_PLUS_REQUIRED: Featuring your creation at the top of Discover "
+                    "for 24 hours requires Fablecast Plus or 1 Reward Pass."
+                ),
             )
         current_user.reward_credits -= 1
 
