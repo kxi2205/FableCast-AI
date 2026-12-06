@@ -50,6 +50,45 @@ const MODE_OPTIONS: { id: NarrativeMode; label: string; hint: string }[] = [
   },
 ];
 
+function renderBoldInline(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-zinc-100">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+function renderMemoryContent(content: string) {
+  const lines = content
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  return (
+    <div className="mt-2 space-y-1.5 leading-relaxed text-zinc-300">
+      {lines.map((line, idx) => {
+        const isBullet = /^[-*•]\s+/.test(line);
+        const cleaned = isBullet ? line.replace(/^[-*•]\s+/, "") : line;
+        if (isBullet) {
+          return (
+            <div key={idx} className="flex items-start gap-2">
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-violet-400/80" />
+              <span>{renderBoldInline(cleaned)}</span>
+            </div>
+          );
+        }
+        return <p key={idx}>{renderBoldInline(cleaned)}</p>;
+      })}
+    </div>
+  );
+}
+
 export function ChatPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const { user } = useAuth();
@@ -818,10 +857,15 @@ export function ChatPage() {
             </button>
           </div>
           <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-zinc-400">
-            {memoryOverview?.rolling_summary ||
-              (isStory
+            {memoryOverview?.rolling_summary
+              ? memoryOverview.rolling_summary
+                  .replace(/\*\*/g, "")
+                  .replace(/^\s*[-*•]\s*/gm, "")
+                  .replace(/\s+/g, " ")
+                  .trim()
+              : isStory
                 ? `${memoryOverview?.story_chunks_count ?? 0} story passages & ${memoryOverview?.character_chunks_count ?? 0} cast lore notes active.`
-                : `${memoryOverview?.character_chunks_count ?? 0} character lore notes active for continuity.`)}
+                : `${memoryOverview?.character_chunks_count ?? 0} character lore notes active for continuity.`}
           </p>
         </div>
       </aside>
@@ -1013,15 +1057,27 @@ export function ChatPage() {
 
       {/* Storyline Memory & Continuity Drawer */}
       {memoryOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm">
-          <div className="flex h-full w-full max-w-md flex-col border-l border-violet-500/25 bg-[#111428] shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm"
+          onClick={() => setMemoryOpen(false)}
+        >
+          <div
+            className="flex h-full w-full max-w-md flex-col border-l border-violet-500/25 bg-[#111428] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-violet-500/15 px-5 py-4">
               <div className="flex items-center gap-2">
                 <Brain className="h-5 w-5 text-violet-300" />
                 <div>
-                  <h2 className="text-sm font-extrabold text-white">Storyline Memory</h2>
+                  <h2 className="flex items-center text-sm font-extrabold text-white">
+                    Storyline Memory
+                    <InfoTooltip
+                      align="right"
+                      text="Long-term memory for this chat. Characters automatically read these lore notes, pinned facts, and recaps before replying so they stay consistent."
+                    />
+                  </h2>
                   <p className="text-[11px] text-zinc-400">
-                    Keeps plot continuity, book passages &amp; pinned canon consistent.
+                    Keeps plot continuity, lore &amp; pinned facts consistent.
                   </p>
                 </div>
               </div>
@@ -1040,19 +1096,37 @@ export function ChatPage() {
                   <p className="text-base font-extrabold text-amber-300">
                     {memoryOverview?.story_chunks_count ?? 0}
                   </p>
-                  <p className="text-[10px] text-zinc-400">Story Passages</p>
+                  <p className="mt-0.5 flex items-center justify-center text-[10px] text-zinc-400">
+                    Story Passages
+                    <InfoTooltip
+                      align="left"
+                      text="Chapters or book passages active during Story Playthroughs. This stays 0 in regular 1-on-1 character chats."
+                    />
+                  </p>
                 </div>
                 <div className="rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-2.5">
                   <p className="text-base font-extrabold text-violet-300">
                     {memoryOverview?.character_chunks_count ?? 0}
                   </p>
-                  <p className="text-[10px] text-zinc-400">Cast Lore</p>
+                  <p className="mt-0.5 flex items-center justify-center text-[10px] text-zinc-400">
+                    Cast Lore
+                    <InfoTooltip
+                      align="right"
+                      text="Built-in backstory and lorebook entries from the character(s) in this scene that are recalled automatically when relevant."
+                    />
+                  </p>
                 </div>
                 <div className="rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-2.5">
                   <p className="text-base font-extrabold text-emerald-300">
                     {memoryOverview?.session_memories.length ?? 0}
                   </p>
-                  <p className="text-[10px] text-zinc-400">Saved Recaps</p>
+                  <p className="mt-0.5 flex items-center justify-center text-[10px] text-zinc-400">
+                    Saved Recaps
+                    <InfoTooltip
+                      align="right"
+                      text="Total pinned facts and scene summaries currently saved for this specific chat."
+                    />
+                  </p>
                 </div>
               </div>
 
@@ -1065,7 +1139,7 @@ export function ChatPage() {
                   Pin a Canon Memory
                   <InfoTooltip
                     align="right"
-                    text="Add any detail you never want the character to forget—like a secret item, promise, injury, or plot twist—and click Pin Memory."
+                    text="Type any detail you never want the character to forget—like a secret item, promise, injury, or plot twist—then click Pin Memory."
                   />
                 </p>
                 <input
@@ -1082,19 +1156,11 @@ export function ChatPage() {
                   placeholder="Important plot fact or promise the AI should always remember..."
                   className="w-full rounded-lg border border-white/10 bg-[#14172e] px-3 py-2 text-xs text-white outline-none"
                 />
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    disabled={memoryBusy}
-                    onClick={handleConsolidateMemory}
-                    className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/10 disabled:opacity-50"
-                  >
-                    Summarize Recent Scene
-                  </button>
+                <div className="flex items-center justify-end">
                   <button
                     type="submit"
                     disabled={memoryBusy || !pinContent.trim()}
-                    className="cosmic-glow-btn rounded-lg px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                    className="cosmic-glow-btn rounded-lg px-3.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
                   >
                     Pin Memory
                   </button>
@@ -1102,12 +1168,32 @@ export function ChatPage() {
               </form>
 
               <div className="space-y-2.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  Active Continuity Memories
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center text-xs font-bold uppercase tracking-wider text-zinc-400">
+                    Active Memories
+                    <InfoTooltip
+                      align="left"
+                      text="Everything currently saved in this chat's memory. Characters read these before replying—click the trash icon on any card to make them forget it."
+                    />
+                  </p>
+                  <div className="inline-flex items-center">
+                    <button
+                      type="button"
+                      disabled={memoryBusy}
+                      onClick={handleConsolidateMemory}
+                      className="rounded-lg border border-violet-400/25 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-violet-400/50 hover:bg-white/10 disabled:opacity-50"
+                    >
+                      {memoryBusy ? "Summarizing..." : "Summarize Scene"}
+                    </button>
+                    <InfoTooltip
+                      align="right"
+                      text="Automatically reads your recent messages and saves a short recap below so the AI remembers what happened (also runs on its own every 8 messages)."
+                    />
+                  </div>
+                </div>
                 {!memoryOverview || memoryOverview.session_memories.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-white/10 p-4 text-center text-xs text-zinc-500">
-                    Memories auto-consolidate every 8 messages, or you can pin key plot facts above.
+                    Memories auto-save every 8 messages, or click Summarize Scene / pin a fact above.
                   </p>
                 ) : (
                   memoryOverview.session_memories.map((m) => (
@@ -1125,14 +1211,13 @@ export function ChatPage() {
                         <button
                           type="button"
                           onClick={() => handleDeleteMemory(m.id)}
+                          title="Remove from memory"
                           className="text-zinc-500 hover:text-rose-300"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-zinc-300">
-                        {m.content}
-                      </p>
+                      {renderMemoryContent(m.content)}
                     </div>
                   ))
                 )}
