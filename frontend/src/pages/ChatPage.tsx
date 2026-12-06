@@ -462,20 +462,22 @@ export function ChatPage() {
               <SlidersHorizontal className="h-4 w-4 text-violet-300" />
             </button>
 
-            <div className="inline-flex items-center">
+            <div className="inline-flex items-center rounded-xl border border-violet-400/25 bg-[#191d3a] text-xs font-semibold text-violet-100 transition hover:border-violet-400/60">
               <button
                 type="button"
                 onClick={() => setMemoryOpen(true)}
                 title="Storyline Memory"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#191d3a] p-2 text-xs font-semibold text-violet-100 hover:border-violet-400/60 sm:px-3 sm:py-1.5"
+                className="inline-flex items-center gap-1.5 py-2 pl-2.5 pr-0.5 sm:py-1.5 sm:pl-3 sm:pr-0.5"
               >
                 <Brain className="h-4 w-4 text-violet-300 sm:h-3.5 sm:w-3.5" />
                 <span className="hidden sm:inline">Memory</span>
               </button>
-              <InfoTooltip
-                align="right"
-                text="Open Storyline Memory to view what the AI remembers in this chat, pin important facts or promises, and save scene recaps so continuity never breaks."
-              />
+              <span className="inline-flex items-center pr-2 sm:pr-2.5">
+                <InfoTooltip
+                  align="right"
+                  text="Open Storyline Memory to view what the AI remembers in this chat, pin important facts or promises, and save scene recaps so continuity never breaks."
+                />
+              </span>
             </div>
 
             <button
