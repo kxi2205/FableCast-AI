@@ -21,6 +21,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ChatBubble } from "../components/ChatBubble";
+import { InfoTooltip } from "../components/InfoTooltip";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
 import type {
@@ -422,15 +423,21 @@ export function ChatPage() {
               <SlidersHorizontal className="h-4 w-4 text-violet-300" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => setMemoryOpen(true)}
-              title="Storyline Memory"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#191d3a] p-2 text-xs font-semibold text-violet-100 hover:border-violet-400/60 sm:px-3 sm:py-1.5"
-            >
-              <Brain className="h-4 w-4 text-violet-300 sm:h-3.5 sm:w-3.5" />
-              <span className="hidden sm:inline">Memory</span>
-            </button>
+            <div className="inline-flex items-center">
+              <button
+                type="button"
+                onClick={() => setMemoryOpen(true)}
+                title="Storyline Memory"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#191d3a] p-2 text-xs font-semibold text-violet-100 hover:border-violet-400/60 sm:px-3 sm:py-1.5"
+              >
+                <Brain className="h-4 w-4 text-violet-300 sm:h-3.5 sm:w-3.5" />
+                <span className="hidden sm:inline">Memory</span>
+              </button>
+              <InfoTooltip
+                align="right"
+                text="Open Storyline Memory to view what the AI remembers in this chat, pin important facts or promises, and save scene recaps so continuity never breaks."
+              />
+            </div>
 
             <button
               type="button"
@@ -744,8 +751,12 @@ export function ChatPage() {
 
         {/* Narrative Control Mode */}
         <div className="shrink-0">
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+          <p className="mb-1.5 flex items-center text-[10px] font-bold uppercase tracking-wider text-zinc-400">
             Narrative Mode
+            <InfoTooltip
+              align="right"
+              text="Controls how scenes play out: Split Scene separates dialogue & scene actions, User-Led Plot lets you steer plot events while the character only reacts, and Classic RP combines *actions* and speech in one bubble."
+            />
           </p>
           <div className="space-y-1">
             {MODE_OPTIONS.map((m) => (
@@ -790,9 +801,13 @@ export function ChatPage() {
         {/* Scene Memory Live Preview Card */}
         <div className="shrink-0 rounded-2xl border border-violet-400/25 bg-[#0e1022] px-3 py-2.5">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-200">
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-violet-200">
               <Brain className="h-3.5 w-3.5" />
               Scene Memory
+              <InfoTooltip
+                align="right"
+                text="Shows the live lore, story passages, and pinned notes keeping this conversation consistent. Click Manage to pin new canon facts or summarize the scene."
+              />
             </span>
             <button
               type="button"
@@ -833,8 +848,12 @@ export function ChatPage() {
             </div>
 
             <div>
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+              <p className="mb-2 flex items-center text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                 Narrative Mode
+                <InfoTooltip
+                  align="right"
+                  text="Controls how scenes play out: Split Scene separates dialogue & scene actions, User-Led Plot lets you steer plot events while the character only reacts, and Classic RP combines *actions* and speech in one bubble."
+                />
               </p>
               <div className="space-y-1.5">
                 {MODE_OPTIONS.map((m) => (
@@ -1044,6 +1063,10 @@ export function ChatPage() {
                 <p className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
                   <Pin className="h-3.5 w-3.5 text-amber-300" />
                   Pin a Canon Memory
+                  <InfoTooltip
+                    align="right"
+                    text="Add any detail you never want the character to forget—like a secret item, promise, injury, or plot twist—and click Pin Memory."
+                  />
                 </p>
                 <input
                   value={pinTitle}
