@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -30,6 +30,7 @@ from app.schemas.chat import (
     SendMessageResponse,
     SessionMemoryOverview,
     StoryPlaythroughCreate,
+    SwitchVariantRequest,
 )
 from app.services.llm_router import generate_character_reply
 from app.services.prompt_builder import (
@@ -49,6 +50,25 @@ from app.services.story_engine import (
 )
 
 router = APIRouter(prefix="/api/chats", tags=["chats"])
+
+FREE_RETRY_LIMIT = 20
+
+
+def _active_messages(messages: list[Message]) -> list[Message]:
+    return [m for m in messages if m.is_active is not False]
+
+
+def _last_turn_variant_meta(messages: list[Message]) -> tuple[Optional[str], int, int]:
+    active = _active_messages(messages)
+    if not active or not any(m.sender_type == "user" for m in active):
+        return None, 0, 1
+    if active[-1].sender_type == "user":
+        return None, 0, 1
+    target_group = active[-1].turn_group_id
+    group_all = [m for m in messages if m.turn_group_id == target_group]
+    variant_indices = sorted({m.variant_index or 0 for m in group_all})
+    active_idx = active[-1].variant_index or 0
+    return target_group, active_idx, max(1, len(variant_indices))
 
 
 async def _resolve_persona(
@@ -80,9 +100,10 @@ async def _load_bots_for_cast(
 
 
 def _serialize_summary(session: ChatSession) -> ChatSessionSummary:
+    active_msgs = _active_messages(list(session.messages or []))
     last_preview = ""
-    if session.messages:
-        last_preview = session.messages[-1].content[:120]
+    if active_msgs:
+        last_preview = active_msgs[-1].content[:120]
 
     story_summary = None
     if session.story:
@@ -352,6 +373,7 @@ async def get_chat(
             selectinload(ChatSession.messages),
         )
         .where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+        .execution_options(populate_existing=True)
     )
     session = result.scalar_one_or_none()
     if not session:
@@ -386,11 +408,18 @@ async def get_chat(
 
     summary = _serialize_summary(session).model_dump()
     settings = get_settings()
+    all_msgs = list(session.messages or [])
+    active_msgs = _active_messages(all_msgs)
+    last_group_id, last_var_idx, last_var_count = _last_turn_variant_meta(all_msgs)
     return ChatSessionDetail(
         **summary,
-        messages=[MessageOut.model_validate(m) for m in session.messages],
+        messages=[MessageOut.model_validate(m) for m in active_msgs],
         active_cast=active_cast_out,
         active_provider=settings.active_llm_provider,
+        last_turn_group_id=last_group_id,
+        last_turn_variant_index=last_var_idx,
+        last_turn_variant_count=last_var_count,
+        free_retry_limit=FREE_RETRY_LIMIT,
     )
 
 
@@ -446,6 +475,7 @@ async def send_message(
             selectinload(ChatSession.messages),
         )
         .where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+        .execution_options(populate_existing=True)
     )
     session = result.scalar_one_or_none()
     if not session:
@@ -467,7 +497,7 @@ async def send_message(
     db.add(user_msg)
     await db.flush()
 
-    all_messages = list(session.messages) + [user_msg]
+    all_messages = _active_messages(list(session.messages)) + [user_msg]
     reply_turn_id = str(uuid.uuid4())
     assistant_msgs: list[Message] = []
 
@@ -603,27 +633,47 @@ async def regenerate_last_turn(
             selectinload(ChatSession.messages),
         )
         .where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+        .execution_options(populate_existing=True)
     )
     session = result.scalar_one_or_none()
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
 
-    messages = list(session.messages)
-    if not any(m.sender_type == "user" for m in messages):
+    all_messages = list(session.messages)
+    active_messages = _active_messages(all_messages)
+    if not any(m.sender_type == "user" for m in active_messages):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Send a message first before regenerating a reply.",
         )
 
-    last_msg = messages[-1]
+    last_msg = active_messages[-1]
     if last_msg.sender_type != "user":
         target_group = last_msg.turn_group_id
-        await db.execute(
-            delete(Message).where(
-                Message.session_id == session.id, Message.turn_group_id == target_group
+        group_msgs = [m for m in all_messages if m.turn_group_id == target_group]
+        existing_variants = sorted({m.variant_index or 0 for m in group_msgs})
+        retries_used = max(0, len(existing_variants) - 1)
+        if (current_user.plan_tier or "free") != "plus" and retries_used >= FREE_RETRY_LIMIT:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=(
+                    f"Free plan includes up to {FREE_RETRY_LIMIT} retries per response. "
+                    "Upgrade to Fablecast Plus for unlimited retries."
+                ),
             )
+
+        await db.execute(
+            update(Message)
+            .where(Message.session_id == session.id, Message.turn_group_id == target_group)
+            .values(is_active=False)
         )
-        messages = [m for m in messages if m.turn_group_id != target_group]
+        reply_turn_id = target_group
+        next_variant_index = (max(existing_variants) + 1) if existing_variants else 1
+        messages = [m for m in active_messages if m.turn_group_id != target_group]
+    else:
+        reply_turn_id = str(uuid.uuid4())
+        next_variant_index = 0
+        messages = active_messages
 
     last_user = next((m for m in reversed(messages) if m.sender_type == "user"), None)
     if not last_user:
@@ -631,7 +681,6 @@ async def regenerate_last_turn(
 
     persona = await _resolve_persona(db, current_user, session.user_persona_id)
     user_name = persona.name if persona else current_user.display_name
-    reply_turn_id = str(uuid.uuid4())
     new_msgs: list[Message] = []
 
     if session.mode == "story_playthrough" and session.story:
@@ -658,6 +707,8 @@ async def regenerate_last_turn(
                 session_id=session.id,
                 turn_group_id=reply_turn_id,
                 sequence_index=idx,
+                variant_index=next_variant_index,
+                is_active=True,
                 sender_type=block.sender_type,
                 message_type=block.message_type,
                 speaker_name=block.speaker_name,
@@ -691,6 +742,8 @@ async def regenerate_last_turn(
                 session_id=session.id,
                 turn_group_id=reply_turn_id,
                 sequence_index=idx,
+                variant_index=next_variant_index,
+                is_active=True,
                 sender_type=block.sender_type,
                 message_type=block.message_type,
                 speaker_name=block.speaker_name,
@@ -708,6 +761,55 @@ async def regenerate_last_turn(
         await db.refresh(m)
 
     return [MessageOut.model_validate(m) for m in new_msgs]
+
+
+@router.patch("/{session_id}/turns/{turn_group_id}/variant", response_model=ChatSessionDetail)
+async def switch_turn_variant(
+    session_id: str,
+    turn_group_id: str,
+    payload: SwitchVariantRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    sess_res = await db.execute(
+        select(ChatSession).where(
+            ChatSession.id == session_id, ChatSession.user_id == current_user.id
+        )
+    )
+    session = sess_res.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    exists_res = await db.execute(
+        select(Message.id).where(
+            Message.session_id == session_id,
+            Message.turn_group_id == turn_group_id,
+            Message.variant_index == payload.variant_index,
+        ).limit(1)
+    )
+    if not exists_res.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Response variant not found.",
+        )
+
+    await db.execute(
+        update(Message)
+        .where(Message.session_id == session_id, Message.turn_group_id == turn_group_id)
+        .values(is_active=False)
+    )
+    await db.execute(
+        update(Message)
+        .where(
+            Message.session_id == session_id,
+            Message.turn_group_id == turn_group_id,
+            Message.variant_index == payload.variant_index,
+        )
+        .values(is_active=True)
+    )
+    session.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    return await get_chat(session_id, current_user=current_user, db=db)
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)

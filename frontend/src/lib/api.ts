@@ -167,6 +167,11 @@ export const api = {
     }),
   regenerateTurn: (sessionId: string) =>
     request<ChatMessage[]>(`/api/chats/${sessionId}/regenerate`, { method: "POST" }),
+  switchTurnVariant: (sessionId: string, turnGroupId: string, variantIndex: number) =>
+    request<ChatSessionDetail>(`/api/chats/${sessionId}/turns/${turnGroupId}/variant`, {
+      method: "PATCH",
+      body: JSON.stringify({ variant_index: variantIndex }),
+    }),
   deleteChat: (sessionId: string) => request<void>(`/api/chats/${sessionId}`, { method: "DELETE" }),
 
   // RAG Memory Drawer

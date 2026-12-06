@@ -34,11 +34,16 @@ class SendMessageRequest(BaseModel):
     message_type: Literal["speech", "narration", "classic_rp"] = "classic_rp"
 
 
+class SwitchVariantRequest(BaseModel):
+    variant_index: int = Field(..., ge=0)
+
+
 class MessageOut(BaseModel):
     id: str
     session_id: str
     turn_group_id: str
     sequence_index: int
+    variant_index: int = 0
     sender_type: str
     message_type: str
     speaker_name: str
@@ -109,6 +114,10 @@ class ChatSessionDetail(ChatSessionSummary):
     messages: list[MessageOut] = Field(default_factory=list)
     active_cast: list[ActiveCastMemberOut] = Field(default_factory=list)
     active_provider: str = "demo"
+    last_turn_group_id: Optional[str] = None
+    last_turn_variant_index: int = 0
+    last_turn_variant_count: int = 1
+    free_retry_limit: int = 20
 
 
 class SendMessageResponse(BaseModel):

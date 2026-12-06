@@ -539,3 +539,77 @@ async def test_monetization_reward_pass_boost_and_plus_tier(client: AsyncClient)
     plus = await client.post("/api/monetization/toggle-plus-demo", headers=headers)
     assert plus.status_code == 200
     assert plus.json()["plan_tier"] == "plus"
+
+
+async def test_retry_variants_navigation_and_free_limit(client: AsyncClient):
+    # Register a fresh Free user so plan_tier is strictly "free"
+    reg = await client.post(
+        "/api/auth/signup",
+        json={
+            "username": "retry_tester",
+            "email": "retry@fablecast.dev",
+            "password": "supersecretpassword",
+            "display_name": "Retry Tester",
+        },
+    )
+    assert reg.status_code == 201
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    bots = (await client.get("/api/characters/discover")).json()
+    bot_id = bots[0]["id"]
+
+    chat = (
+        await client.post(
+            "/api/chats",
+            headers=headers,
+            json={"character_id": bot_id, "narrative_mode": "classic_rp"},
+        )
+    ).json()
+    sid = chat["id"]
+
+    sent = await client.post(
+        f"/api/chats/{sid}/messages",
+        headers=headers,
+        json={"content": "Tell me your secret.", "message_type": "classic_rp"},
+    )
+    assert sent.status_code == 200
+    original_content = sent.json()["assistant_messages"][0]["content"]
+
+    # Retry once -> variant_count becomes 2, active variant is index 1
+    r1 = await client.post(f"/api/chats/{sid}/regenerate", headers=headers)
+    assert r1.status_code == 200
+    detail1 = (await client.get(f"/api/chats/{sid}", headers=headers)).json()
+    assert detail1["last_turn_variant_count"] == 2
+    assert detail1["last_turn_variant_index"] == 1
+    turn_group_id = detail1["last_turn_group_id"]
+    assert turn_group_id
+
+    # Switch back to previous response (variant 0) -> restores exact original content
+    sw = await client.patch(
+        f"/api/chats/{sid}/turns/{turn_group_id}/variant",
+        headers=headers,
+        json={"variant_index": 0},
+    )
+    assert sw.status_code == 200
+    sw_data = sw.json()
+    assert sw_data["last_turn_variant_index"] == 0
+    assert sw_data["last_turn_variant_count"] == 2
+    assert sw_data["messages"][-1]["content"] == original_content
+
+    # Exhaust remaining 19 free retries (total 20 retries = 21 variants)
+    for _ in range(19):
+        res = await client.post(f"/api/chats/{sid}/regenerate", headers=headers)
+        assert res.status_code == 200
+
+    # 21st retry on Free plan -> 402 Payment Required
+    blocked = await client.post(f"/api/chats/{sid}/regenerate", headers=headers)
+    assert blocked.status_code == 402
+    assert "20 retries" in blocked.json()["detail"]
+
+    # Upgrade to Fablecast Plus -> retry #21 succeeds!
+    plus = await client.post("/api/monetization/toggle-plus-demo", headers=headers)
+    assert plus.status_code == 200
+    unblocked = await client.post(f"/api/chats/{sid}/regenerate", headers=headers)
+    assert unblocked.status_code == 200
+    final_detail = (await client.get(f"/api/chats/{sid}", headers=headers)).json()
+    assert final_detail["last_turn_variant_count"] == 22

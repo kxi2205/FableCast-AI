@@ -1,4 +1,4 @@
-import { Clapperboard, Feather } from "lucide-react";
+import { Feather } from "lucide-react";
 import type { ChatMessage } from "../types";
 
 interface ChatBubbleProps {
@@ -49,18 +49,14 @@ export function ChatBubble({
   roleBadge,
   colorIndex = 0,
 }: ChatBubbleProps) {
-  // 1. Narrator / Plot & Action Continuation Bubble
+  // 1. Narrator / Scene Continuation Box (full-width editorial card, no meta label)
   if (
     message.sender_type === "narrator" ||
     (message.sender_type !== "user" && message.message_type === "narration")
   ) {
     return (
-      <div className="my-2 flex justify-center">
-        <div className="w-full max-w-2xl rounded-2xl border border-amber-300/25 bg-gradient-to-r from-amber-500/[0.08] via-[#151830]/95 to-violet-500/[0.08] px-5 py-3.5 shadow-md backdrop-blur-md">
-          <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-amber-300/90">
-            <Clapperboard className="h-3 w-3" />
-            Plot &amp; Scene Action
-          </div>
+      <div className="my-2 w-full">
+        <div className="w-full rounded-2xl border border-amber-300/25 bg-gradient-to-r from-amber-500/[0.08] via-[#151830]/95 to-violet-500/[0.08] px-5 py-3.5 shadow-md backdrop-blur-md">
           <p className="font-editorial text-[15.5px] italic leading-relaxed text-zinc-100/95">
             {message.content}
           </p>

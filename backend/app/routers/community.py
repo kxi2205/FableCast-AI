@@ -118,7 +118,7 @@ async def _serialize_playthrough_card(
             else None
         ),
         cast_credits=credits,
-        message_count=len(session.messages or []),
+        message_count=len([m for m in (session.messages or []) if m.is_active is not False]),
         view_count=session.view_count or 0,
         like_count=session.like_count or 0,
     )
@@ -253,9 +253,10 @@ async def get_published_playthrough(
     await db.commit()
 
     card = await _serialize_playthrough_card(db, session)
+    active_msgs = [m for m in (session.messages or []) if m.is_active is not False]
     return PublishedPlaythroughDetail(
         **card.model_dump(),
-        messages=[MessageOut.model_validate(m) for m in session.messages],
+        messages=[MessageOut.model_validate(m) for m in active_msgs],
     )
 
 

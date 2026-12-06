@@ -61,6 +61,8 @@ async def init_db() -> None:
                 ("chat_sessions", "view_count", "INTEGER DEFAULT 0"),
                 ("chat_sessions", "like_count", "INTEGER DEFAULT 0"),
                 ("messages", "role_id", "VARCHAR(36)"),
+                ("messages", "variant_index", "INTEGER DEFAULT 0"),
+                ("messages", "is_active", "BOOLEAN DEFAULT 1"),
             ]:
                 cols = await conn.execute(text(f"PRAGMA table_info({table})"))
                 existing = {row[1] for row in cols.fetchall()}

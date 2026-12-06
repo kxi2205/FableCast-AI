@@ -2,7 +2,10 @@ import {
   ArrowLeft,
   Brain,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clapperboard,
+  Crown,
   ExternalLink,
   Feather,
   Globe,
@@ -60,6 +63,8 @@ export function ChatPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
+  const [switchingVariant, setSwitchingVariant] = useState(false);
+  const [retryLimitHit, setRetryLimitHit] = useState(false);
   const [providerUsed, setProviderUsed] = useState("");
   const [error, setError] = useState("");
 
@@ -171,6 +176,7 @@ export function ChatPage() {
         message_type: resolvedMsgType,
       });
       setProviderUsed(res.provider_used);
+      setRetryLimitHit(false);
       setSession((prev) =>
         prev
           ? {
@@ -180,6 +186,9 @@ export function ChatPage() {
                 res.user_message,
                 ...res.assistant_messages,
               ],
+              last_turn_group_id: res.assistant_messages[0]?.turn_group_id ?? null,
+              last_turn_variant_index: 0,
+              last_turn_variant_count: 1,
             }
           : prev
       );
@@ -233,16 +242,48 @@ export function ChatPage() {
   };
 
   const handleRegenerate = async () => {
-    if (!session || regenerating || sending) return;
+    if (!session || regenerating || sending || switchingVariant) return;
+    const isPlus = user?.plan_tier === "plus";
+    const freeLimit = session.free_retry_limit ?? 20;
+    const retriesUsed = Math.max(0, (session.last_turn_variant_count ?? 1) - 1);
+    if (!isPlus && retriesUsed >= freeLimit) {
+      setRetryLimitHit(true);
+      return;
+    }
+
     setRegenerating(true);
     setError("");
+    setRetryLimitHit(false);
     try {
       await api.regenerateTurn(session.id);
       setSession(await api.getChat(session.id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not retry response.");
+      const msg = err instanceof Error ? err.message : "Could not retry response.";
+      if (msg.toLowerCase().includes("plus") || msg.toLowerCase().includes("retries")) {
+        setRetryLimitHit(true);
+      } else {
+        setError(msg);
+      }
     } finally {
       setRegenerating(false);
+    }
+  };
+
+  const handleSwitchVariant = async (nextIdx: number) => {
+    if (!session || !session.last_turn_group_id || switchingVariant || regenerating || sending) {
+      return;
+    }
+    const count = session.last_turn_variant_count ?? 1;
+    if (nextIdx < 0 || nextIdx >= count) return;
+    setSwitchingVariant(true);
+    setError("");
+    try {
+      const updated = await api.switchTurnVariant(session.id, session.last_turn_group_id, nextIdx);
+      setSession(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not switch response.");
+    } finally {
+      setSwitchingVariant(false);
     }
   };
 
@@ -305,6 +346,12 @@ export function ChatPage() {
   const activePersonaObj = personas.find((p) => p.id === session.user_persona_id);
   const activeUserAvatar = activePersonaObj?.avatar_url || user?.avatar_url || undefined;
   const hasUserMessages = session.messages.some((m) => m.sender_type === "user");
+  const isPlusUser = user?.plan_tier === "plus";
+  const variantCount = session.last_turn_variant_count ?? 1;
+  const activeVariantIdx = session.last_turn_variant_index ?? 0;
+  const freeRetryLimit = session.free_retry_limit ?? 20;
+  const retriesUsed = Math.max(0, variantCount - 1);
+  const atFreeRetryCap = !isPlusUser && retriesUsed >= freeRetryLimit;
 
   const resolveMessageActor = (msg: ChatMessage) => {
     if (!isStory) return { avatar: defaultAvatar, roleBadge: undefined, colorIndex: 0 };
@@ -455,6 +502,35 @@ export function ChatPage() {
             </div>
           )}
 
+          {retryLimitHit && (
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2.5 text-xs text-amber-100">
+              <div className="flex items-center gap-2">
+                <Crown className="h-4 w-4 shrink-0 text-amber-300" />
+                <span>
+                  Free plan includes up to <strong>{freeRetryLimit} retries</strong> per response.
+                  You can still browse all previous versions, or upgrade to{" "}
+                  <strong>Fablecast Plus</strong> for unlimited retries.
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/plus"
+                  className="rounded-lg bg-amber-400 px-3 py-1 text-[11px] font-bold text-zinc-950 hover:bg-amber-300"
+                >
+                  Upgrade to Plus →
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setRetryLimitHit(false)}
+                  className="rounded p-1 text-amber-200/70 hover:text-white"
+                  aria-label="Dismiss"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             {session.narrative_mode !== "classic_rp" ? (
               <div className="inline-flex items-center gap-1 rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-0.5 text-[11px]">
@@ -491,15 +567,63 @@ export function ChatPage() {
             )}
 
             {hasUserMessages && (
-              <button
-                type="button"
-                onClick={handleRegenerate}
-                disabled={regenerating || sending}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#191d3a] px-3 py-1 text-[11px] font-semibold text-violet-200 transition hover:border-violet-400/60 disabled:opacity-50"
-              >
-                <RefreshCw className={`h-3 w-3 ${regenerating ? "animate-spin" : ""}`} />
-                Retry Response
-              </button>
+              <div className="flex items-center gap-2">
+                {session.last_turn_group_id && variantCount > 1 && (
+                  <div className="inline-flex items-center gap-1 rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-1.5 py-0.5 text-[11px] font-semibold text-zinc-200">
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchVariant(activeVariantIdx - 1)}
+                      disabled={activeVariantIdx <= 0 || switchingVariant || regenerating || sending}
+                      title="Previous response"
+                      className="rounded-lg p-1 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="min-w-[3.2rem] text-center tabular-nums text-violet-200">
+                      {activeVariantIdx + 1} / {variantCount}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchVariant(activeVariantIdx + 1)}
+                      disabled={
+                        activeVariantIdx >= variantCount - 1 ||
+                        switchingVariant ||
+                        regenerating ||
+                        sending
+                      }
+                      title="Next response"
+                      className="rounded-lg p-1 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
+                    >
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {atFreeRetryCap ? (
+                  <Link
+                    to="/plus"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-1 text-[11px] font-bold text-amber-200 transition hover:bg-amber-400/25"
+                  >
+                    <Crown className="h-3 w-3" />
+                    Plus for More Retries ({retriesUsed}/{freeRetryLimit})
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleRegenerate}
+                    disabled={regenerating || sending || switchingVariant}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#191d3a] px-3 py-1 text-[11px] font-semibold text-violet-200 transition hover:border-violet-400/60 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${regenerating ? "animate-spin" : ""}`} />
+                    Retry Response
+                    {!isPlusUser && retriesUsed > 0 && (
+                      <span className="text-[10px] text-zinc-400">
+                        ({retriesUsed}/{freeRetryLimit})
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
             )}
           </div>
 

@@ -109,6 +109,7 @@ export interface ChatMessage {
   session_id: string;
   turn_group_id: string;
   sequence_index: number;
+  variant_index?: number;
   sender_type: "user" | "character" | "narrator" | "system";
   message_type: "speech" | "narration" | "classic_rp" | "system";
   speaker_name: string;
@@ -173,6 +174,10 @@ export interface ChatSessionDetail extends ChatSessionSummary {
   messages: ChatMessage[];
   active_cast: ActiveCastMember[];
   active_provider: string;
+  last_turn_group_id?: string | null;
+  last_turn_variant_index?: number;
+  last_turn_variant_count?: number;
+  free_retry_limit?: number;
 }
 
 export interface SendMessageResponse {

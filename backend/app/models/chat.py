@@ -80,6 +80,8 @@ class Message(Base):
     # Groups multiple bubbles emitted in a single turn (e.g., Speech Bubble -> Plot/Action Bubble)
     turn_group_id: Mapped[str] = mapped_column(String(36), index=True, default=_uuid)
     sequence_index: Mapped[int] = mapped_column(Integer, default=0)
+    variant_index: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     sender_type: Mapped[str] = mapped_column(String(20), nullable=False)  # user | character | narrator | system
     message_type: Mapped[str] = mapped_column(String(20), default="speech")  # speech | narration | classic_rp | system

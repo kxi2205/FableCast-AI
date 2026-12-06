@@ -7,7 +7,7 @@ import { api } from "../lib/api";
 import type { MonetizationConfig } from "../types";
 
 const FREE_PERKS = [
-  "Unlimited 1-on-1 Character Bot chatting forever",
+  "Unlimited 1-on-1 Character Bot chatting forever (up to 20 retries per response)",
   "Create & publish Character Bots + CCv2 Import/Export",
   "Write & publish multi-chapter Stories with Hybrid Cast Detection",
   "Recast up to 2 roles in any story (or watch a 15s clip for 3+ roles)",
@@ -20,7 +20,7 @@ const PLUS_PERKS = [
   "Flagship Storytelling AI Models (richer prose & deeper character nuance)",
   "Unlimited Full-Cast Recasting (swap every role simultaneously)",
   "Unlimited Pinned Canon Memories & deeper story context recall",
-  "Unlimited User Personas & priority speed",
+  "Unlimited Response Retries per turn & priority speed",
   "Pro Creator Badge & Featured Boost perks",
 ];
 
