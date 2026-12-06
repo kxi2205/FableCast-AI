@@ -270,17 +270,47 @@ export function CharacterStudioPage() {
             {/* Panel 1: Identity & Avatar Preview */}
             <div className="cosmic-card space-y-4 rounded-3xl p-6">
               <h2 className="text-sm font-extrabold text-white">Character Identity &amp; Portrait</h2>
-              <div className="flex items-center gap-4">
-                <img
-                  src={
-                    form.avatar_url ||
-                    `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(
-                      form.name || "Fablecast"
-                    )}&backgroundColor=1e1b4b`
-                  }
-                  alt="Preview"
-                  className="h-20 w-20 shrink-0 rounded-2xl border-2 border-violet-400/40 bg-[#0b0d1a] object-cover shadow-lg"
-                />
+              <div className="flex items-start gap-4">
+                <div className="flex shrink-0 flex-col items-center gap-2">
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={handleUploadAvatar}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                    title="Click to upload character photo"
+                    className="group relative h-20 w-20 overflow-hidden rounded-2xl border-2 border-violet-400/40 bg-[#0b0d1a] shadow-lg transition hover:border-violet-400"
+                  >
+                    <img
+                      src={
+                        form.avatar_url ||
+                        `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(
+                          form.name || "Fablecast"
+                        )}&backgroundColor=1e1b4b`
+                      }
+                      alt="Preview"
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition group-hover:opacity-100">
+                      <Upload className="h-4 w-4 text-white" />
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={uploadingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="inline-flex w-20 items-center justify-center gap-1 rounded-lg border border-violet-400/35 bg-violet-500/15 px-2 py-1 text-[10px] font-bold text-violet-200 transition hover:bg-violet-500/25 disabled:opacity-50"
+                  >
+                    <Upload className="h-3 w-3 shrink-0" />
+                    {uploadingAvatar ? "..." : "Upload"}
+                  </button>
+                </div>
+
                 <div className="flex-1 space-y-3">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-zinc-300">
@@ -296,31 +326,13 @@ export function CharacterStudioPage() {
                     />
                   </div>
                   <div>
-                    <div className="mb-1 flex items-center justify-between">
-                      <label className="text-xs font-semibold text-zinc-300">
-                        Avatar / Portrait
-                      </label>
-                      <input
-                        ref={avatarInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif"
-                        onChange={handleUploadAvatar}
-                        className="hidden"
-                      />
-                      <button
-                        type="button"
-                        disabled={uploadingAvatar}
-                        onClick={() => avatarInputRef.current?.click()}
-                        className="inline-flex items-center gap-1 rounded-md border border-violet-400/35 bg-violet-500/15 px-2 py-0.5 text-[10px] font-bold text-violet-200 hover:bg-violet-500/25 disabled:opacity-50"
-                      >
-                        <Upload className="h-3 w-3" />
-                        {uploadingAvatar ? "Uploading..." : "Upload Photo"}
-                      </button>
-                    </div>
+                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                      Avatar Image URL (Optional)
+                    </label>
                     <input
                       value={form.avatar_url}
                       onChange={(e) => updateField("avatar_url", e.target.value)}
-                      placeholder="Upload above or paste image URL..."
+                      placeholder="Or paste an image URL..."
                       className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2 text-xs text-white outline-none focus:border-violet-400"
                     />
                   </div>

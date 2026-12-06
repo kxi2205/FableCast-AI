@@ -81,6 +81,7 @@ async def test_auth_personas_character_studio_and_multimode_chat(client: AsyncCl
             "name": "Lord Cassian",
             "tagline": "Brooding velvet-voiced rival duke.",
             "short_description": "Aristocratic rival with a secret soft spot.",
+            "avatar_url": "/uploads/cassian_portrait.png",
             "greeting": "So you finally showed up, {{user}}.",
             "alternate_greetings": ["Put the dagger away, {{user}}. We have a treaty to sign."],
             "personality_traits": "Witty, guarded, dramatic, secretly honorable",
@@ -109,6 +110,8 @@ async def test_auth_personas_character_studio_and_multimode_chat(client: AsyncCl
         json={"card_json": ccv2, "visibility": "private"},
     )
     assert imported.status_code == 201
+    assert imported.json()["avatar_url"] == "/uploads/cassian_portrait.png"
+    assert imported.json()["backstory"] == "Lost his northern estate during the Winter Rebellion."
     assert imported.json()["name"] == "Lord Cassian"
 
     # 5. Start Split Scene Chat (uses default persona + alternate greeting #1)

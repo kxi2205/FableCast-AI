@@ -230,11 +230,40 @@ async def import_character_card_v2(
                 )
 
     description_text = str(data.get("description", "")).strip()
+    extensions = data.get("extensions") if isinstance(data.get("extensions"), dict) else {}
+    fablecast_ext = extensions.get("fablecast") if isinstance(extensions.get("fablecast"), dict) else {}
+
+    raw_avatar = str(
+        fablecast_ext.get("avatar_url")
+        or data.get("avatar")
+        or data.get("avatar_url")
+        or (raw.get("avatar") if isinstance(raw, dict) else "")
+        or ""
+    ).strip()
+    avatar_url = "" if raw_avatar.lower() in {"none", "null"} else raw_avatar[:500]
+
+    short_desc = (
+        str(fablecast_ext.get("short_description")).strip()
+        if "short_description" in fablecast_ext
+        else description_text
+    )[:1000]
+    appearance = str(fablecast_ext.get("appearance", "")).strip()[:2000]
+    speaking_style = str(fablecast_ext.get("speaking_style", "")).strip()[:2000]
+    backstory = str(fablecast_ext.get("backstory", "")).strip()[:12000]
+    char_def = (
+        str(fablecast_ext.get("character_definition")).strip()
+        if "character_definition" in fablecast_ext
+        else description_text
+    )[:32000]
+    ext_rating = str(fablecast_ext.get("content_rating", "")).strip()
+    content_rating = ext_rating if ext_rating in {"everyone", "teen", "mature"} else "teen"
+
     bot = CharacterBot(
         creator_id=current_user.id,
         name=name[:80],
         tagline=str(data.get("creator_notes", "")).strip()[:120] or f"Imported Character — {name[:60]}",
-        short_description=description_text[:1000],
+        short_description=short_desc,
+        avatar_url=avatar_url,
         greeting=greeting[:4096],
         alternate_greetings=[
             str(g).strip()[:4096]
@@ -242,12 +271,16 @@ async def import_character_card_v2(
             if str(g).strip()
         ][:6],
         personality_traits=str(data.get("personality", "")).strip()[:4000],
+        appearance=appearance,
+        speaking_style=speaking_style,
+        backstory=backstory,
         scenario=str(data.get("scenario", "")).strip()[:4000],
         example_dialogues=str(data.get("mes_example", "")).strip()[:12000],
-        character_definition=description_text[:32000],
+        character_definition=char_def,
         system_rules=str(data.get("system_prompt", "")).strip()[:4000],
         lorebook_entries=lorebook_entries,
         tags=_clean_tags([str(t) for t in (data.get("tags") or [])]),
+        content_rating=content_rating,
         visibility=payload.visibility,
         allow_story_casting=payload.allow_story_casting,
     )
@@ -317,6 +350,7 @@ async def export_character_card_v2(
         "spec_version": "2.0",
         "data": {
             "name": bot.name,
+            "avatar": bot.avatar_url or "",
             "description": combined_desc,
             "personality": bot.personality_traits,
             "scenario": bot.scenario,
@@ -326,6 +360,17 @@ async def export_character_card_v2(
             "system_prompt": bot.system_rules,
             "tags": bot.tags or [],
             "creator_notes": bot.tagline,
+            "extensions": {
+                "fablecast": {
+                    "avatar_url": bot.avatar_url or "",
+                    "short_description": bot.short_description or "",
+                    "appearance": bot.appearance or "",
+                    "speaking_style": bot.speaking_style or "",
+                    "backstory": bot.backstory or "",
+                    "character_definition": bot.character_definition or "",
+                    "content_rating": bot.content_rating or "teen",
+                }
+            },
             "character_book": {
                 "name": f"{bot.name} Lorebook",
                 "entries": [
