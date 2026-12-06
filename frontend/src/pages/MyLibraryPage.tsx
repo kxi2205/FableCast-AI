@@ -309,26 +309,39 @@ export function MyLibraryPage() {
           </div>
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {bots.map((bot) => (
+            {bots.map((bot) => {
+              const avatarSrc =
+                bot.avatar_url ||
+                `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(bot.name)}&backgroundColor=1e1b4b`;
+              return (
               <div
                 key={bot.id}
                 className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#12121c] p-5"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <Link
-                      to={`/characters/${bot.id}`}
-                      className="truncate text-base font-bold text-white hover:text-violet-300"
-                    >
-                      {bot.name}
-                    </Link>
-                    <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-300">
-                      {bot.visibility}
-                    </span>
+                <div className="flex items-start gap-3.5">
+                  <Link to={`/characters/${bot.id}`} className="shrink-0">
+                    <img
+                      src={avatarSrc}
+                      alt={bot.name}
+                      className="h-14 w-14 rounded-xl border border-violet-400/25 bg-zinc-900 object-cover transition hover:border-violet-400/60"
+                    />
+                  </Link>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <Link
+                        to={`/characters/${bot.id}`}
+                        className="truncate text-base font-bold text-white hover:text-violet-300"
+                      >
+                        {bot.name}
+                      </Link>
+                      <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-300">
+                        {bot.visibility}
+                      </span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+                      {bot.tagline || bot.short_description}
+                    </p>
                   </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
-                    {bot.tagline || bot.short_description}
-                  </p>
                 </div>
 
                 <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
@@ -361,7 +374,8 @@ export function MyLibraryPage() {
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
