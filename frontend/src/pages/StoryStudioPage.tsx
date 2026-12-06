@@ -7,17 +7,68 @@ import {
   Save,
   ScanSearch,
   Trash2,
+  Upload,
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CosmicSelect } from "../components/CosmicSelect";
+import { InfoTooltip } from "../components/InfoTooltip";
 import { RichStoryEditor } from "../components/RichStoryEditor";
 import { api } from "../lib/api";
 import type { RoleSlotType, StoryDetail, StoryRole } from "../types";
 
-const GENRES = ["fantasy", "sci-fi", "romance", "mystery", "thriller", "historical", "drama", "anime"];
+const PRESET_STORY_TAGS: { value: string; label: string }[] = [
+  { value: "fantasy", label: "Fantasy" },
+  { value: "sci-fi", label: "Sci-Fi" },
+  { value: "romance", label: "Romance" },
+  { value: "mystery", label: "Mystery" },
+  { value: "thriller", label: "Thriller" },
+  { value: "historical", label: "Historical" },
+  { value: "drama", label: "Drama" },
+  { value: "anime", label: "Anime" },
+  { value: "dark-fantasy", label: "Dark Fantasy" },
+  { value: "urban-fantasy", label: "Urban Fantasy" },
+  { value: "cyberpunk", label: "Cyberpunk" },
+  { value: "enemies-to-lovers", label: "Enemies to Lovers" },
+  { value: "slow-burn", label: "Slow Burn" },
+  { value: "royalty", label: "Royalty" },
+  { value: "supernatural", label: "Supernatural" },
+  { value: "horror", label: "Horror" },
+  { value: "adventure", label: "Adventure" },
+  { value: "comedy", label: "Comedy" },
+  { value: "slice-of-life", label: "Slice of Life" },
+  { value: "dystopian", label: "Dystopian" },
+  { value: "mythology", label: "Mythology" },
+  { value: "noir-crime", label: "Noir / Crime" },
+  { value: "steampunk", label: "Steampunk" },
+  { value: "cozy", label: "Cozy" },
+];
+
+const GENRES = PRESET_STORY_TAGS.map((t) => t.value);
+const MIN_SYNOPSIS_CHARS = 80;
+const MAX_STORY_TAGS = 5;
+
+function normalizeTag(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s/-]+/g, "")
+    .replace(/[\s/]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 28);
+}
+
+function formatTagLabel(tag: string): string {
+  const hit = PRESET_STORY_TAGS.find((t) => t.value === tag);
+  if (hit) return hit.label;
+  return tag
+    .split("-")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
 
 const SLOT_OPTIONS: { value: RoleSlotType; label: string }[] = [
   { value: "male_lead", label: "Male Lead" },
@@ -45,9 +96,14 @@ export function StoryStudioPage() {
 
   // New story creation state (when /stories/new)
   const [newTitle, setNewTitle] = useState("");
-  const [newGenre, setNewGenre] = useState("fantasy");
+  const [newTags, setNewTags] = useState<string[]>(["fantasy"]);
+  const [customTagInput, setCustomTagInput] = useState("");
+  const [newCoverUrl, setNewCoverUrl] = useState("");
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [newSynopsis, setNewSynopsis] = useState("");
+  const [newWorldLore, setNewWorldLore] = useState("");
   const [creating, setCreating] = useState(false);
+  const coverInputRef = useRef<HTMLInputElement>(null);
 
   // Loaded story workspace state
   const [story, setStory] = useState<StoryDetail | null>(null);
@@ -56,6 +112,7 @@ export function StoryStudioPage() {
   const [chapterHtml, setChapterHtml] = useState("<p></p>");
   const [storyTitle, setStoryTitle] = useState("");
   const [storyGenre, setStoryGenre] = useState("fantasy");
+  const [storyTags, setStoryTags] = useState<string[]>([]);
   const [storySynopsis, setStorySynopsis] = useState("");
   const [storyLore, setStoryLore] = useState("");
 
@@ -95,6 +152,7 @@ export function StoryStudioPage() {
         setStory(s);
         setStoryTitle(s.title);
         setStoryGenre(s.genre);
+        setStoryTags(s.tags && s.tags.length > 0 ? s.tags : s.genre ? [s.genre] : []);
         setStorySynopsis(s.synopsis);
         setStoryLore(s.world_lore);
         if (s.chapters.length > 0) {
@@ -107,16 +165,68 @@ export function StoryStudioPage() {
       .finally(() => setLoading(false));
   }, [id]);
 
+  const toggleNewTag = (tagValue: string) => {
+    setError("");
+    setNewTags((prev) => {
+      if (prev.includes(tagValue)) {
+        return prev.filter((t) => t !== tagValue);
+      }
+      if (prev.length >= MAX_STORY_TAGS) return prev;
+      return [...prev, tagValue];
+    });
+  };
+
+  const handleAddCustomTag = () => {
+    const cleaned = normalizeTag(customTagInput);
+    if (!cleaned) return;
+    setError("");
+    setNewTags((prev) => {
+      if (prev.includes(cleaned)) return prev;
+      if (prev.length >= MAX_STORY_TAGS) return prev;
+      return [...prev, cleaned];
+    });
+    setCustomTagInput("");
+  };
+
+  const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingCover(true);
+    setError("");
+    try {
+      const { url } = await api.uploadImage(file);
+      setNewCoverUrl(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload cover image.");
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
   const handleCreateStory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
+    if (newTags.length < 1) {
+      setError("Please select at least 1 genre or tag (up to 5).");
+      return;
+    }
+    if (newSynopsis.trim().length < MIN_SYNOPSIS_CHARS) {
+      setError(
+        `Please write at least ${MIN_SYNOPSIS_CHARS} characters for your synopsis so readers and the AI have a clear story hook.`
+      );
+      return;
+    }
     setCreating(true);
     setError("");
     try {
       const created = await api.createStory({
         title: newTitle.trim(),
-        genre: newGenre,
+        genre: newTags[0],
+        tags: newTags,
+        cover_url: newCoverUrl.trim(),
         synopsis: newSynopsis.trim(),
+        world_lore: newWorldLore.trim(),
       });
       navigate(`/stories/edit/${created.id}`, { replace: true });
     } catch (err) {
@@ -151,6 +261,7 @@ export function StoryStudioPage() {
         api.updateStory(story.id, {
           title: storyTitle.trim() || story.title,
           genre: storyGenre,
+          tags: storyTags.length > 0 ? storyTags : [storyGenre],
           synopsis: storySynopsis,
           world_lore: storyLore,
         }),
@@ -307,68 +418,285 @@ export function StoryStudioPage() {
     }
   };
 
-  // --- Initial Create Screen ---
+  // --- Initial Create Screen (Full-width 2-Column Studio Layout) ---
   if (!id) {
+    const synopsisLen = newSynopsis.trim().length;
+    const synopsisReady = synopsisLen >= MIN_SYNOPSIS_CHARS;
+    const customSelectedTags = newTags.filter(
+      (t) => !PRESET_STORY_TAGS.some((preset) => preset.value === t)
+    );
+
     return (
-      <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-        <div className="rounded-3xl border border-white/10 bg-[#12121c] p-7">
-          <h1 className="text-2xl font-extrabold text-white">Start a New Story</h1>
+      <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
+        <div className="mb-6">
+          <h1 className="text-2xl font-extrabold text-white sm:text-3xl">Start a New Story</h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Write chapters in a real doc editor, track cast roles live in a side panel, and let
+            Write chapters in a rich doc editor, track cast roles live in a side panel, and let
             readers recast any character bot on Fablecast AI into your world.
           </p>
-
-          <form onSubmit={handleCreateStory} className="mt-6 space-y-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                Story Title *
-              </label>
-              <input
-                required
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="e.g., Ashes of the Velvet Throne"
-                className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-300">Genre</label>
-              <CosmicSelect
-                ariaLabel="Genre"
-                value={newGenre}
-                onChange={setNewGenre}
-                options={GENRES.map((g) => ({
-                  value: g,
-                  label: g.charAt(0).toUpperCase() + g.slice(1),
-                }))}
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                Synopsis / Premise
-              </label>
-              <textarea
-                rows={4}
-                value={newSynopsis}
-                onChange={(e) => setNewSynopsis(e.target.value)}
-                placeholder="What is the hook, setting, and central conflict of your story?"
-                className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
-              />
-            </div>
-
-            {error && <p className="text-xs text-rose-300">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={creating}
-              className="w-full rounded-xl bg-violet-600 py-3 text-sm font-bold text-white shadow-lg shadow-violet-600/25 hover:bg-violet-500 disabled:opacity-60"
-            >
-              {creating ? "Opening Story Studio..." : "Create Draft & Open Editor →"}
-            </button>
-          </form>
         </div>
+
+        <form onSubmit={handleCreateStory} className="space-y-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Left Column: Cover, Title, Synopsis & World Lore */}
+            <div className="cosmic-card space-y-5 rounded-3xl p-6 lg:col-span-7">
+              <h2 className="text-sm font-extrabold text-white">Story Identity &amp; Premise</h2>
+
+              {/* Cover Preview + Title Row */}
+              <div className="flex items-start gap-4">
+                <div className="flex shrink-0 flex-col items-center gap-2">
+                  <input
+                    ref={coverInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={handleUploadCover}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingCover}
+                    onClick={() => coverInputRef.current?.click()}
+                    title="Upload story cover image"
+                    className="group relative flex h-24 w-20 items-center justify-center overflow-hidden rounded-2xl border-2 border-violet-400/35 bg-gradient-to-br from-violet-900/40 via-[#12152c] to-amber-900/30 shadow-lg transition hover:border-violet-400"
+                  >
+                    {newCoverUrl ? (
+                      <img
+                        src={newCoverUrl}
+                        alt="Story cover preview"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Clapperboard className="h-7 w-7 text-violet-300/75" />
+                    )}
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition group-hover:opacity-100">
+                      <Upload className="h-4 w-4 text-white" />
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={uploadingCover}
+                    onClick={() => coverInputRef.current?.click()}
+                    className="inline-flex w-20 items-center justify-center gap-1 rounded-lg border border-violet-400/35 bg-violet-500/15 px-2 py-1 text-[10px] font-bold text-violet-200 transition hover:bg-violet-500/25 disabled:opacity-50"
+                  >
+                    <Upload className="h-3 w-3 shrink-0" />
+                    {uploadingCover ? "..." : "Cover"}
+                  </button>
+                </div>
+
+                <div className="flex-1 space-y-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                      Story Title *
+                    </label>
+                    <input
+                      required
+                      maxLength={160}
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      placeholder="e.g., Ashes of the Velvet Throne"
+                      className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                      Cover Image URL (Optional)
+                    </label>
+                    <input
+                      value={newCoverUrl}
+                      onChange={(e) => setNewCoverUrl(e.target.value)}
+                      placeholder="Or paste a cover image URL..."
+                      className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2 text-xs text-white outline-none focus:border-violet-400"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Synopsis / Premise */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label className="flex items-center text-xs font-semibold text-zinc-300">
+                    Synopsis / Premise *
+                    <InfoTooltip text="Write a 1–3 sentence hook explaining the setting, stakes, and central conflict. Readers see this on the Stories page, and the AI uses it to guide the opening scene." />
+                  </label>
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      synopsisReady ? "text-emerald-300" : "text-amber-300"
+                    }`}
+                  >
+                    {synopsisReady
+                      ? `${synopsisLen} / 1000`
+                      : `${synopsisLen} / ${MIN_SYNOPSIS_CHARS} min chars`}
+                  </span>
+                </div>
+                <textarea
+                  rows={5}
+                  required
+                  maxLength={1000}
+                  value={newSynopsis}
+                  onChange={(e) => setNewSynopsis(e.target.value)}
+                  placeholder="Describe the setting, main conflict, and what pulls the cast together—at least 80 characters (1–2 solid sentences)..."
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm leading-relaxed text-white outline-none focus:border-violet-400"
+                />
+              </div>
+
+              {/* Optional World Lore */}
+              <div>
+                <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
+                  World Rules &amp; Setting Notes (Optional)
+                  <InfoTooltip text="Optional background lore—like magic systems, kingdoms, factions, or timeline rules—that every recast character should stay consistent with." />
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={4000}
+                  value={newWorldLore}
+                  onChange={(e) => setNewWorldLore(e.target.value)}
+                  placeholder="Optional world lore, magic rules, factions, or key locations (you can also edit this later in the editor)..."
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                />
+              </div>
+            </div>
+
+            {/* Right Column: Genres & Tags Picker (24 presets + custom tag, min 1 / max 5) */}
+            <div className="cosmic-card flex flex-col justify-between space-y-5 rounded-3xl p-6 lg:col-span-5">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="flex items-center text-sm font-extrabold text-white">
+                      Genres &amp; Tags *
+                      <InfoTooltip
+                        align="right"
+                        text="Pick 1 to 5 genres or tropes that describe your story. Your first selected tag becomes the primary genre badge, and all tags help readers discover your story."
+                      />
+                    </h2>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      Select minimum 1 and up to {MAX_STORY_TAGS} tags.
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                      newTags.length >= 1
+                        ? "bg-violet-500/20 text-violet-200"
+                        : "bg-rose-500/15 text-rose-300"
+                    }`}
+                  >
+                    {newTags.length} / {MAX_STORY_TAGS}
+                  </span>
+                </div>
+
+                {/* 24 Preset Tag Buttons */}
+                <div className="flex flex-wrap gap-2">
+                  {PRESET_STORY_TAGS.map((tag) => {
+                    const active = newTags.includes(tag.value);
+                    const disabled = !active && newTags.length >= MAX_STORY_TAGS;
+                    return (
+                      <button
+                        key={tag.value}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => toggleNewTag(tag.value)}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? "border-violet-400 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-600/25"
+                            : disabled
+                              ? "cursor-not-allowed border-white/5 bg-[#0c0e1e]/60 text-zinc-600"
+                              : "border-violet-400/20 bg-[#0c0e1e] text-zinc-300 hover:border-violet-400/55 hover:text-white"
+                        }`}
+                      >
+                        {tag.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Custom Tag Input */}
+                <div className="border-t border-white/10 pt-4">
+                  <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                    Can&apos;t find yours? Add a custom tag
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      value={customTagInput}
+                      onChange={(e) => setCustomTagInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddCustomTag();
+                        }
+                      }}
+                      disabled={newTags.length >= MAX_STORY_TAGS}
+                      placeholder={
+                        newTags.length >= MAX_STORY_TAGS
+                          ? `Max ${MAX_STORY_TAGS} tags reached`
+                          : "e.g., Time Loop, Heist, Found Family..."
+                      }
+                      className="flex-1 rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-xs text-white outline-none focus:border-violet-400 disabled:opacity-50"
+                    />
+                    <button
+                      type="button"
+                      disabled={newTags.length >= MAX_STORY_TAGS || !customTagInput.trim()}
+                      onClick={handleAddCustomTag}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-violet-400/35 bg-violet-500/15 px-3 py-2 text-xs font-bold text-violet-200 transition hover:bg-violet-500/25 disabled:opacity-40"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add
+                    </button>
+                  </div>
+
+                  {customSelectedTags.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {customSelectedTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/45 bg-fuchsia-500/20 px-2.5 py-1 text-[11px] font-semibold text-fuchsia-100"
+                        >
+                          #{formatTagLabel(tag)}
+                          <button
+                            type="button"
+                            onClick={() => toggleNewTag(tag)}
+                            aria-label={`Remove ${tag}`}
+                            className="rounded-full p-0.5 hover:bg-white/15"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Selected Summary + Submit */}
+              <div className="space-y-3 border-t border-white/10 pt-4">
+                {newTags.length > 0 && (
+                  <p className="text-[11px] text-zinc-400">
+                    Primary genre:{" "}
+                    <strong className="text-violet-200">{formatTagLabel(newTags[0])}</strong>
+                    {newTags.length > 1 && (
+                      <span>
+                        {" "}
+                        + {newTags.slice(1).map(formatTagLabel).join(", ")}
+                      </span>
+                    )}
+                  </p>
+                )}
+
+                {error && (
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={creating || newTags.length < 1 || !newTitle.trim() || !synopsisReady}
+                  className="cosmic-glow-btn w-full rounded-xl py-3 text-sm font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {creating ? "Opening Story Studio..." : "Create Draft & Open Editor →"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </form>
       </div>
     );
   }
@@ -519,17 +847,78 @@ export function StoryStudioPage() {
               Story Details
             </h2>
             <div>
-              <label className="mb-1 block text-[11px] font-semibold text-zinc-400">Genre</label>
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-400">
+                Primary Genre
+              </label>
               <CosmicSelect
                 size="xs"
                 ariaLabel="Story Genre"
                 value={storyGenre}
-                onChange={setStoryGenre}
-                options={GENRES.map((g) => ({
-                  value: g,
-                  label: g.charAt(0).toUpperCase() + g.slice(1),
-                }))}
+                onChange={(val) => {
+                  setStoryGenre(val);
+                  setStoryTags((prev) => {
+                    const rest = prev.filter((t) => t !== val);
+                    return [val, ...rest].slice(0, MAX_STORY_TAGS);
+                  });
+                }}
+                options={[
+                  ...(GENRES.includes(storyGenre)
+                    ? []
+                    : [{ value: storyGenre, label: formatTagLabel(storyGenre) }]),
+                  ...GENRES.map((g) => ({
+                    value: g,
+                    label: formatTagLabel(g),
+                  })),
+                ]}
               />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-400">
+                Tags ({storyTags.length}/{MAX_STORY_TAGS})
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {storyTags.map((t) => (
+                  <span
+                    key={t}
+                    className="inline-flex items-center gap-1 rounded-full border border-violet-400/30 bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold text-violet-200"
+                  >
+                    #{formatTagLabel(t)}
+                    {storyTags.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = storyTags.filter((item) => item !== t);
+                          setStoryTags(next);
+                          if (storyGenre === t && next[0]) setStoryGenre(next[0]);
+                        }}
+                        className="rounded-full p-0.5 hover:bg-white/15"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+              {storyTags.length < MAX_STORY_TAGS && (
+                <div className="mt-1.5 flex gap-1.5">
+                  <input
+                    value={customTagInput}
+                    onChange={(e) => setCustomTagInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        const cleaned = normalizeTag(customTagInput);
+                        if (cleaned && !storyTags.includes(cleaned) && storyTags.length < MAX_STORY_TAGS) {
+                          setStoryTags((prev) => [...prev, cleaned]);
+                          setCustomTagInput("");
+                        }
+                      }
+                    }}
+                    placeholder="Add tag & press Enter..."
+                    className="flex-1 rounded-lg border border-white/10 bg-[#0b0b12] px-2 py-1 text-[11px] text-white outline-none focus:border-violet-400"
+                  />
+                </div>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-zinc-400">Synopsis</label>

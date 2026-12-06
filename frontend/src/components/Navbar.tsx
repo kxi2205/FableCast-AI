@@ -28,8 +28,25 @@ export function Navbar() {
   const [globalSearch, setGlobalSearch] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const isActive = (path: string) =>
-    path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
+  const isActive = (path: string) => {
+    if (path === "/") return location.pathname === "/";
+    if (path === "/stories") {
+      return (
+        location.pathname === "/stories" ||
+        (location.pathname.startsWith("/stories/") &&
+          !location.pathname.startsWith("/stories/new") &&
+          !location.pathname.startsWith("/stories/edit") &&
+          !location.pathname.startsWith("/stories/import"))
+      );
+    }
+    if (path === "/stories/new") {
+      return (
+        location.pathname.startsWith("/stories/new") ||
+        location.pathname.startsWith("/stories/edit")
+      );
+    }
+    return location.pathname.startsWith(path);
+  };
 
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault();

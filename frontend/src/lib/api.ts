@@ -202,6 +202,7 @@ export const api = {
     title: string;
     synopsis?: string;
     genre?: string;
+    cover_url?: string;
     world_lore?: string;
     tags?: string[];
   }) => request<StoryDetail>("/api/stories", { method: "POST", body: JSON.stringify(body) }),
