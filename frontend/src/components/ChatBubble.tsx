@@ -100,43 +100,51 @@ export function ChatBubble({
     );
   }
 
-  // 2. User Message Bubble (Dialogue vs. User-Directed Plot Action)
+  // 2. User Message Bubble (name pill outside above bubble, matching characters)
   if (message.sender_type === "user") {
     const isUserNarration = message.message_type === "narration";
     return (
-      <div className="flex items-start justify-end gap-2.5">
-        <div
-          className={`max-w-[80%] rounded-2xl px-4 py-3 sm:max-w-[70%] ${
-            isUserNarration
-              ? "border border-amber-400/35 bg-amber-500/15 text-amber-50 backdrop-blur-md"
-              : "bg-gradient-to-br from-violet-600 to-purple-600 text-white shadow-lg shadow-violet-900/35"
-          }`}
-        >
-          <div className="mb-1 flex items-center justify-end gap-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-85">
-            {isUserNarration ? (
-              <>
-                <Feather className="h-3 w-3 text-amber-300" />
-                <span>{message.speaker_name} • Plot Direction</span>
-              </>
-            ) : (
-              <span>{message.speaker_name}</span>
-            )}
+      <div className="flex items-start justify-end gap-3">
+        <div className="flex max-w-[82%] flex-col items-end sm:max-w-[72%]">
+          <div className="mb-1.5 flex flex-wrap items-center justify-end gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-bold ${
+                isUserNarration
+                  ? "border-amber-400/45 bg-amber-500/20 text-amber-100"
+                  : "border-violet-400/45 bg-violet-500/25 text-violet-100"
+              }`}
+            >
+              {isUserNarration && <Feather className="h-3 w-3 text-amber-300" />}
+              {message.speaker_name}
+              {roleBadge && !isUserNarration && (
+                <span className="opacity-75">({roleBadge})</span>
+              )}
+              {isUserNarration && <span className="opacity-80">• Plot Direction</span>}
+            </span>
           </div>
-          <p
-            className={`whitespace-pre-wrap text-sm leading-relaxed ${
-              isUserNarration ? "font-editorial italic text-[15px]" : ""
+          <div
+            className={`rounded-2xl rounded-tr-sm px-4 py-3 text-sm leading-relaxed shadow-lg ${
+              isUserNarration
+                ? "border border-amber-400/35 bg-amber-500/15 text-amber-50 backdrop-blur-md"
+                : "bg-gradient-to-br from-violet-600 to-purple-600 text-white shadow-violet-900/35"
             }`}
           >
-            {message.message_type === "classic_rp"
-              ? renderClassicMarkdown(message.content, true)
-              : message.content}
-          </p>
+            <p
+              className={`whitespace-pre-wrap ${
+                isUserNarration ? "font-editorial italic text-[15px]" : ""
+              }`}
+            >
+              {message.message_type === "classic_rp"
+                ? renderClassicMarkdown(message.content, true)
+                : message.content}
+            </p>
+          </div>
         </div>
         {userAvatar && (
           <img
             src={userAvatar}
             alt={message.speaker_name}
-            className="mt-0.5 h-9 w-9 shrink-0 rounded-full border-2 border-violet-400/45 bg-zinc-900 object-cover shadow-md"
+            className="mt-0.5 h-10 w-10 shrink-0 rounded-full border-2 border-violet-400/45 bg-zinc-900 object-cover shadow-md"
           />
         )}
       </div>
