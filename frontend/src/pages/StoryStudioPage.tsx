@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { CosmicSelect } from "../components/CosmicSelect";
 import { RichStoryEditor } from "../components/RichStoryEditor";
 import { api } from "../lib/api";
 import type { RoleSlotType, StoryDetail, StoryRole } from "../types";
@@ -333,17 +334,15 @@ export function StoryStudioPage() {
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-zinc-300">Genre</label>
-              <select
+              <CosmicSelect
+                ariaLabel="Genre"
                 value={newGenre}
-                onChange={(e) => setNewGenre(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm capitalize text-white outline-none focus:border-violet-500"
-              >
-                {GENRES.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
+                onChange={setNewGenre}
+                options={GENRES.map((g) => ({
+                  value: g,
+                  label: g.charAt(0).toUpperCase() + g.slice(1),
+                }))}
+              />
             </div>
 
             <div>
@@ -521,17 +520,16 @@ export function StoryStudioPage() {
             </h2>
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-zinc-400">Genre</label>
-              <select
+              <CosmicSelect
+                size="xs"
+                ariaLabel="Story Genre"
                 value={storyGenre}
-                onChange={(e) => setStoryGenre(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0b0b12] px-2.5 py-1.5 text-xs capitalize text-white outline-none"
-              >
-                {GENRES.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
+                onChange={setStoryGenre}
+                options={GENRES.map((g) => ({
+                  value: g,
+                  label: g.charAt(0).toUpperCase() + g.slice(1),
+                }))}
+              />
             </div>
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-zinc-400">Synopsis</label>
@@ -622,22 +620,18 @@ export function StoryStudioPage() {
                   className="w-full rounded-lg border border-white/10 bg-[#12121c] px-2.5 py-1.5 text-xs text-white outline-none"
                 />
                 <div className="grid grid-cols-2 gap-2">
-                  <select
+                  <CosmicSelect
+                    size="xs"
+                    ariaLabel="Role Slot"
                     value={roleSlot}
-                    onChange={(e) => {
-                      const val = e.target.value as RoleSlotType;
-                      setRoleSlot(val);
-                      const opt = SLOT_OPTIONS.find((o) => o.value === val);
+                    onChange={(val) => {
+                      const typed = val as RoleSlotType;
+                      setRoleSlot(typed);
+                      const opt = SLOT_OPTIONS.find((o) => o.value === typed);
                       if (opt) setRoleLabel(opt.label);
                     }}
-                    className="rounded-lg border border-white/10 bg-[#12121c] px-2 py-1.5 text-xs text-white outline-none"
-                  >
-                    {SLOT_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={SLOT_OPTIONS}
+                  />
                   <input
                     value={roleLabel}
                     onChange={(e) => setRoleLabel(e.target.value)}
@@ -846,25 +840,21 @@ export function StoryStudioPage() {
                         placeholder="Character Name"
                         className="rounded-lg border border-white/10 bg-[#12121c] px-2.5 py-1.5 text-xs text-white outline-none"
                       />
-                      <select
+                      <CosmicSelect
+                        size="xs"
+                        ariaLabel="Role Slot"
                         value={r.slot_type}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setReviewRoles((prev) =>
                             prev.map((item, i) =>
                               i === idx
-                                ? { ...item, slot_type: e.target.value as RoleSlotType }
+                                ? { ...item, slot_type: val as RoleSlotType }
                                 : item
                             )
                           )
                         }
-                        className="rounded-lg border border-white/10 bg-[#12121c] px-2.5 py-1.5 text-xs text-white outline-none"
-                      >
-                        {SLOT_OPTIONS.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
+                        options={SLOT_OPTIONS}
+                      />
                       <input
                         value={r.role_name}
                         onChange={(e) =>

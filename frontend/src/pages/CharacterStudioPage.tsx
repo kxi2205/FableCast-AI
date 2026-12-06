@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { CosmicSelect } from "../components/CosmicSelect";
 import { InfoTooltip } from "../components/InfoTooltip";
 import { api } from "../lib/api";
 import type { CharacterFormPayload, ContentRating, LorebookEntry, Visibility } from "../types";
@@ -458,30 +459,32 @@ export function CharacterStudioPage() {
                   <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
                     Visibility
                   </label>
-                  <select
+                  <CosmicSelect
                     value={form.visibility}
-                    onChange={(e) => updateField("visibility", e.target.value as Visibility)}
-                    className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-sm text-white outline-none focus:border-violet-400"
-                  >
-                    <option value="public">Public (Discoverable)</option>
-                    <option value="unlisted">Unlisted (Link Only)</option>
-                    <option value="private">Private (Only Me)</option>
-                  </select>
+                    onChange={(val) => updateField("visibility", val as Visibility)}
+                    ariaLabel="Visibility"
+                    options={[
+                      { value: "public", label: "Public (Discoverable)" },
+                      { value: "unlisted", label: "Unlisted (Link Only)" },
+                      { value: "private", label: "Private (Only Me)" },
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
                     Content Rating
                   </label>
-                  <select
+                  <CosmicSelect
                     value={form.content_rating}
-                    onChange={(e) => updateField("content_rating", e.target.value as ContentRating)}
-                    className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-sm text-white outline-none focus:border-violet-400"
-                  >
-                    <option value="everyone">Everyone</option>
-                    <option value="teen">Teen (13+)</option>
-                    <option value="mature">Mature (18+)</option>
-                  </select>
+                    onChange={(val) => updateField("content_rating", val as ContentRating)}
+                    ariaLabel="Content Rating"
+                    options={[
+                      { value: "everyone", label: "Everyone" },
+                      { value: "teen", label: "Teen (13+)" },
+                      { value: "mature", label: "Mature (18+)" },
+                    ]}
+                  />
                 </div>
               </div>
 

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { CosmicSelect } from "../components/CosmicSelect";
 import { useAuth } from "../context/AuthContext";
 import { useReactions } from "../context/ReactionsContext";
 import { api } from "../lib/api";
@@ -119,14 +120,17 @@ export function PlaythroughsPage() {
           ))}
         </div>
 
-        <select
+        <CosmicSelect
+          size="xs"
+          className="min-w-[140px]"
+          ariaLabel="Sort playthroughs"
           value={sort}
-          onChange={(e) => setSort(e.target.value as "popular" | "newest")}
-          className="rounded-xl border border-violet-400/25 bg-[#14172e] px-3 py-1.5 text-xs font-semibold text-zinc-200 outline-none"
-        >
-          <option value="popular">Most Popular</option>
-          <option value="newest">Newest</option>
-        </select>
+          onChange={(val) => setSort(val as "popular" | "newest")}
+          options={[
+            { value: "popular", label: "Most Popular" },
+            { value: "newest", label: "Newest" },
+          ]}
+        />
       </div>
 
       <div className="mt-6">

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { CosmicSelect } from "../components/CosmicSelect";
 import { api } from "../lib/api";
 import type { ImportBookResponse } from "../types";
 
@@ -206,17 +207,15 @@ export function ImportBookPage() {
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-zinc-300">Genre</label>
-              <select
+              <CosmicSelect
+                ariaLabel="Genre"
                 value={genre}
-                onChange={(e) => setGenre(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#0b0b12] px-3.5 py-2.5 text-sm capitalize text-white outline-none focus:border-violet-500"
-              >
-                {GENRES.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
+                onChange={setGenre}
+                options={GENRES.map((g) => ({
+                  value: g,
+                  label: g.charAt(0).toUpperCase() + g.slice(1),
+                }))}
+              />
             </div>
           </div>
 

@@ -21,6 +21,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ChatBubble } from "../components/ChatBubble";
+import { CosmicSelect } from "../components/CosmicSelect";
 import { InfoTooltip } from "../components/InfoTooltip";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
@@ -824,18 +825,16 @@ export function ChatPage() {
             <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
               Your Persona
             </p>
-            <select
+            <CosmicSelect
+              size="xs"
+              ariaLabel="Your Persona"
               value={session.user_persona_id || ""}
-              onChange={(e) => handlePersonaChange(e.target.value)}
-              className="w-full rounded-xl border border-violet-400/25 bg-[#0e1022] px-2.5 py-1.5 text-xs text-white outline-none"
-            >
-              <option value="">Account ({user?.display_name})</option>
-              {personas.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+              onChange={handlePersonaChange}
+              options={[
+                { value: "", label: `Account (${user?.display_name || "You"})` },
+                ...personas.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
           </div>
         )}
 
@@ -928,18 +927,16 @@ export function ChatPage() {
                 <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                   Your Persona
                 </p>
-                <select
+                <CosmicSelect
+                  size="sm"
+                  ariaLabel="Your Persona"
                   value={session.user_persona_id || ""}
-                  onChange={(e) => handlePersonaChange(e.target.value)}
-                  className="w-full rounded-xl border border-violet-400/25 bg-[#0e1022] px-3 py-2 text-xs text-white outline-none"
-                >
-                  <option value="">Account ({user?.display_name})</option>
-                  {personas.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={handlePersonaChange}
+                  options={[
+                    { value: "", label: `Account (${user?.display_name || "You"})` },
+                    ...personas.map((p) => ({ value: p.id, label: p.name })),
+                  ]}
+                />
               </div>
             )}
 

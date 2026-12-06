@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { CosmicSelect } from "../components/CosmicSelect";
 import { PreviousChatsDropdown } from "../components/PreviousChatsDropdown";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
@@ -278,18 +279,20 @@ export function CharacterDetailPage() {
             {user && personas.length > 0 ? (
               <div className="flex items-center gap-2">
                 <label className="text-xs font-semibold text-zinc-400">Chat as Persona:</label>
-                <select
+                <CosmicSelect
+                  size="sm"
+                  className="min-w-[180px]"
+                  ariaLabel="Chat as Persona"
                   value={selectedPersonaId}
-                  onChange={(e) => setSelectedPersonaId(e.target.value)}
-                  className="rounded-xl border border-white/10 bg-[#0b0b12] px-3 py-2 text-xs font-medium text-white outline-none"
-                >
-                  <option value="">Account Name ({user.display_name})</option>
-                  {personas.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} {p.is_default ? "(Default)" : ""}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedPersonaId}
+                  options={[
+                    { value: "", label: `Account Name (${user.display_name})` },
+                    ...personas.map((p) => ({
+                      value: p.id,
+                      label: `${p.name}${p.is_default ? " (Default)" : ""}`,
+                    })),
+                  ]}
+                />
               </div>
             ) : (
               <div />
