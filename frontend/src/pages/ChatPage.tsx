@@ -375,7 +375,7 @@ export function ChatPage() {
             <button
               type="button"
               onClick={() => setMemoryOpen(true)}
-              title="Storyline RAG Memory"
+              title="Storyline Memory"
               className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#191d3a] p-2 text-xs font-semibold text-violet-100 hover:border-violet-400/60 sm:px-3 sm:py-1.5"
             >
               <Brain className="h-4 w-4 text-violet-300 sm:h-3.5 sm:w-3.5" />
@@ -534,8 +534,8 @@ export function ChatPage() {
         </form>
       </div>
 
-      {/* Right "Active Scene & Cast" Sidebar (Directly inspired by mockup Image 2!) */}
-      <aside className="cosmic-card hidden min-h-0 flex-col overflow-y-auto rounded-3xl p-4 lg:col-span-4 lg:flex xl:col-span-3 space-y-4">
+      {/* Right "Active Scene & Cast" Sidebar */}
+      <aside className="cosmic-card hidden min-h-0 overflow-y-auto rounded-3xl p-4 lg:col-span-4 lg:block xl:col-span-3 space-y-4">
         <div className="flex items-center justify-between border-b border-violet-500/15 pb-3">
           <h2 className="text-sm font-extrabold text-white">Active Scene &amp; Cast</h2>
           {session.is_published && (
@@ -549,13 +549,16 @@ export function ChatPage() {
           )}
         </div>
 
-        {/* Active Scene Atmospheric Card */}
-        <div className="relative overflow-hidden rounded-2xl border border-violet-400/30 bg-gradient-to-br from-violet-900/50 via-[#151833] to-fuchsia-950/50 p-4">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-violet-300">
-            Active Scene
-          </span>
-          <h3 className="mt-1 text-sm font-extrabold text-white">{sceneTitle}</h3>
-          <p className="mt-1 line-clamp-2 text-xs text-zinc-300/90">
+        {/* Active Scene Card */}
+        <div className="rounded-2xl border border-violet-400/20 bg-[#0e1022] p-3.5">
+          <div className="flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
+            <span className="text-[10px] font-bold uppercase tracking-widest text-violet-300">
+              Active Scene
+            </span>
+          </div>
+          <h3 className="mt-1.5 text-sm font-bold text-white">{sceneTitle}</h3>
+          <p className="mt-1 text-xs leading-relaxed text-zinc-400">
             {isStory
               ? session.story?.synopsis
               : session.character?.tagline || "1-on-1 character roleplay"}
@@ -661,7 +664,7 @@ export function ChatPage() {
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-200">
               <Brain className="h-3.5 w-3.5" />
-              Scene Memory (RAG)
+              Scene Memory
             </span>
             <button
               type="button"
@@ -673,7 +676,9 @@ export function ChatPage() {
           </div>
           <p className="mt-2 line-clamp-3 text-[11px] leading-relaxed text-zinc-400">
             {memoryOverview?.rolling_summary ||
-              `${memoryOverview?.story_chunks_count ?? 0} story chunks & ${memoryOverview?.character_chunks_count ?? 0} cast lore entries active for continuity.`}
+              (isStory
+                ? `${memoryOverview?.story_chunks_count ?? 0} story passages & ${memoryOverview?.character_chunks_count ?? 0} cast lore notes active.`
+                : `${memoryOverview?.character_chunks_count ?? 0} character lore notes active for continuity.`)}
           </p>
         </div>
       </aside>
@@ -859,7 +864,7 @@ export function ChatPage() {
         </div>
       )}
 
-      {/* RAG Memory & Continuity Drawer */}
+      {/* Storyline Memory & Continuity Drawer */}
       {memoryOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm">
           <div className="flex h-full w-full max-w-md flex-col border-l border-violet-500/25 bg-[#111428] shadow-2xl">
@@ -867,7 +872,7 @@ export function ChatPage() {
               <div className="flex items-center gap-2">
                 <Brain className="h-5 w-5 text-violet-300" />
                 <div>
-                  <h2 className="text-sm font-extrabold text-white">Storyline Memory (RAG)</h2>
+                  <h2 className="text-sm font-extrabold text-white">Storyline Memory</h2>
                   <p className="text-[11px] text-zinc-400">
                     Keeps plot continuity, book passages &amp; pinned canon consistent.
                   </p>
@@ -888,7 +893,7 @@ export function ChatPage() {
                   <p className="text-base font-extrabold text-amber-300">
                     {memoryOverview?.story_chunks_count ?? 0}
                   </p>
-                  <p className="text-[10px] text-zinc-400">Story Chunks</p>
+                  <p className="text-[10px] text-zinc-400">Story Passages</p>
                 </div>
                 <div className="rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-2.5">
                   <p className="text-base font-extrabold text-violet-300">

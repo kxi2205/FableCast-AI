@@ -6,7 +6,6 @@ import {
   Plus,
   Save,
   ScanSearch,
-  Sparkles,
   Trash2,
   Users,
   X,
@@ -575,8 +574,7 @@ export function StoryStudioPage() {
 
           {activeChapter && activeChapter.extracted_plot_beats.length > 0 && (
             <div className="rounded-2xl border border-white/10 bg-[#12121c] p-4">
-              <p className="mb-2 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-300">
-                <Sparkles className="h-3.5 w-3.5" />
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-violet-300">
                 Indexed Chapter Plot Beats
               </p>
               <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-zinc-300">

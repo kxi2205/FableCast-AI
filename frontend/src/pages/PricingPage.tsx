@@ -1,4 +1,4 @@
-import { Check, Crown, Flame, PlayCircle, Sparkles } from "lucide-react";
+import { Check, Crown, Flame, PlayCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { RewardUnlockModal } from "../components/RewardUnlockModal";
@@ -11,7 +11,7 @@ const FREE_PERKS = [
   "Create & publish Character Bots + CCv2 Import/Export",
   "Write & publish multi-chapter Stories with Hybrid Cast Detection",
   "Recast up to 2 roles in any story (or watch a 15s clip for 3+ roles)",
-  "RAG storyline continuity + 3 pinned canon memories per chat",
+  "Long-term storyline continuity + 3 pinned canon memories per chat",
   "Import short stories & novels (.txt / .pdf / .epub)",
 ];
 
@@ -19,7 +19,7 @@ const PLUS_PERKS = [
   "100% Ad-Free across all public Stories & Published Playthroughs",
   "Flagship Storytelling AI Models (richer prose & deeper character nuance)",
   "Unlimited Full-Cast Recasting (swap every role simultaneously)",
-  "Unlimited Pinned RAG Canon Memories & deeper context retrieval",
+  "Unlimited Pinned Canon Memories & deeper story context recall",
   "Unlimited User Personas & priority speed",
   "Pro Creator Badge & Featured Boost perks",
 ];
@@ -152,7 +152,7 @@ export function PricingPage() {
             <ul className="mt-6 space-y-3 text-sm text-zinc-100">
               {PLUS_PERKS.map((perk) => (
                 <li key={perk} className="flex items-start gap-2.5">
-                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
                   <span>{perk}</span>
                 </li>
               ))}

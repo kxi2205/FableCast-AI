@@ -6,7 +6,6 @@ import {
   Eye,
   Heart,
   Share2,
-  Sparkles,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -270,7 +269,6 @@ export function PlaythroughReaderPage() {
                 to={`/stories/${item.story.id}`}
                 className="cosmic-glow-btn flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-bold text-white"
               >
-                <Sparkles className="h-4 w-4" />
                 Recast &amp; Play This Story Yourself →
               </Link>
             ) : item.character ? (
@@ -278,7 +276,6 @@ export function PlaythroughReaderPage() {
                 to={`/characters/${item.character.id}`}
                 className="cosmic-glow-btn flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-bold text-white"
               >
-                <Sparkles className="h-4 w-4" />
                 Chat with {item.character.name} →
               </Link>
             ) : null}

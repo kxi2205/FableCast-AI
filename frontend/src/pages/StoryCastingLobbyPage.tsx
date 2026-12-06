@@ -5,7 +5,6 @@ import {
   Play,
   RotateCcw,
   Search,
-  Sparkles,
   UserCheck,
   X,
 } from "lucide-react";
@@ -13,11 +12,13 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AdSlot } from "../components/AdSlot";
 import { BookAffiliateCard } from "../components/BookAffiliateCard";
+import { PreviousChatsDropdown } from "../components/PreviousChatsDropdown";
 import { RewardUnlockModal } from "../components/RewardUnlockModal";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
 import type {
   CharacterCard,
+  ChatSessionSummary,
   NarrativeMode,
   StoryDetail,
   StoryRole,
@@ -57,6 +58,7 @@ export function StoryCastingLobbyPage() {
   const [story, setStory] = useState<StoryDetail | null>(null);
   const [castableBots, setCastableBots] = useState<CharacterCard[]>([]);
   const [personas, setPersonas] = useState<UserPersona[]>([]);
+  const [previousChats, setPreviousChats] = useState<ChatSessionSummary[]>([]);
 
   // Casting state: roleId -> botId | null
   const [assignments, setAssignments] = useState<Record<string, string | null>>({});
@@ -109,6 +111,22 @@ export function StoryCastingLobbyPage() {
       })
       .catch(() => {});
   }, [user]);
+
+  useEffect(() => {
+    if (!user || !id) {
+      setPreviousChats([]);
+      return;
+    }
+    api
+      .listChats({ story_id: id })
+      .then(setPreviousChats)
+      .catch(() => {});
+  }, [user, id]);
+
+  const handleDeletePreviousChat = async (sessionId: string) => {
+    await api.deleteChat(sessionId);
+    setPreviousChats((prev) => prev.filter((c) => c.id !== sessionId));
+  };
 
   const botsById = new Map(castableBots.map((b) => [b.id, b]));
 
@@ -382,7 +400,7 @@ export function StoryCastingLobbyPage() {
                         }}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-400/25"
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <Clapperboard className="h-3.5 w-3.5" />
                         {assignedBot ? "Swap Bot" : "Cast a Platform Bot"}
                       </button>
 
@@ -476,6 +494,12 @@ export function StoryCastingLobbyPage() {
             </button>
           </div>
           {error && <p className="text-xs text-rose-300">{error}</p>}
+          {user && (
+            <PreviousChatsDropdown
+              chats={previousChats}
+              onDelete={handleDeletePreviousChat}
+            />
+          )}
         </div>
       </div>
 

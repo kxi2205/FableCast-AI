@@ -5,7 +5,6 @@ import {
   Heart,
   MessageCircle,
   ScrollText,
-  Sparkles,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -142,7 +141,7 @@ export function PlaythroughsPage() {
           </div>
         ) : visible.length === 0 ? (
           <div className="cosmic-card rounded-3xl p-12 text-center">
-            <Sparkles className="mx-auto h-8 w-8 text-violet-300" />
+            <ScrollText className="mx-auto h-8 w-8 text-violet-300" />
             <p className="mt-3 text-base font-bold text-white">No published playthroughs yet.</p>
             <p className="mt-1 text-sm text-zinc-400">
               Open any Story Playthrough or Character Chat and click{" "}

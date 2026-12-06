@@ -575,7 +575,7 @@ export function CharacterStudioPage() {
             <div>
               <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
                 Backstory
-                <InfoTooltip text="Write their history, secrets, rivals, and turning points. Indexed automatically into RAG memory so the character remembers their past even in long stories." />
+                <InfoTooltip text="Write their history, secrets, rivals, and turning points. Saved to long-term memory so the character remembers their past even in long stories." />
               </label>
               <textarea
                 rows={4}
@@ -657,8 +657,8 @@ export function CharacterStudioPage() {
                     <InfoTooltip text="Mini encyclopedia entries for places, artifacts, magic rules, or side characters from this bot's world. Add trigger keywords (like 'crown, empire')—whenever a word comes up in chat, the AI automatically remembers the entry!" />
                   </h3>
                   <p className="text-xs text-zinc-400">
-                    Extra world facts &amp; secrets automatically recalled via keywords and RAG
-                    memory whenever mentioned.
+                    Extra world facts &amp; secrets automatically recalled whenever keywords or
+                    related moments come up.
                   </p>
                 </div>
                 <button

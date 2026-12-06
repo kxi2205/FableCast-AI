@@ -5,13 +5,13 @@ import {
   Download,
   Edit3,
   MessageSquarePlus,
-  Sparkles,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { PreviousChatsDropdown } from "../components/PreviousChatsDropdown";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
-import type { CharacterDetail, NarrativeMode, UserPersona } from "../types";
+import type { CharacterDetail, ChatSessionSummary, NarrativeMode, UserPersona } from "../types";
 
 const NARRATIVE_MODES: { id: NarrativeMode; label: string; desc: string }[] = [
   {
@@ -38,6 +38,7 @@ export function CharacterDetailPage() {
 
   const [bot, setBot] = useState<CharacterDetail | null>(null);
   const [personas, setPersonas] = useState<UserPersona[]>([]);
+  const [previousChats, setPreviousChats] = useState<ChatSessionSummary[]>([]);
   const [selectedPersonaId, setSelectedPersonaId] = useState<string>("");
   const [narrativeMode, setNarrativeMode] = useState<NarrativeMode>("split_scene");
   const [greetingIndex, setGreetingIndex] = useState(0);
@@ -66,6 +67,22 @@ export function CharacterDetailPage() {
       })
       .catch(() => {});
   }, [user]);
+
+  useEffect(() => {
+    if (!user || !id) {
+      setPreviousChats([]);
+      return;
+    }
+    api
+      .listChats({ character_id: id })
+      .then(setPreviousChats)
+      .catch(() => {});
+  }, [user, id]);
+
+  const handleDeletePreviousChat = async (sessionId: string) => {
+    await api.deleteChat(sessionId);
+    setPreviousChats((prev) => prev.filter((c) => c.id !== sessionId));
+  };
 
   const handleStartChat = async () => {
     if (!bot) return;
@@ -203,8 +220,7 @@ export function CharacterDetailPage() {
         {/* Opening Greeting Swiper */}
         <div className="mt-7 rounded-2xl border border-white/10 bg-[#0b0b12] p-5">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               Opening Scenario {greetingIndex + 1} of {allGreetings.length}
             </span>
             {allGreetings.length > 1 && (
@@ -295,6 +311,14 @@ export function CharacterDetailPage() {
           </div>
           {error && <p className="text-xs text-rose-300">{error}</p>}
         </div>
+
+        {/* Previous Chats Dropdown */}
+        {user && (
+          <PreviousChatsDropdown
+            chats={previousChats}
+            onDelete={handleDeletePreviousChat}
+          />
+        )}
 
         {/* Public Dossier if definition_public or owner */}
         {(bot.personality_traits || bot.backstory || bot.speaking_style) && (

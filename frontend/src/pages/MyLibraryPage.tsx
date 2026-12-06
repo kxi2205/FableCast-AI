@@ -1,14 +1,19 @@
-import { Clapperboard, Edit3, Feather, Flame, MessageSquare, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Clapperboard, Clock, Edit3, Feather, Flame, MessageSquare, Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
+import { formatRelativeTime, parseUtcMs } from "../lib/timeAgo";
 import type { CharacterCard, ChatSessionSummary, StoryCard } from "../types";
 
-const MODE_LABELS: Record<string, string> = {
-  split_scene: "Split Scene",
-  user_led_plot: "User-Led Plot",
-  classic_rp: "Classic RP",
-};
+interface GroupedRecentChat {
+  key: string;
+  to: string;
+  title: string;
+  avatarUrl?: string;
+  isStory: boolean;
+  count: number;
+  latest: ChatSessionSummary;
+}
 
 export function MyLibraryPage() {
   const [bots, setBots] = useState<CharacterCard[]>([]);
@@ -60,10 +65,51 @@ export function MyLibraryPage() {
     await load();
   };
 
-  const handleDeleteChat = async (id: string) => {
-    await api.deleteChat(id);
-    await load();
-  };
+  const groupedChats = useMemo<GroupedRecentChat[]>(() => {
+    const byKey = new Map<string, GroupedRecentChat>();
+    const sorted = [...chats].sort(
+      (a, b) =>
+        Math.max(parseUtcMs(b.updated_at), parseUtcMs(b.created_at)) -
+        Math.max(parseUtcMs(a.updated_at), parseUtcMs(a.created_at))
+    );
+
+    for (const chat of sorted) {
+      const isStory = chat.mode === "story_playthrough" && Boolean(chat.story_id);
+      const isChar = chat.mode === "character_chat" && Boolean(chat.character_id);
+      const key = isChar
+        ? `char:${chat.character_id}`
+        : isStory
+          ? `story:${chat.story_id}`
+          : `session:${chat.id}`;
+
+      const existing = byKey.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        const displayName = isStory
+          ? chat.story?.title || chat.title
+          : chat.character?.name || chat.title;
+        byKey.set(key, {
+          key,
+          to: isChar
+            ? `/characters/${chat.character_id}`
+            : isStory
+              ? `/stories/${chat.story_id}`
+              : `/chat/${chat.id}`,
+          title: displayName,
+          avatarUrl: isChar
+            ? chat.character?.avatar_url ||
+              `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(displayName)}&backgroundColor=1e1b4b`
+            : undefined,
+          isStory,
+          count: 1,
+          latest: chat,
+        });
+      }
+    }
+
+    return Array.from(byKey.values());
+  }, [chats]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-10">
@@ -89,44 +135,53 @@ export function MyLibraryPage() {
 
         {loading ? (
           <div className="mt-4 h-28 animate-pulse rounded-2xl bg-[#12121c]" />
-        ) : chats.length === 0 ? (
+        ) : groupedChats.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-8 text-center text-sm text-zinc-400">
             No chats yet. Pick a character from Discover to start your first scene.
           </div>
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {chats.map((chat) => (
-              <div
-                key={chat.id}
+            {groupedChats.map((group) => (
+              <Link
+                key={group.key}
+                to={group.to}
                 className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] p-4 transition hover:border-violet-500/40"
               >
-                <Link to={`/chat/${chat.id}`} className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
-                    <MessageSquare className="h-5 w-5" />
-                  </div>
+                <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                  {group.avatarUrl ? (
+                    <img
+                      src={group.avatarUrl}
+                      alt={group.title}
+                      className="h-11 w-11 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
+                      {group.isStory ? (
+                        <Clapperboard className="h-5 w-5 text-amber-300" />
+                      ) : (
+                        <MessageSquare className="h-5 w-5" />
+                      )}
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="truncate text-sm font-bold text-white">
-                        {chat.character?.name || chat.title}
-                      </h3>
-                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
-                        {MODE_LABELS[chat.narrative_mode] || chat.narrative_mode}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="truncate text-sm font-bold text-white">{group.title}</h3>
+                      {group.count > 1 && (
+                        <span className="rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
+                          {group.count} chats
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
+                        <Clock className="h-3 w-3" />
+                        {formatRelativeTime(group.latest.created_at)}
                       </span>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-zinc-400">
-                      {chat.last_message_preview || "Open conversation..."}
+                      {group.latest.last_message_preview || "Open character page to resume..."}
                     </p>
                   </div>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteChat(chat.id)}
-                  title="Delete chat"
-                  className="rounded-lg p-2 text-zinc-500 hover:bg-rose-500/10 hover:text-rose-300"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
+                </div>
+              </Link>
             ))}
           </div>
         )}

@@ -123,7 +123,13 @@ export const api = {
   exportCCv2: (id: string) => request<Record<string, unknown>>(`/api/characters/${id}/export-ccv2`),
 
   // Chats & Story Playthroughs
-  listChats: () => request<ChatSessionSummary[]>("/api/chats"),
+  listChats: (params?: { character_id?: string; story_id?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.character_id) qs.set("character_id", params.character_id);
+    if (params?.story_id) qs.set("story_id", params.story_id);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request<ChatSessionSummary[]>(`/api/chats${suffix}`);
+  },
   createChat: (body: {
     character_id: string;
     narrative_mode?: NarrativeMode;

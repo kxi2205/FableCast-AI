@@ -122,10 +122,12 @@ def _serialize_summary(session: ChatSession) -> ChatSessionSummary:
 
 @router.get("", response_model=list[ChatSessionSummary])
 async def list_chats(
+    character_id: Optional[str] = None,
+    story_id: Optional[str] = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(
+    stmt = (
         select(ChatSession)
         .options(
             selectinload(ChatSession.character),
@@ -133,9 +135,21 @@ async def list_chats(
             selectinload(ChatSession.messages),
         )
         .where(ChatSession.user_id == current_user.id)
-        .order_by(ChatSession.updated_at.desc())
-        .limit(50)
     )
+    if character_id:
+        stmt = stmt.where(
+            ChatSession.mode == "character_chat",
+            ChatSession.character_id == character_id,
+        ).order_by(ChatSession.created_at.desc())
+    elif story_id:
+        stmt = stmt.where(
+            ChatSession.mode == "story_playthrough",
+            ChatSession.story_id == story_id,
+        ).order_by(ChatSession.created_at.desc())
+    else:
+        stmt = stmt.order_by(ChatSession.updated_at.desc())
+
+    result = await db.execute(stmt.limit(200))
     return [_serialize_summary(s) for s in result.scalars().all()]
 
 

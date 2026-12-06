@@ -1,4 +1,4 @@
-import { CheckCircle2, Crown, PlayCircle, Sparkles, X } from "lucide-react";
+import { CheckCircle2, Clapperboard, Crown, PlayCircle, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -60,7 +60,7 @@ export function RewardUnlockModal({
       <div className="cosmic-card w-full max-w-md rounded-3xl p-6">
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-amber-300" />
+            <Clapperboard className="h-5 w-5 text-amber-300" />
             <h2 className="text-base font-extrabold text-white">Unlock Full-Cast Recasting</h2>
           </div>
           <button

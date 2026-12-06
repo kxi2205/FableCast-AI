@@ -1,4 +1,4 @@
-import { Camera, Plus, Star, Trash2, Upload, Users } from "lucide-react";
+import { Camera, Check, Plus, Trash2, Upload, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { UserPersona } from "../types";
@@ -243,7 +243,7 @@ export function PersonasPage() {
                       <h3 className="text-base font-extrabold text-white">{p.name}</h3>
                       {p.is_default && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                          <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
+                          <Check className="h-3 w-3 text-amber-300" />
                           Default
                         </span>
                       )}

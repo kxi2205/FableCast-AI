@@ -69,8 +69,8 @@ export function ImportBookPage() {
             &ldquo;{result.story.title}&rdquo; Imported &amp; Indexed!
           </h1>
           <p className="mt-1.5 text-sm text-zinc-400">
-            Your book has been split into chapters, indexed into RAG memory for storyline
-            consistency, and scanned for recastable roles.
+            Your book has been split into chapters, saved into storyline memory for
+            continuity, and scanned for recastable roles.
           </p>
 
           <div className="mt-6 grid grid-cols-3 gap-3">
@@ -84,7 +84,7 @@ export function ImportBookPage() {
             </div>
             <div className="rounded-2xl border border-white/10 bg-[#0b0b12] p-4">
               <p className="text-2xl font-extrabold text-violet-300">{result.chunks_indexed}</p>
-              <p className="text-xs text-zinc-400">RAG Memory Chunks</p>
+              <p className="text-xs text-zinc-400">Story Passages Indexed</p>
             </div>
           </div>
 
@@ -122,7 +122,7 @@ export function ImportBookPage() {
               Upload <code className="text-xs text-violet-300">.txt</code>,{" "}
               <code className="text-xs text-violet-300">.pdf</code>, or{" "}
               <code className="text-xs text-violet-300">.epub</code> (or paste text) — we&apos;ll
-              index it with RAG and detect characters so you can recast any bot into the story.
+              build long-term story memory and detect characters so you can recast any bot into the story.
             </p>
           </div>
         </div>
@@ -243,11 +243,11 @@ export function ImportBookPage() {
             <span>
               <span className="inline-flex items-center gap-1 font-semibold text-amber-200">
                 <Database className="h-3.5 w-3.5" />
-                Auto-detect recastable cast roles &amp; index into RAG
+                Auto-detect recastable cast roles &amp; build story memory
               </span>
               <span className="mt-0.5 block text-zinc-400">
-                Scans opening chapters for lead &amp; supporting characters and chunks the entire
-                text into RAG memory so the AI preserves the storyline during roleplay.
+                Scans opening chapters for lead &amp; supporting characters and saves the entire
+                text into storyline memory so the AI preserves the plot during roleplay.
               </span>
             </span>
           </label>
@@ -264,7 +264,7 @@ export function ImportBookPage() {
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 py-3 text-sm font-bold text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500 disabled:opacity-60"
           >
             <BookUp className="h-4 w-4" />
-            {importing ? "Parsing, Detecting Cast & Indexing RAG..." : "Import & Index Story"}
+            {importing ? "Parsing, Detecting Cast & Building Memory..." : "Import & Prepare Story"}
           </button>
         </form>
       </div>
