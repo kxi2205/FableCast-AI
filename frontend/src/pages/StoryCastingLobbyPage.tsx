@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  ChevronDown,
   Clapperboard,
   Edit3,
   Play,
@@ -93,8 +94,11 @@ export function StoryCastingLobbyPage() {
   const [selectedBotTags, setSelectedBotTags] = useState<string[]>([]);
   const [searchingBots, setSearchingBots] = useState(false);
 
-  // Manuscript reader toggle
+  // Manuscript reader toggle & role board filter/windowing (scales cleanly to 20+ roles)
   const [previewChapterIdx, setPreviewChapterIdx] = useState<number | null>(null);
+  const [roleSearch, setRoleSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"all" | "recast">("all");
+  const [showAllRoles, setShowAllRoles] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [launching, setLaunching] = useState(false);
@@ -294,7 +298,30 @@ export function StoryCastingLobbyPage() {
         ? filterLocally(myCastableBots)
         : filterLocally(favoriteCastableBots);
 
-  const recastCount = Object.values(assignments).filter(Boolean).length;
+  const recastCount =
+    Object.values(assignments).filter(Boolean).length + (userRoleId ? 1 : 0);
+
+  const roleSearchClean = roleSearch.trim().toLowerCase();
+  const filteredRoles = story.roles.filter((r) => {
+    const isChanged = Boolean(assignments[r.id]) || userRoleId === r.id;
+    if (roleFilter === "recast" && !isChanged) return false;
+    if (!roleSearchClean) return true;
+    const assigned = assignments[r.id] ? botsById.get(assignments[r.id]!) : null;
+    return (
+      r.role_name.toLowerCase().includes(roleSearchClean) ||
+      r.character_name.toLowerCase().includes(roleSearchClean) ||
+      (r.role_description || "").toLowerCase().includes(roleSearchClean) ||
+      (assigned?.name || "").toLowerCase().includes(roleSearchClean)
+    );
+  });
+
+  const INITIAL_VISIBLE_ROLES = 4;
+  const isFilteringRoles = Boolean(roleSearchClean) || roleFilter === "recast";
+  const visibleRoles =
+    showAllRoles || isFilteringRoles
+      ? filteredRoles
+      : filteredRoles.slice(0, INITIAL_VISIBLE_ROLES);
+  const hiddenRolesCount = Math.max(0, filteredRoles.length - visibleRoles.length);
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-4 px-3 py-3 sm:space-y-6 sm:px-7 sm:py-7">
@@ -394,20 +421,19 @@ export function StoryCastingLobbyPage() {
         )}
       </div>
 
-      {/* Role Casting Board */}
-      <div className="rounded-2xl border border-white/10 bg-[#12121c] p-4 sm:rounded-3xl sm:p-8">
-        <div className="flex items-center justify-between gap-2 sm:gap-3">
-          <div>
+      {/* Role Casting Board — 2-up uniform tiles + search + Main Cast windowing (scales to 20+ roles) */}
+      <div className="rounded-2xl border border-white/10 bg-[#12121c] p-3.5 sm:rounded-3xl sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="min-w-0">
             <h2 className="inline-flex items-center gap-1.5 text-base font-extrabold text-white sm:gap-2 sm:text-xl">
               <Clapperboard className="h-4 w-4 text-amber-300 sm:h-5 sm:w-5" />
-              Cast Your Characters
+              Cast Characters
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-zinc-300">
+                {story.roles.length}
+              </span>
             </h2>
-            <p className="mt-0.5 text-[11px] text-zinc-400 sm:hidden">
-              Swap any role with a bot or play it yourself.
-            </p>
-            <p className="mt-1 hidden text-xs text-zinc-400 sm:block">
-              Swap any recastable role with a Character Bot from across the platform — their true
-              personality stays intact and bends the plot organically. Unfilled roles use the
+            <p className="mt-0.5 hidden text-xs text-zinc-400 sm:block">
+              Swap any role with a Character Bot or step into it yourself. Unfilled roles use the
               author&apos;s defaults.
             </p>
           </div>
@@ -417,18 +443,67 @@ export function StoryCastingLobbyPage() {
               onClick={() => {
                 setAssignments({});
                 setUserRoleId(null);
+                setRoleFilter("all");
               }}
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-400 hover:text-white sm:px-3 sm:text-xs"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400 hover:text-white sm:px-3 sm:py-1.5 sm:text-xs"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Reset to Defaults</span>
-              <span className="sm:hidden">Reset</span>
+              <RotateCcw className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+              <span>Reset ({recastCount})</span>
             </button>
           )}
         </div>
 
-        <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:mt-5 sm:gap-4 md:grid-cols-2">
-          {story.roles.map((role) => {
+        {/* Role Search & Filter Row (makes 10-20+ character novels effortless) */}
+        {(story.roles.length > 4 || recastCount > 0) && (
+          <div className="mt-3 flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+              <input
+                type="text"
+                value={roleSearch}
+                onChange={(e) => setRoleSearch(e.target.value)}
+                placeholder={`Find from ${story.roles.length} roles or characters...`}
+                className="w-full rounded-xl border border-violet-400/20 bg-[#0b0d1a] py-1.5 pl-8 pr-7 text-xs text-white placeholder-zinc-500 outline-none focus:border-violet-400/60"
+              />
+              {roleSearch && (
+                <button
+                  type="button"
+                  onClick={() => setRoleSearch("")}
+                  aria-label="Clear role search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            {recastCount > 0 && (
+              <div className="inline-flex shrink-0 items-center rounded-xl border border-white/10 bg-[#0b0d1a] p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setRoleFilter("all")}
+                  className={`rounded-lg px-2 py-1 font-semibold transition ${
+                    roleFilter === "all" ? "bg-violet-600 text-white" : "text-zinc-400"
+                  }`}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRoleFilter("recast")}
+                  className={`rounded-lg px-2 py-1 font-semibold transition ${
+                    roleFilter === "recast" ? "bg-amber-500/30 text-amber-200" : "text-zinc-400"
+                  }`}
+                >
+                  Recast ({recastCount})
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Uniform 2-Up Mobile / 3-Column Desktop Cast Grid */}
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-4 lg:grid-cols-3">
+          {visibleRoles.map((role) => {
             const assignedBotId = assignments[role.id] || null;
             const assignedBot = assignedBotId ? botsById.get(assignedBotId) : null;
             const isUserSlot = userRoleId === role.id;
@@ -436,72 +511,65 @@ export function StoryCastingLobbyPage() {
             return (
               <div
                 key={role.id}
-                className={`flex flex-col justify-between rounded-xl border p-3 transition sm:rounded-2xl sm:p-5 ${
+                className={`flex h-[162px] w-full min-w-0 flex-col justify-between overflow-hidden rounded-xl border p-2.5 transition sm:h-[208px] sm:rounded-2xl sm:p-4 ${
                   assignedBot
-                    ? "border-amber-400/40 bg-amber-500/[0.05]"
+                    ? "border-amber-400/45 bg-amber-500/[0.06]"
                     : isUserSlot
-                      ? "border-violet-500/50 bg-violet-500/10"
+                      ? "border-violet-500/55 bg-violet-500/12"
                       : "border-white/10 bg-[#0d0d16]"
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white sm:px-2.5 sm:text-[11px]">
-                      {role.role_name}
-                    </span>
-                    {assignedBot ? (
-                      <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                        Recast Bot
-                      </span>
-                    ) : isUserSlot ? (
-                      <span className="rounded-full bg-violet-500/25 px-2 py-0.5 text-[10px] font-bold text-violet-200">
-                        Played by You
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-zinc-500 sm:text-[11px]">
-                        Author Default
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Active Actor Display */}
-                  <div className="mt-2.5 flex items-center gap-2.5 sm:mt-3.5 sm:gap-3">
+                <div className="min-h-0 flex-1 overflow-hidden">
+                  {/* Top Row: Avatar + Role Badge + Status */}
+                  <div className="flex items-start gap-2 sm:gap-3">
                     <img
                       src={
                         isUserSlot
-                          ? avatarFor(user?.display_name || "You")
+                          ? avatarFor(user?.display_name || "You", user?.avatar_url)
                           : assignedBot
                             ? avatarFor(assignedBot.name, assignedBot.avatar_url)
                             : avatarFor(role.character_name)
                       }
                       alt={role.character_name}
-                      className="h-10 w-10 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover sm:h-12 sm:w-12"
+                      className="h-9 w-9 shrink-0 rounded-lg border border-white/10 bg-zinc-900 object-cover sm:h-11 sm:w-11 sm:rounded-xl"
                     />
-                    <div className="min-w-0">
-                      <h3 className="truncate text-sm font-bold text-white sm:text-base">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-bold text-zinc-200 sm:px-2 sm:text-[10px]">
+                          {role.role_name}
+                        </span>
+                        {assignedBot ? (
+                          <span className="shrink-0 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[8px] font-bold text-amber-200 sm:text-[10px]">
+                            Recast
+                          </span>
+                        ) : isUserSlot ? (
+                          <span className="shrink-0 rounded-full bg-violet-500/25 px-1.5 py-0.5 text-[8px] font-bold text-violet-200 sm:text-[10px]">
+                            You
+                          </span>
+                        ) : null}
+                      </div>
+                      <h3 className="mt-1 truncate text-xs font-bold text-white sm:text-sm">
                         {isUserSlot
-                          ? `${user?.display_name || "You"} (${role.character_name})`
+                          ? user?.display_name || "You"
                           : assignedBot
                             ? assignedBot.name
                             : role.character_name}
                       </h3>
-                      <p className="line-clamp-1 text-[11px] text-zinc-400 sm:text-xs">
-                        {assignedBot
-                          ? `Replacing ${role.character_name} • ${assignedBot.tagline}`
-                          : role.default_personality || role.role_description}
-                      </p>
                     </div>
                   </div>
 
-                  {role.role_description && (
-                    <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-zinc-400 sm:mt-3 sm:line-clamp-none sm:text-xs">
-                      {role.role_description}
-                    </p>
-                  )}
+                  {/* Description / Replacement Info */}
+                  <p className="mt-1.5 line-clamp-2 text-[10px] leading-snug text-zinc-400 sm:mt-2.5 sm:line-clamp-3 sm:text-xs sm:leading-relaxed">
+                    {assignedBot
+                      ? `Replacing ${role.character_name} • ${assignedBot.tagline || assignedBot.short_description}`
+                      : isUserSlot
+                        ? `Stepping into ${role.character_name}'s shoes`
+                        : role.role_description || role.default_personality || "Story cast member"}
+                  </p>
                 </div>
 
-                {/* Role Actions */}
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/5 pt-2.5 sm:mt-4 sm:gap-2 sm:pt-3">
+                {/* Compact Single-Row Role Actions */}
+                <div className="mt-2 flex shrink-0 items-center gap-1 border-t border-white/5 pt-2 sm:gap-1.5 sm:pt-2.5">
                   {role.is_recastable ? (
                     <>
                       <button
@@ -512,51 +580,71 @@ export function StoryCastingLobbyPage() {
                           setPickerTab("popular");
                           setPickingRole(role);
                         }}
-                        className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-400/25 sm:gap-1.5 sm:px-3 sm:text-xs"
+                        title={assignedBot ? "Swap Bot" : "Cast a Platform Bot"}
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-amber-400/15 px-1.5 py-1 text-[10px] font-semibold text-amber-200 hover:bg-amber-400/25 sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs"
                       >
-                        <Clapperboard className="h-3.5 w-3.5" />
-                        <span className="sm:hidden">{assignedBot ? "Swap Bot" : "Cast Bot"}</span>
-                        <span className="hidden sm:inline">
-                          {assignedBot ? "Swap Bot" : "Cast a Platform Bot"}
-                        </span>
+                        <Clapperboard className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                        <span className="truncate">{assignedBot ? "Swap" : "Cast"}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => toggleUserRole(role.id)}
-                        className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition sm:px-3 sm:text-xs ${
+                        title={isUserSlot ? "Playing This Role" : "Play as This Role"}
+                        className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-semibold transition sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs ${
                           isUserSlot
                             ? "border-violet-400 bg-violet-600 text-white"
                             : "border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
                         }`}
                       >
-                        <UserCheck className="h-3.5 w-3.5" />
-                        <span className="sm:hidden">{isUserSlot ? "Playing" : "Play Role"}</span>
-                        <span className="hidden sm:inline">
-                          {isUserSlot ? "Playing This Role" : "Play as This Role"}
-                        </span>
+                        <UserCheck className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                        <span className="truncate">{isUserSlot ? "You" : "Play"}</span>
                       </button>
 
                       {assignedBot && (
                         <button
                           type="button"
                           onClick={() => assignBotToRole(role.id, null)}
-                          className="ml-auto text-[11px] text-zinc-500 hover:text-zinc-200 sm:text-xs"
+                          title="Reset to default character"
+                          className="rounded-lg border border-white/10 p-1 text-zinc-400 hover:bg-white/10 hover:text-white sm:p-1.5"
                         >
-                          Reset
+                          <RotateCcw className="h-3 w-3" />
                         </button>
                       )}
                     </>
                   ) : (
-                    <span className="text-[11px] text-zinc-500">
-                      Locked to author&apos;s default character
-                    </span>
+                    <span className="truncate text-[10px] text-zinc-500">Locked default</span>
                   )}
                 </div>
               </div>
             );
           })}
         </div>
+
+        {/* Empty role search state */}
+        {visibleRoles.length === 0 && (
+          <p className="mt-3 rounded-xl border border-dashed border-white/10 py-5 text-center text-xs text-zinc-400">
+            No matching roles found for &ldquo;{roleSearch}&rdquo;.
+          </p>
+        )}
+
+        {/* Expand / Collapse Remaining Roles for large 5-20+ cast stories */}
+        {!isFilteringRoles && filteredRoles.length > INITIAL_VISIBLE_ROLES && (
+          <button
+            type="button"
+            onClick={() => setShowAllRoles((v) => !v)}
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#0e1022] py-2 text-xs font-bold text-violet-200 transition hover:border-violet-400/50 hover:bg-violet-500/10"
+          >
+            <span>
+              {showAllRoles
+                ? "Show Main Cast Only"
+                : `Show All ${filteredRoles.length} Roles (+${hiddenRolesCount} more)`}
+            </span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform ${showAllRoles ? "rotate-180" : ""}`}
+            />
+          </button>
+        )}
 
         {/* Narrative Mode + Launch */}
         <div className="mt-5 space-y-3 border-t border-white/10 pt-4 sm:mt-7 sm:space-y-4 sm:pt-6">
