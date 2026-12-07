@@ -414,11 +414,11 @@ export function MyLibraryPage() {
 
       {/* TAB 2: My Published Chats & Story Runs */}
       {activeTab === "published" && (
-        <section className="mt-6">
+        <section className="mt-4 sm:mt-6">
           {loading ? (
             <div className="h-28 animate-pulse rounded-2xl bg-[#12121c]" />
           ) : publishedChats.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-10 text-center">
+            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-8 text-center sm:p-10">
               <Globe className="mx-auto h-7 w-7 text-violet-300" />
               <p className="mt-2.5 text-sm font-bold text-white">No published chats yet</p>
               <p className="mt-1 text-xs text-zinc-400">
@@ -428,7 +428,7 @@ export function MyLibraryPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
               {publishedChats.map((chat) => {
                 const isStory = chat.mode === "story_playthrough";
                 const subjectName = isStory
@@ -442,73 +442,100 @@ export function MyLibraryPage() {
                 return (
                   <div
                     key={chat.id}
-                    className="flex flex-col justify-between rounded-2xl border border-violet-400/20 bg-[#12121c] p-5"
+                    className="flex h-[172px] w-full min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-violet-400/20 bg-[#12121c] p-3 sm:h-[208px] sm:rounded-2xl sm:p-5"
                   >
-                    <div className="flex items-start gap-3.5">
-                      {avatarSrc ? (
-                        <img
-                          src={avatarSrc}
-                          alt={subjectName}
-                          className="h-12 w-12 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
-                          <Clapperboard className="h-5 w-5" />
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
-                            Published
-                          </span>
-                          <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
-                            {isStory ? "Recast Story" : "1-on-1 Chat"}
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-                            <Clock className="h-3 w-3" />
-                            {formatRelativeTime(chat.updated_at || chat.created_at)}
+                    <div className="min-h-0 flex-1 overflow-hidden">
+                      <div className="flex items-center justify-between gap-2 sm:items-start sm:gap-3.5">
+                        {avatarSrc ? (
+                          <img
+                            src={avatarSrc}
+                            alt={subjectName}
+                            className="h-9 w-9 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover sm:h-12 sm:w-12"
+                          />
+                        ) : (
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300 sm:h-12 sm:w-12">
+                            <Clapperboard className="h-4 w-4 sm:h-5 sm:w-5" />
+                          </div>
+                        )}
+                        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:hidden">
+                          <span className="truncate rounded-full bg-white/5 px-2 py-0.5 text-[9px] font-semibold text-zinc-300">
+                            {isStory ? "Story" : "Chat"}
                           </span>
                         </div>
+                        <div className="hidden min-w-0 flex-1 sm:block">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
+                              Published
+                            </span>
+                            <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
+                              {isStory ? "Recast Story" : "1-on-1 Chat"}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
+                              <Clock className="h-3 w-3" />
+                              {formatRelativeTime(chat.updated_at || chat.created_at)}
+                            </span>
+                          </div>
+                          <Link
+                            to={`/playthroughs/${chat.id}`}
+                            className="mt-1.5 block truncate text-base font-bold text-white hover:text-violet-300"
+                          >
+                            {chat.published_title || chat.title}
+                          </Link>
+                          <p className="mt-0.5 truncate text-xs text-violet-200/80">
+                            {subjectName}
+                          </p>
+                          {chat.published_summary && (
+                            <p className="mt-1 line-clamp-1 text-xs text-zinc-400">
+                              {chat.published_summary}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Mobile Title + Meta */}
+                      <div className="mt-2 sm:hidden">
                         <Link
                           to={`/playthroughs/${chat.id}`}
-                          className="mt-1.5 block truncate text-base font-bold text-white hover:text-violet-300"
+                          className="block truncate text-xs font-bold text-white hover:text-violet-300"
                         >
                           {chat.published_title || chat.title}
                         </Link>
-                        <p className="mt-0.5 text-xs text-violet-200/80">{subjectName}</p>
-                        {chat.published_summary && (
-                          <p className="mt-1.5 line-clamp-2 text-xs text-zinc-400">
-                            {chat.published_summary}
-                          </p>
-                        )}
+                        <p className="mt-0.5 truncate text-[10px] text-zinc-400">
+                          {formatRelativeTime(chat.updated_at || chat.created_at)}
+                        </p>
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
-                      <div className="flex items-center gap-2">
+                    <div className="mt-2 flex shrink-0 items-center justify-between gap-1 border-t border-white/5 pt-2 sm:mt-3 sm:gap-2 sm:pt-3">
+                      <div className="flex items-center gap-1 sm:gap-2">
                         <Link
                           to={`/playthroughs/${chat.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg bg-violet-600/25 px-3 py-1.5 text-xs font-semibold text-violet-100 hover:bg-violet-600/40"
+                          title="View Live"
+                          className="inline-flex items-center gap-1 rounded-lg bg-violet-600/25 p-1.5 text-xs font-semibold text-violet-100 hover:bg-violet-600/40 sm:px-3 sm:py-1.5"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
-                          View Live
+                          <span className="hidden sm:inline">View Live</span>
                         </Link>
                         <Link
                           to={`/chat/${chat.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+                          title="Open Chat"
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 p-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10 sm:px-3 sm:py-1.5"
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
-                          Open Chat
+                          <span className="hidden sm:inline">Open Chat</span>
                         </Link>
                       </div>
                       <button
                         type="button"
                         disabled={unpublishingId === chat.id}
                         onClick={() => handleUnpublishChat(chat.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                        title="Make Private"
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/25 bg-rose-500/10 p-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50 sm:px-2.5 sm:py-1.5"
                       >
                         <EyeOff className="h-3.5 w-3.5" />
-                        {unpublishingId === chat.id ? "Updating..." : "Make Private"}
+                        <span className="hidden sm:inline">
+                          {unpublishingId === chat.id ? "Updating..." : "Make Private"}
+                        </span>
                       </button>
                     </div>
                   </div>
