@@ -14,6 +14,7 @@ import {
   Upload,
   User as UserIcon,
   Users,
+  X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -85,6 +86,7 @@ export function AccountPage() {
   const [pUploading, setPUploading] = useState(false);
   const [pSaving, setPSaving] = useState(false);
   const [pError, setPError] = useState("");
+  const [showMobilePersonaForm, setShowMobilePersonaForm] = useState(false);
 
   // Security / Password state
   const [currentPassword, setCurrentPassword] = useState("");
@@ -243,6 +245,7 @@ export function AccountPage() {
       setPName("");
       setPAvatar("");
       setPDesc("");
+      setShowMobilePersonaForm(false);
       await loadPersonas();
     } catch (err) {
       setPError(err instanceof Error ? err.message : "Could not save persona.");
@@ -305,13 +308,13 @@ export function AccountPage() {
   return (
     <div className="mx-auto w-full max-w-[1400px] px-3 py-3 sm:px-7 sm:py-7">
       {/* Top Account Identity Banner */}
-      <div className="cosmic-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 sm:rounded-3xl sm:p-6">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+      <div className="cosmic-card flex items-center justify-between gap-2.5 rounded-2xl p-3 sm:rounded-3xl sm:p-6">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
           <button
             type="button"
             onClick={() => avatarInputRef.current?.click()}
             title="Change profile picture"
-            className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border-2 border-violet-400/45 bg-[#0b0d1a] sm:h-16 sm:w-16"
+            className="group relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border-2 border-violet-400/45 bg-[#0b0d1a] sm:h-16 sm:w-16 sm:rounded-2xl"
           >
             <img
               src={avatarUrl || fallbackAvatar(user.display_name)}
@@ -331,28 +334,28 @@ export function AccountPage() {
           />
 
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-lg font-extrabold text-white sm:text-2xl">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <h1 className="truncate text-base font-extrabold text-white sm:text-2xl">
                 {user.display_name}
               </h1>
               {user.plan_tier === "plus" ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                  <Crown className="h-3 w-3" />
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/45 bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                  <Crown className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
                   Plus
                 </span>
               ) : (
-                <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
+                <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
                   Free
                 </span>
               )}
             </div>
-            <p className="truncate text-xs text-zinc-400">
+            <p className="truncate text-[11px] text-zinc-400 sm:text-xs">
               @{user.username} • Joined {memberSince}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="hidden shrink-0 items-center gap-2 sm:flex">
           <Link
             to="/library"
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-white/10"
@@ -616,14 +619,46 @@ export function AccountPage() {
 
       {/* TAB 2: My Personas */}
       {activeTab === "personas" && (
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-6 sm:gap-6 lg:grid-cols-5">
+        <div className="mt-3.5 space-y-3 sm:mt-6 lg:grid lg:grid-cols-5 lg:gap-6 lg:space-y-0">
+          {/* Mobile Compact Header Row: Saved Personas + Collapsible + New Button */}
+          <div className="flex items-center justify-between gap-2 lg:hidden">
+            <p className="text-xs font-bold text-zinc-300">
+              Saved Personas ({personas.length})
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowMobilePersonaForm((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                showMobilePersonaForm
+                  ? "border border-white/15 bg-white/5 text-zinc-200"
+                  : "cosmic-glow-btn text-white"
+              }`}
+            >
+              {showMobilePersonaForm ? (
+                <>
+                  <X className="h-3.5 w-3.5" />
+                  Close
+                </>
+              ) : (
+                <>
+                  <Plus className="h-3.5 w-3.5" />
+                  New Persona
+                </>
+              )}
+            </button>
+          </div>
+
           <form
             onSubmit={handleCreatePersona}
-            className="cosmic-card space-y-3.5 rounded-2xl p-4 sm:space-y-4 sm:rounded-3xl sm:p-5 lg:col-span-2"
+            className={`${
+              showMobilePersonaForm ? "block" : "hidden lg:block"
+            } cosmic-card space-y-2.5 rounded-2xl p-3.5 sm:space-y-4 sm:rounded-3xl sm:p-5 lg:col-span-2`}
           >
             <div>
-              <h2 className="text-base font-extrabold text-white">New Roleplay Persona</h2>
-              <p className="mt-0.5 text-xs text-zinc-400">
+              <h2 className="text-sm font-extrabold text-white sm:text-base">
+                New Roleplay Persona
+              </h2>
+              <p className="mt-0.5 hidden text-xs text-zinc-400 sm:block">
                 Characters automatically recognize your active persona as{" "}
                 <code className="rounded bg-white/10 px-1 text-[11px] text-violet-200">
                   {"{{user}}"}
@@ -632,13 +667,13 @@ export function AccountPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-3.5">
+            <div className="flex items-center gap-3">
               <img
                 src={pAvatar || fallbackAvatar(pName || "Persona")}
                 alt="Persona preview"
-                className="h-14 w-14 shrink-0 rounded-2xl border-2 border-violet-400/40 bg-[#0b0d1a] object-cover sm:h-16 sm:w-16"
+                className="h-12 w-12 shrink-0 rounded-xl border-2 border-violet-400/40 bg-[#0b0d1a] object-cover sm:h-16 sm:w-16 sm:rounded-2xl"
               />
-              <div className="min-w-0 flex-1 space-y-2">
+              <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
                 <input
                   ref={personaFileRef}
                   type="file"
@@ -650,7 +685,7 @@ export function AccountPage() {
                   type="button"
                   disabled={pUploading}
                   onClick={() => personaFileRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/35 bg-violet-500/15 px-3 py-1.5 text-xs font-bold text-violet-100 hover:bg-violet-500/25 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/35 bg-violet-500/15 px-2.5 py-1 text-[11px] font-bold text-violet-100 hover:bg-violet-500/25 disabled:opacity-50 sm:px-3 sm:py-1.5 sm:text-xs"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   {pUploading ? "Uploading..." : "Upload Portrait"}
@@ -659,13 +694,13 @@ export function AccountPage() {
                   value={pAvatar}
                   onChange={(e) => setPAvatar(e.target.value)}
                   placeholder="Or paste image URL (optional)"
-                  className="w-full rounded-lg border border-violet-400/20 bg-[#0c0e1e] px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-violet-400"
+                  className="w-full rounded-lg border border-violet-400/20 bg-[#0c0e1e] px-2.5 py-1 text-[11px] text-white placeholder-zinc-500 outline-none focus:border-violet-400 sm:py-1.5 sm:text-xs"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-300 sm:text-xs">
                 Persona Name *
               </label>
               <input
@@ -673,31 +708,31 @@ export function AccountPage() {
                 value={pName}
                 onChange={(e) => setPName(e.target.value)}
                 placeholder="e.g., Aria of Dusk, Detective Kai"
-                className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2 text-sm text-white outline-none focus:border-violet-400"
+                className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-1.5 text-xs text-white outline-none focus:border-violet-400 sm:px-3.5 sm:py-2 sm:text-sm"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-300 sm:text-xs">
                 Appearance, Vibe &amp; Backstory
               </label>
               <textarea
-                rows={3}
+                rows={2}
                 value={pDesc}
                 onChange={(e) => setPDesc(e.target.value)}
-                placeholder="A runaway royal archivist with ink-stained fingers, sharp wit, and a stolen compass."
-                className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2 text-sm text-white outline-none focus:border-violet-400"
+                placeholder="A runaway royal archivist with ink-stained fingers and sharp wit."
+                className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-1.5 text-xs text-white outline-none focus:border-violet-400 sm:px-3.5 sm:py-2 sm:text-sm"
               />
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-zinc-300">
+            <label className="flex items-center gap-2 text-[11px] text-zinc-300 sm:text-xs">
               <input
                 type="checkbox"
                 checked={pDefault}
                 onChange={(e) => setPDefault(e.target.checked)}
-                className="h-4 w-4 rounded accent-violet-500"
+                className="h-3.5 w-3.5 rounded accent-violet-500 sm:h-4 sm:w-4"
               />
-              Set as default persona for new chats
+              Default persona for new chats
             </label>
 
             {pError && <p className="text-xs text-rose-300">{pError}</p>}
@@ -705,34 +740,35 @@ export function AccountPage() {
             <button
               type="submit"
               disabled={pSaving || pUploading}
-              className="cosmic-glow-btn inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold text-white disabled:opacity-60 sm:text-sm"
+              className="cosmic-glow-btn inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold text-white disabled:opacity-60 sm:py-2.5 sm:text-sm"
             >
               <Plus className="h-4 w-4" />
               {pSaving ? "Saving..." : "Save Persona"}
             </button>
           </form>
 
-          <div className="space-y-3 lg:col-span-3">
+          <div className="space-y-2.5 sm:space-y-3 lg:col-span-3">
             {loadingPersonas ? (
-              <div className="h-36 animate-pulse rounded-2xl bg-[#14172e]/70" />
+              <div className="h-28 animate-pulse rounded-2xl bg-[#14172e]/70" />
             ) : personas.length === 0 ? (
-              <div className="cosmic-card rounded-2xl p-8 text-center sm:rounded-3xl sm:p-10">
-                <Users className="mx-auto h-7 w-7 text-violet-300" />
-                <p className="mt-2.5 text-sm font-bold text-zinc-200">No personas yet</p>
-                <p className="mt-1 text-xs text-zinc-400">
-                  Create reusable roleplay identities here, or chat using your main account profile.
+              <div className="cosmic-card rounded-2xl p-6 text-center sm:rounded-3xl sm:p-10">
+                <Users className="mx-auto h-6 w-6 text-violet-300 sm:h-7 sm:w-7" />
+                <p className="mt-2 text-xs font-bold text-zinc-200 sm:text-sm">No personas yet</p>
+                <p className="mt-1 text-[11px] text-zinc-400 sm:text-xs">
+                  Tap <strong className="text-violet-200">+ New Persona</strong> to save a reusable
+                  roleplay identity, or chat as your account profile.
                 </p>
               </div>
             ) : (
               personas.map((p) => (
                 <div
                   key={p.id}
-                  className="cosmic-card flex items-start justify-between gap-3 rounded-2xl p-3.5 sm:gap-4 sm:p-5"
+                  className="cosmic-card flex items-start justify-between gap-2.5 rounded-xl p-3 sm:gap-4 sm:rounded-2xl sm:p-5"
                 >
-                  <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
                     <label
                       title="Click to change persona portrait"
-                      className="group relative h-12 w-12 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-violet-400/35 bg-[#0b0d1a] sm:h-14 sm:w-14 sm:rounded-2xl"
+                      className="group relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-violet-400/35 bg-[#0b0d1a] sm:h-14 sm:w-14 sm:rounded-2xl"
                     >
                       <img
                         src={p.avatar_url || fallbackAvatar(p.name)}
@@ -740,7 +776,7 @@ export function AccountPage() {
                         className="h-full w-full object-cover"
                       />
                       <span className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition group-hover:opacity-100">
-                        <Camera className="h-4 w-4 text-white" />
+                        <Camera className="h-3.5 w-3.5 text-white sm:h-4 sm:w-4" />
                       </span>
                       <input
                         type="file"
@@ -751,26 +787,26 @@ export function AccountPage() {
                     </label>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <h3 className="text-sm font-extrabold text-white sm:text-base">{p.name}</h3>
+                        <h3 className="text-xs font-extrabold text-white sm:text-base">{p.name}</h3>
                         {p.is_default && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                            <Check className="h-3 w-3 text-amber-300" />
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-200 sm:gap-1 sm:px-2 sm:text-[10px]">
+                            <Check className="h-2.5 w-2.5 text-amber-300 sm:h-3 sm:w-3" />
                             Default
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-zinc-300 sm:text-sm">
+                      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-300 sm:mt-1 sm:line-clamp-none sm:text-sm sm:leading-relaxed">
                         {p.description || "No description provided."}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
                     {!p.is_default && (
                       <button
                         type="button"
                         onClick={() => handleSetDefaultPersona(p.id)}
-                        className="rounded-lg border border-violet-400/25 bg-white/5 px-2 py-1.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/10 sm:px-2.5 sm:text-xs"
+                        className="rounded-lg border border-violet-400/25 bg-white/5 px-2 py-1 text-[10px] font-semibold text-zinc-200 hover:bg-white/10 sm:px-2.5 sm:py-1.5 sm:text-xs"
                       >
                         Default
                       </button>
@@ -781,7 +817,7 @@ export function AccountPage() {
                       title="Delete persona"
                       className="rounded-lg border border-white/10 p-1.5 text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                     </button>
                   </div>
                 </div>
