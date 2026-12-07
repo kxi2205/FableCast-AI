@@ -266,6 +266,14 @@ def _parse_story_blocks(
                 if not content:
                     continue
                 if btype == "narration":
+                    clean_narration = re.sub(
+                        r"^\s*\[?(?:Scene Action|Plot & Scene Action|Narration)\]?\s*:\s*",
+                        "",
+                        content,
+                        flags=re.IGNORECASE,
+                    ).strip()
+                    if not clean_narration:
+                        continue
                     blocks.append(
                         StoryOutputBlock(
                             sender_type="narrator",
@@ -273,7 +281,7 @@ def _parse_story_blocks(
                             speaker_name="Scene",
                             role_id=None,
                             character_bot_id=None,
-                            content=content,
+                            content=clean_narration,
                         )
                     )
                 else:

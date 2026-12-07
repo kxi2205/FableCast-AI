@@ -141,7 +141,12 @@ def format_history_for_llm(messages: list[Message], limit: int = 24) -> list[dic
     for msg in trimmed:
         role = "user" if msg.sender_type == "user" else "assistant"
         if msg.message_type == "narration" and role == "assistant":
-            text = f"[Scene Action]: {msg.content}"
+            text = re.sub(
+                r"^\s*\[?(?:Scene Action|Plot & Scene Action|Narration)\]?\s*:\s*",
+                "",
+                msg.content,
+                flags=re.IGNORECASE,
+            ).strip()
         elif msg.message_type == "speech" and role == "assistant":
             text = f"{msg.speaker_name}: \"{msg.content}\""
         else:

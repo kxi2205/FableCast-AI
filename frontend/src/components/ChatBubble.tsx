@@ -89,11 +89,15 @@ export function ChatBubble({
     message.sender_type === "narrator" ||
     (message.sender_type !== "user" && message.message_type === "narration")
   ) {
+    const cleanContent = message.content.replace(
+      /^\s*\[?(?:Scene Action|Plot & Scene Action|Narration)\]?\s*:\s*/i,
+      ""
+    );
     return (
       <div className="my-2 w-full">
         <div className="w-full rounded-2xl border border-amber-300/25 bg-gradient-to-r from-amber-500/[0.08] via-[#151830]/95 to-violet-500/[0.08] px-5 py-3.5 shadow-md backdrop-blur-md">
           <p className="font-editorial text-[15.5px] italic leading-relaxed text-zinc-100/95">
-            {message.content}
+            {cleanContent}
           </p>
         </div>
       </div>

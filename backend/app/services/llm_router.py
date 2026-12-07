@@ -58,12 +58,20 @@ def _parse_structured_blocks(raw_text: str, char_name: str, narrative_mode: str)
                 if not content:
                     continue
                 if btype == "narration":
+                    clean_narration = re.sub(
+                        r"^\s*\[?(?:Scene Action|Plot & Scene Action|Narration)\]?\s*:\s*",
+                        "",
+                        content,
+                        flags=re.IGNORECASE,
+                    ).strip()
+                    if not clean_narration:
+                        continue
                     blocks.append(
                         OutputBlock(
                             sender_type="narrator",
                             message_type="narration",
                             speaker_name="Scene",
-                            content=content,
+                            content=clean_narration,
                         )
                     )
                 else:
