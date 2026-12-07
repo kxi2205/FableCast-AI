@@ -398,7 +398,9 @@ export const api = {
     if (!res.ok) {
       throw new Error(data?.detail || `Image upload failed (${res.status})`);
     }
-    return data as { url: string };
+    const rawUrl = (data as { url: string }).url;
+    const resolvedUrl = rawUrl.startsWith("/") && API_BASE ? `${API_BASE}${rawUrl}` : rawUrl;
+    return { url: resolvedUrl };
   },
 
   // Monetization: Config, Reward Passes, Creator Boosts & Plus Tier

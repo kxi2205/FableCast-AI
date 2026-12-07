@@ -76,25 +76,22 @@ export function AdSlot({ slotId = "auto", label = "Reader Sponsor", className = 
     );
   }
 
-  // Subtle ready-to-activate placeholder before AdSense ID is added in backend/.env
+  // Subtle user-facing Plus promo before AdSense ID is configured
   return (
     <div
-      className={`rounded-2xl border border-dashed border-violet-400/20 bg-[#0e1022]/70 p-4 text-center ${className}`}
+      className={`rounded-2xl border border-violet-400/20 bg-[#0e1022]/75 p-4 text-center ${className}`}
     >
       <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">{label}</p>
       <p className="mt-1 text-xs text-zinc-400">
-        Clean public-page ad slot (keeps chatting 100% free). Add{" "}
-        <code className="rounded bg-white/5 px-1 text-[10px] text-violet-300">
-          ADSENSE_CLIENT_ID
-        </code>{" "}
-        to activate.
+        Chatting on Fablecast AI is always 100% free. Support the platform for flagship models &amp;
+        full-cast recasting.
       </p>
       <Link
         to="/plus"
         className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 hover:underline"
       >
         <Crown className="h-3 w-3" />
-        Go 100% Ad-Free with Fablecast Plus
+        Explore Fablecast Plus
       </Link>
     </div>
   );

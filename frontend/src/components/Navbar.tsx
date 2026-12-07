@@ -346,6 +346,24 @@ export function Navbar() {
                   Sign In / Sign Up
                 </Link>
               )}
+
+              <div className="flex items-center justify-center gap-3 pt-1 text-[10px] text-zinc-500">
+                <Link
+                  to="/privacy"
+                  onClick={() => setDrawerOpen(false)}
+                  className="hover:text-zinc-300"
+                >
+                  Privacy
+                </Link>
+                <span>•</span>
+                <Link
+                  to="/terms"
+                  onClick={() => setDrawerOpen(false)}
+                  className="hover:text-zinc-300"
+                >
+                  Terms
+                </Link>
+              </div>
             </div>
           </div>
         </div>

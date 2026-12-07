@@ -1,4 +1,6 @@
 from collections.abc import AsyncGenerator
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
@@ -11,12 +13,47 @@ settings = get_settings()
 (BACKEND_ROOT / "data").mkdir(parents=True, exist_ok=True)
 (BACKEND_ROOT / "data" / "uploads").mkdir(parents=True, exist_ok=True)
 
-connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
+
+def _prepare_async_db(raw_url: str) -> tuple[str, dict]:
+    """Normalize SQLite or hosted PostgreSQL URLs (Neon, Supabase, Render) for async SQLAlchemy."""
+    url = raw_url.strip()
+    if url.startswith("sqlite"):
+        return url, {"check_same_thread": False}
+
+    # Normalize postgres:// or postgresql:// -> postgresql+asyncpg://
+    if url.startswith("postgres://"):
+        url = "postgresql+asyncpg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://") and "+asyncpg" not in url:
+        url = "postgresql+asyncpg://" + url[len("postgresql://") :]
+
+    # asyncpg rejects sslmode/channel_binding query args; pass ssl via connect_args instead
+    parts = urlsplit(url)
+    query_pairs = parse_qsl(parts.query, keep_blank_values=True)
+    need_ssl = False
+    filtered_pairs: list[tuple[str, str]] = []
+    for k, v in query_pairs:
+        kl = k.lower()
+        if kl == "sslmode":
+            if v.lower() not in ("disable", "allow"):
+                need_ssl = True
+            continue
+        if kl == "channel_binding":
+            continue
+        filtered_pairs.append((k, v))
+
+    clean_url = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered_pairs), parts.fragment))
+    connect_args: dict = {"ssl": "require"} if need_ssl else {}
+    return clean_url, connect_args
+
+
+db_url, connect_args = _prepare_async_db(settings.database_url)
+is_sqlite = db_url.startswith("sqlite")
 
 engine = create_async_engine(
-    settings.database_url,
+    db_url,
     echo=False,
     connect_args=connect_args,
+    pool_pre_ping=not is_sqlite,
 )
 
 AsyncSessionLocal = async_sessionmaker(

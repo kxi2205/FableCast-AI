@@ -4,6 +4,7 @@ from app.models.story import Story, StoryChapter, StoryRole
 from app.models.chat import ChatSession, Message
 from app.models.rag import RagChunk
 from app.models.community import UserReaction
+from app.models.upload import UploadedAsset
 
 __all__ = [
     "User",
@@ -16,4 +17,5 @@ __all__ = [
     "Message",
     "RagChunk",
     "UserReaction",
+    "UploadedAsset",
 ]

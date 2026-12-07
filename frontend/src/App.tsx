@@ -10,6 +10,7 @@ import { CharacterStudioPage } from "./pages/CharacterStudioPage";
 import { ChatPage } from "./pages/ChatPage";
 import { DiscoverPage } from "./pages/DiscoverPage";
 import { ImportBookPage } from "./pages/ImportBookPage";
+import { LegalPage } from "./pages/LegalPage";
 import { MyLibraryPage } from "./pages/MyLibraryPage";
 import { PlaythroughReaderPage } from "./pages/PlaythroughReaderPage";
 import { PlaythroughsPage } from "./pages/PlaythroughsPage";
@@ -64,6 +65,8 @@ function AppRoutes() {
           <Route path="/playthroughs" element={<PlaythroughsPage />} />
           <Route path="/playthroughs/:id" element={<PlaythroughReaderPage />} />
           <Route path="/plus" element={<PricingPage />} />
+          <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+          <Route path="/terms" element={<LegalPage doc="terms" />} />
           <Route
             path="/stories/new"
             element={
