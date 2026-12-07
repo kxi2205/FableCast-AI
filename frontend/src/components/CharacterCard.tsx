@@ -57,11 +57,11 @@ export function CharacterCard({ bot }: { bot: CharacterCardType }) {
   return (
     <Link
       to={`/characters/${bot.id}`}
-      className="cosmic-card cosmic-card-hover group flex flex-col overflow-hidden rounded-xl sm:rounded-2xl"
+      className="cosmic-card cosmic-card-hover group flex h-[272px] w-full min-w-0 flex-col overflow-hidden rounded-xl sm:h-[360px] sm:rounded-2xl"
     >
-      {/* Visual Artwork Banner — compact portrait ratio on mobile for 2-up grid */}
+      {/* Visual Artwork Banner — exact uniform height on mobile and desktop */}
       <div
-        className={`relative aspect-[4/3.6] w-full overflow-hidden bg-gradient-to-br sm:aspect-[4/3] ${pickGradient(bot.name)}`}
+        className={`relative h-[144px] w-full shrink-0 overflow-hidden bg-gradient-to-br sm:h-[200px] ${pickGradient(bot.name)}`}
       >
         <img
           src={bot.avatar_url || fallbackAvatar(bot.name)}
@@ -140,8 +140,8 @@ export function CharacterCard({ bot }: { bot: CharacterCardType }) {
       </div>
 
       {/* Card Body */}
-      <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4">
-        <div>
+      <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden p-2.5 sm:p-4">
+        <div className="min-w-0 overflow-hidden">
           <h3 className="truncate text-[13px] font-extrabold text-white group-hover:text-violet-200 sm:text-[15px]">
             {bot.name}
           </h3>
@@ -153,23 +153,21 @@ export function CharacterCard({ bot }: { bot: CharacterCardType }) {
           </p>
         </div>
 
-        {bot.tags.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1 sm:mt-3.5 sm:gap-1.5">
-            {bot.tags.slice(0, 2).map((tag) => (
-              <span
-                key={tag}
-                className="rounded border border-violet-400/20 bg-violet-500/10 px-1.5 py-0.5 text-[9px] font-semibold capitalize text-violet-200/90 sm:rounded-md sm:px-2 sm:text-[10px]"
-              >
-                {tag}
-              </span>
-            ))}
-            {bot.tags[2] && (
-              <span className="hidden rounded-md border border-violet-400/20 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-violet-200/90 sm:inline">
-                {bot.tags[2]}
-              </span>
-            )}
-          </div>
-        )}
+        <div className="mt-1.5 flex h-[22px] shrink-0 items-center gap-1 overflow-hidden sm:mt-2.5 sm:h-[24px] sm:gap-1.5">
+          {bot.tags.slice(0, 2).map((tag) => (
+            <span
+              key={tag}
+              className="shrink-0 truncate rounded border border-violet-400/20 bg-violet-500/10 px-1.5 py-0.5 text-[9px] font-semibold capitalize text-violet-200/90 sm:rounded-md sm:px-2 sm:text-[10px]"
+            >
+              {tag}
+            </span>
+          ))}
+          {bot.tags[2] && (
+            <span className="hidden shrink-0 truncate rounded-md border border-violet-400/20 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-violet-200/90 sm:inline">
+              {bot.tags[2]}
+            </span>
+          )}
+        </div>
       </div>
     </Link>
   );
