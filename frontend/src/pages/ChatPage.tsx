@@ -806,8 +806,8 @@ export function ChatPage() {
         </form>
       </div>
 
-      {/* Right "Active Scene & Cast" Sidebar — compact, zero outer scroll */}
-      <aside className="cosmic-card hidden h-full min-h-0 flex-col justify-between gap-2.5 overflow-hidden rounded-3xl p-3 lg:col-span-4 lg:flex xl:col-span-3">
+      {/* Right "Active Scene & Cast" Sidebar — compact, cleanly stacked */}
+      <aside className="cosmic-card hidden h-full min-h-0 flex-col gap-3.5 overflow-y-auto rounded-3xl p-3.5 lg:col-span-4 lg:flex xl:col-span-3">
         <div className="flex shrink-0 items-center justify-between border-b border-violet-500/15 pb-2">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-white">
             Active Scene &amp; Cast
@@ -954,7 +954,7 @@ export function ChatPage() {
               Manage →
             </button>
           </div>
-          <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-zinc-400">
+          <p className="mt-1.5 line-clamp-4 text-[11px] leading-relaxed text-zinc-400">
             {memoryOverview?.rolling_summary
               ? memoryOverview.rolling_summary
                   .replace(/\*\*/g, "")
