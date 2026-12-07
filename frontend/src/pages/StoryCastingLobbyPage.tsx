@@ -356,7 +356,7 @@ export function StoryCastingLobbyPage() {
             <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400 sm:mb-2 sm:text-[11px]">
               Read Original Manuscript
             </p>
-            <div className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto overflow-y-hidden pb-1 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
               {story.chapters.map((ch, idx) => (
                 <button
                   key={ch.id}
@@ -740,7 +740,7 @@ export function StoryCastingLobbyPage() {
               </div>
 
               {/* Multi-Tag Filter Row (horizontal scroll on mobile, wrap on desktop) */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto overflow-y-hidden pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
                 {CAST_TAG_FILTERS.map((tag) => {
                   const active = selectedBotTags.includes(tag);
                   return (

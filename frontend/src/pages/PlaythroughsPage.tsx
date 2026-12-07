@@ -105,8 +105,8 @@ export function PlaythroughsPage() {
       </div>
 
       {/* Tabs + Sort */}
-      <div className="mt-3 flex items-center justify-between gap-2 border-b border-violet-500/15 pb-2.5 sm:mt-6 sm:flex-wrap sm:gap-4 sm:pb-3">
-        <div className="flex items-center gap-4 overflow-x-auto sm:gap-6">
+      <div className="mt-3 flex items-center justify-between gap-2 border-b border-violet-500/15 sm:mt-6 sm:flex-wrap sm:gap-4">
+        <div className="no-scrollbar flex items-center gap-4 overflow-x-auto overflow-y-hidden sm:gap-6">
           {[
             { id: "all" as const, label: "All Reads", shortLabel: "All" },
             { id: "story_playthrough" as const, label: "Recast Stories", shortLabel: "Stories" },
@@ -118,30 +118,32 @@ export function PlaythroughsPage() {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`relative shrink-0 pb-1.5 text-xs font-bold transition sm:pb-2 sm:text-sm ${
+              className={`relative shrink-0 pb-2.5 text-xs font-bold transition sm:pb-3 sm:text-sm ${
                 tab === t.id ? "text-white" : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
               <span className="sm:hidden">{t.shortLabel}</span>
               <span className="hidden sm:inline">{t.label}</span>
               {tab === t.id && (
-                <span className="absolute bottom-[-11px] left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 shadow-[0_0_10px_#a855f7] sm:bottom-[-13px]" />
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400" />
               )}
             </button>
           ))}
         </div>
 
-        <CosmicSelect
-          size="xs"
-          className="min-w-[100px] sm:min-w-[140px]"
-          ariaLabel="Sort playthroughs"
-          value={sort}
-          onChange={(val) => setSort(val as "popular" | "newest")}
-          options={[
-            { value: "popular", label: "Popular" },
-            { value: "newest", label: "Newest" },
-          ]}
-        />
+        <div className="pb-2 sm:pb-2.5">
+          <CosmicSelect
+            size="xs"
+            className="min-w-[100px] sm:min-w-[140px]"
+            ariaLabel="Sort playthroughs"
+            value={sort}
+            onChange={(val) => setSort(val as "popular" | "newest")}
+            options={[
+              { value: "popular", label: "Popular" },
+              { value: "newest", label: "Newest" },
+            ]}
+          />
+        </div>
       </div>
 
       <div className="mt-3.5 sm:mt-6">

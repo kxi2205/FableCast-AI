@@ -303,7 +303,7 @@ export function MyLibraryPage() {
       </div>
 
       {/* Library Tabs */}
-      <div className="mt-3.5 flex items-center gap-3.5 overflow-x-auto border-b border-violet-500/15 pb-2.5 sm:mt-6 sm:gap-5 sm:pb-3">
+      <div className="no-scrollbar mt-3.5 flex items-center gap-4 overflow-x-auto overflow-y-hidden border-b border-violet-500/15 sm:mt-6 sm:gap-5">
         {tabs.map((t) => {
           const active = activeTab === t.id;
           return (
@@ -311,7 +311,7 @@ export function MyLibraryPage() {
               key={t.id}
               type="button"
               onClick={() => selectTab(t.id)}
-              className={`relative flex shrink-0 items-center gap-1.5 pb-1.5 text-xs font-bold transition sm:gap-2 sm:pb-2 sm:text-sm ${
+              className={`relative flex shrink-0 items-center gap-1.5 pb-2.5 text-xs font-bold transition sm:gap-2 sm:pb-3 sm:text-sm ${
                 active ? "text-white" : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
@@ -325,7 +325,7 @@ export function MyLibraryPage() {
                 {t.count}
               </span>
               {active && (
-                <span className="absolute bottom-[-11px] left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 shadow-[0_0_10px_#a855f7] sm:bottom-[-13px]" />
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400" />
               )}
             </button>
           );
