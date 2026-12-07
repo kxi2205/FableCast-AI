@@ -78,8 +78,8 @@ export function ShareModal({ open, title, subtitle, url, onClose }: ShareModalPr
       icon: Share2,
     },
     {
-      name: "Email",
-      href: `mailto:?subject=${encodedText}&body=${encodedFull}`,
+      name: "Gmail",
+      href: `https://mail.google.com/mail/?view=cm&fs=1&su=${encodedText}&body=${encodedFull}`,
       bg: "border-violet-400/30 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25",
       icon: Mail,
     },
