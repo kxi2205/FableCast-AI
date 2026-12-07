@@ -236,6 +236,23 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ variant_index: variantIndex }),
     }),
+  editMessage: (sessionId: string, messageId: string, content: string) =>
+    request<ChatSessionDetail>(`/api/chats/${sessionId}/messages/${messageId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ content }),
+    }),
+  deleteMessage: (sessionId: string, messageId: string) =>
+    request<ChatSessionDetail>(`/api/chats/${sessionId}/messages/${messageId}`, {
+      method: "DELETE",
+    }),
+  rewindToMessage: (sessionId: string, messageId: string) =>
+    request<ChatSessionDetail>(`/api/chats/${sessionId}/messages/${messageId}/rewind`, {
+      method: "POST",
+    }),
+  branchChatFromMessage: (sessionId: string, messageId: string) =>
+    request<ChatSessionDetail>(`/api/chats/${sessionId}/messages/${messageId}/branch`, {
+      method: "POST",
+    }),
   deleteChat: (sessionId: string) => request<void>(`/api/chats/${sessionId}`, { method: "DELETE" }),
 
   // RAG Memory Drawer

@@ -25,6 +25,7 @@ from app.schemas.chat import (
     ChatStorySummary,
     MemoryChunkOut,
     MessageOut,
+    MessageUpdateRequest,
     PinMemoryRequest,
     SendMessageRequest,
     SendMessageResponse,
@@ -810,6 +811,189 @@ async def switch_turn_variant(
     session.updated_at = datetime.now(timezone.utc)
     await db.commit()
     return await get_chat(session_id, current_user=current_user, db=db)
+
+
+@router.patch("/{session_id}/messages/{message_id}", response_model=ChatSessionDetail)
+async def edit_message(
+    session_id: str,
+    message_id: str,
+    payload: MessageUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    sess_res = await db.execute(
+        select(ChatSession).where(
+            ChatSession.id == session_id, ChatSession.user_id == current_user.id
+        )
+    )
+    session = sess_res.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    msg_res = await db.execute(
+        select(Message).where(Message.id == message_id, Message.session_id == session_id)
+    )
+    msg = msg_res.scalar_one_or_none()
+    if not msg:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found.")
+
+    msg.content = payload.content.strip()
+    session.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    return await get_chat(session_id, current_user=current_user, db=db)
+
+
+@router.delete("/{session_id}/messages/{message_id}", response_model=ChatSessionDetail)
+async def delete_message(
+    session_id: str,
+    message_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    sess_res = await db.execute(
+        select(ChatSession).where(
+            ChatSession.id == session_id, ChatSession.user_id == current_user.id
+        )
+    )
+    session = sess_res.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    msg_res = await db.execute(
+        select(Message).where(Message.id == message_id, Message.session_id == session_id)
+    )
+    msg = msg_res.scalar_one_or_none()
+    if not msg:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found.")
+
+    await db.delete(msg)
+    session.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    return await get_chat(session_id, current_user=current_user, db=db)
+
+
+@router.post("/{session_id}/messages/{message_id}/rewind", response_model=ChatSessionDetail)
+async def rewind_to_message(
+    session_id: str,
+    message_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    sess_res = await db.execute(
+        select(ChatSession)
+        .options(selectinload(ChatSession.messages))
+        .where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+    )
+    session = sess_res.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    ordered = sorted(
+        list(session.messages or []),
+        key=lambda m: (m.created_at, m.sequence_index, m.id),
+    )
+    target_idx = next((i for i, m in enumerate(ordered) if m.id == message_id), None)
+    if target_idx is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found.")
+
+    to_delete_ids = [m.id for m in ordered[target_idx + 1 :]]
+    if to_delete_ids:
+        await db.execute(delete(Message).where(Message.id.in_(to_delete_ids)))
+    session.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    return await get_chat(session_id, current_user=current_user, db=db)
+
+
+@router.post(
+    "/{session_id}/messages/{message_id}/branch",
+    response_model=ChatSessionDetail,
+    status_code=status.HTTP_201_CREATED,
+)
+async def branch_chat_from_message(
+    session_id: str,
+    message_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    sess_res = await db.execute(
+        select(ChatSession)
+        .options(selectinload(ChatSession.messages))
+        .where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+    )
+    session = sess_res.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
+
+    active_ordered = sorted(
+        _active_messages(list(session.messages or [])),
+        key=lambda m: (m.created_at, m.sequence_index, m.id),
+    )
+    target_idx = next((i for i, m in enumerate(active_ordered) if m.id == message_id), None)
+    if target_idx is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found.")
+
+    branch_title = session.title
+    if not branch_title.endswith("(Branch)"):
+        branch_title = f"{branch_title[:148]} (Branch)"
+
+    new_session = ChatSession(
+        user_id=current_user.id,
+        mode=session.mode,
+        narrative_mode=session.narrative_mode,
+        character_id=session.character_id,
+        story_id=session.story_id,
+        user_persona_id=session.user_persona_id,
+        user_role_id=session.user_role_id,
+        title=branch_title,
+        greeting_index=session.greeting_index,
+        current_chapter_index=session.current_chapter_index,
+        cast_assignments=dict(session.cast_assignments or {}),
+        rolling_summary=session.rolling_summary or "",
+    )
+    db.add(new_session)
+    await db.flush()
+
+    turn_map: dict[str, str] = {}
+    for m in active_ordered[: target_idx + 1]:
+        mapped_turn = turn_map.setdefault(m.turn_group_id, str(uuid.uuid4()))
+        db.add(
+            Message(
+                session_id=new_session.id,
+                turn_group_id=mapped_turn,
+                sequence_index=m.sequence_index,
+                variant_index=0,
+                is_active=True,
+                sender_type=m.sender_type,
+                message_type=m.message_type,
+                speaker_name=m.speaker_name,
+                role_id=m.role_id,
+                character_bot_id=m.character_bot_id,
+                content=m.content,
+                created_at=m.created_at,
+            )
+        )
+
+    mem_res = await db.execute(
+        select(RagChunk).where(
+            RagChunk.namespace == "session_memory", RagChunk.session_id == session.id
+        )
+    )
+    for chunk in mem_res.scalars().all():
+        db.add(
+            RagChunk(
+                namespace="session_memory",
+                session_id=new_session.id,
+                chunk_type=chunk.chunk_type,
+                title=chunk.title,
+                content=chunk.content,
+                embedding=chunk.embedding,
+                keywords=chunk.keywords,
+                importance=chunk.importance,
+            )
+        )
+
+    await db.commit()
+    return await get_chat(new_session.id, current_user=current_user, db=db)
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)

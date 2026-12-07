@@ -19,8 +19,8 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ChatBubble } from "../components/ChatBubble";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ChatBubble, type ChatBubbleActions } from "../components/ChatBubble";
 import { CosmicSelect } from "../components/CosmicSelect";
 import { InfoTooltip } from "../components/InfoTooltip";
 import { useAuth } from "../context/AuthContext";
@@ -92,8 +92,10 @@ function renderMemoryContent(content: string) {
 
 export function ChatPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const feedRef = useRef<HTMLDivElement>(null);
+  const [toastMsg, setToastMsg] = useState("");
 
   const [session, setSession] = useState<ChatSessionDetail | null>(null);
   const [personas, setPersonas] = useState<UserPersona[]>([]);
@@ -356,6 +358,78 @@ export function ChatPage() {
     setSession(await api.getChat(session.id));
   };
 
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => {
+      setToastMsg((curr) => (curr === msg ? "" : curr));
+    }, 2600);
+  };
+
+  const messageActions: ChatBubbleActions = {
+    onEdit: async (msg, newContent) => {
+      if (!session) return;
+      setError("");
+      try {
+        const updated = await api.editMessage(session.id, msg.id, newContent);
+        setSession(updated);
+        showToast("Message updated");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not edit message.");
+      }
+    },
+    onDelete: async (msg) => {
+      if (!session) return;
+      setError("");
+      try {
+        const updated = await api.deleteMessage(session.id, msg.id);
+        setSession(updated);
+        showToast("Message removed");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not remove message.");
+      }
+    },
+    onRewind: async (msg) => {
+      if (!session) return;
+      if (!window.confirm("Rewind to this message? All messages after it will be deleted.")) {
+        return;
+      }
+      setError("");
+      try {
+        const updated = await api.rewindToMessage(session.id, msg.id);
+        setSession(updated);
+        showToast("Rewound chat to selected message");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not rewind chat.");
+      }
+    },
+    onBranch: async (msg) => {
+      if (!session) return;
+      setError("");
+      try {
+        const branched = await api.branchChatFromMessage(session.id, msg.id);
+        showToast("Started a new chat from here");
+        navigate(`/chat/${branched.id}`);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not start new chat from here.");
+      }
+    },
+    onPin: async (msg) => {
+      if (!session) return;
+      setError("");
+      try {
+        const title = `Pinned from ${msg.speaker_name || "Chat"}`.slice(0, 120);
+        const content = msg.content.slice(0, 1950);
+        await api.pinSessionMemory(session.id, { title, content });
+        if (memoryOpen) {
+          setMemoryOverview(await api.getSessionMemory(session.id));
+        }
+        showToast("Pinned to Storyline Memory");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not pin message.");
+      }
+    },
+  };
+
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-[1600px] px-4 py-8 sm:px-7">
@@ -515,7 +589,7 @@ export function ChatPage() {
           ref={feedRef}
           className="min-h-0 flex-1 space-y-3 overflow-y-auto px-2.5 py-3 sm:space-y-4 sm:px-6 sm:py-5"
         >
-          {session.messages.map((msg) => {
+          {session.messages.map((msg, idx) => {
             const actor = resolveMessageActor(msg);
             return (
               <ChatBubble
@@ -525,9 +599,17 @@ export function ChatPage() {
                 userAvatar={activeUserAvatar}
                 roleBadge={actor.roleBadge}
                 colorIndex={actor.colorIndex}
+                actions={messageActions}
+                canRewind={idx < session.messages.length - 1}
               />
             );
           })}
+
+          {toastMsg && (
+            <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-violet-400/40 bg-[#171a30]/95 px-4 py-1.5 text-xs font-semibold text-violet-100 shadow-2xl backdrop-blur-xl">
+              {toastMsg}
+            </div>
+          )}
 
           {sending && (
             <div className="flex items-center gap-3" aria-label="Typing">

@@ -34,6 +34,10 @@ class SendMessageRequest(BaseModel):
     message_type: Literal["speech", "narration", "classic_rp"] = "classic_rp"
 
 
+class MessageUpdateRequest(BaseModel):
+    content: str = Field(..., min_length=1, max_length=6000)
+
+
 class SwitchVariantRequest(BaseModel):
     variant_index: int = Field(..., ge=0)
 
