@@ -1,5 +1,6 @@
 import {
   CheckCircle2,
+  ChevronDown,
   Clapperboard,
   FilePlus2,
   Globe,
@@ -139,6 +140,8 @@ export function StoryStudioPage() {
 
   // Status & Modals
   const [mobilePane, setMobilePane] = useState<"write" | "chapters" | "cast">("write");
+  const [showAllPresetTags, setShowAllPresetTags] = useState(false);
+  const [showMobileLore, setShowMobileLore] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
   const [saving, setSaving] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -477,24 +480,29 @@ export function StoryStudioPage() {
     );
 
     return (
-      <div className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-7">
-        <div className="mb-6">
-          <h1 className="text-2xl font-extrabold text-white sm:text-3xl">Start a New Story</h1>
-          <p className="mt-1 text-sm text-zinc-400">
+      <div className="mx-auto w-full max-w-[1600px] px-3 py-3 sm:px-7 sm:py-7">
+        <div className="mb-3.5 sm:mb-6">
+          <h1 className="text-lg font-extrabold text-white sm:text-3xl">
+            <span className="sm:hidden">New Story</span>
+            <span className="hidden sm:inline">Start a New Story</span>
+          </h1>
+          <p className="mt-1 hidden text-sm text-zinc-400 sm:block">
             Write chapters in a rich doc editor, track cast roles live in a side panel, and let
             readers recast any character bot on Fablecast AI into your world.
           </p>
         </div>
 
-        <form onSubmit={handleCreateStory} className="space-y-6">
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <form onSubmit={handleCreateStory} className="space-y-4 sm:space-y-6">
+          <div className="grid grid-cols-1 gap-3.5 sm:gap-6 lg:grid-cols-12">
             {/* Left Column: Cover, Title, Synopsis & World Lore */}
-            <div className="cosmic-card space-y-5 rounded-3xl p-6 lg:col-span-7">
-              <h2 className="text-sm font-extrabold text-white">Story Identity &amp; Premise</h2>
+            <div className="cosmic-card space-y-3.5 rounded-2xl p-3.5 sm:space-y-5 sm:rounded-3xl sm:p-6 lg:col-span-7">
+              <h2 className="text-xs font-extrabold text-white sm:text-sm">
+                Story Identity &amp; Premise
+              </h2>
 
               {/* Cover Preview + Title Row */}
-              <div className="flex items-start gap-4">
-                <div className="flex shrink-0 flex-col items-center gap-2">
+              <div className="flex items-start gap-3 sm:gap-4">
+                <div className="flex shrink-0 flex-col items-center gap-1.5 sm:gap-2">
                   <input
                     ref={coverInputRef}
                     type="file"
@@ -507,7 +515,7 @@ export function StoryStudioPage() {
                     disabled={uploadingCover}
                     onClick={() => coverInputRef.current?.click()}
                     title="Upload story cover image"
-                    className="group relative flex h-24 w-20 items-center justify-center overflow-hidden rounded-2xl border-2 border-violet-400/35 bg-gradient-to-br from-violet-900/40 via-[#12152c] to-amber-900/30 shadow-lg transition hover:border-violet-400"
+                    className="group relative flex h-20 w-16 items-center justify-center overflow-hidden rounded-xl border-2 border-violet-400/35 bg-gradient-to-br from-violet-900/40 via-[#12152c] to-amber-900/30 shadow-lg transition hover:border-violet-400 sm:h-24 sm:w-20 sm:rounded-2xl"
                   >
                     {newCoverUrl ? (
                       <img
@@ -516,7 +524,7 @@ export function StoryStudioPage() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <Clapperboard className="h-7 w-7 text-violet-300/75" />
+                      <Clapperboard className="h-6 w-6 text-violet-300/75 sm:h-7 sm:w-7" />
                     )}
                     <span className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition group-hover:opacity-100">
                       <Upload className="h-4 w-4 text-white" />
@@ -526,16 +534,17 @@ export function StoryStudioPage() {
                     type="button"
                     disabled={uploadingCover}
                     onClick={() => coverInputRef.current?.click()}
-                    className="inline-flex w-20 items-center justify-center gap-1 rounded-lg border border-violet-400/35 bg-violet-500/15 px-2 py-1 text-[10px] font-bold text-violet-200 transition hover:bg-violet-500/25 disabled:opacity-50"
+                    title="Upload cover image"
+                    className="inline-flex w-16 items-center justify-center gap-1 rounded-lg border border-violet-400/35 bg-violet-500/15 px-1.5 py-1 text-[10px] font-bold text-violet-200 transition hover:bg-violet-500/25 disabled:opacity-50 sm:w-20 sm:px-2"
                   >
                     <Upload className="h-3 w-3 shrink-0" />
                     {uploadingCover ? "..." : "Cover"}
                   </button>
                 </div>
 
-                <div className="flex-1 space-y-3">
+                <div className="min-w-0 flex-1 space-y-2 sm:space-y-3">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                    <label className="mb-1 block text-[11px] font-semibold text-zinc-300 sm:text-xs">
                       Story Title *
                     </label>
                     <input
@@ -544,18 +553,18 @@ export function StoryStudioPage() {
                       value={newTitle}
                       onChange={(e) => setNewTitle(e.target.value)}
                       placeholder="e.g., Ashes of the Velvet Throne"
-                      className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                      className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-1.5 text-xs text-white outline-none focus:border-violet-400 sm:px-3.5 sm:py-2.5 sm:text-sm"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                      Cover Image URL (Optional)
+                    <label className="mb-1 block text-[11px] font-semibold text-zinc-300 sm:text-xs">
+                      Cover URL (Optional)
                     </label>
                     <input
                       value={newCoverUrl}
                       onChange={(e) => setNewCoverUrl(e.target.value)}
                       placeholder="Or paste a cover image URL..."
-                      className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2 text-xs text-white outline-none focus:border-violet-400"
+                      className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-1.5 text-xs text-white outline-none focus:border-violet-400 sm:px-3.5 sm:py-2"
                     />
                   </div>
                 </div>
@@ -563,67 +572,79 @@ export function StoryStudioPage() {
 
               {/* Synopsis / Premise */}
               <div>
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <label className="flex items-center text-xs font-semibold text-zinc-300">
+                <div className="mb-1 flex items-center justify-between gap-2 sm:mb-1.5">
+                  <label className="flex items-center text-[11px] font-semibold text-zinc-300 sm:text-xs">
                     Synopsis / Premise *
                     <InfoTooltip text="Write a 1–3 sentence hook explaining the setting, stakes, and central conflict. Readers see this on the Stories page, and the AI uses it to guide the opening scene." />
                   </label>
                   <span
-                    className={`text-[11px] font-semibold ${
+                    className={`text-[10px] font-semibold sm:text-[11px] ${
                       synopsisReady ? "text-emerald-300" : "text-amber-300"
                     }`}
                   >
                     {synopsisReady
-                      ? `${synopsisLen} / 1000`
-                      : `${synopsisLen} / ${MIN_SYNOPSIS_CHARS} min chars`}
+                      ? `${synopsisLen}/1000`
+                      : `${synopsisLen}/${MIN_SYNOPSIS_CHARS} min`}
                   </span>
                 </div>
                 <textarea
-                  rows={5}
+                  rows={3}
                   required
                   maxLength={1000}
                   value={newSynopsis}
                   onChange={(e) => setNewSynopsis(e.target.value)}
-                  placeholder="Describe the setting, main conflict, and what pulls the cast together—at least 80 characters (1–2 solid sentences)..."
-                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm leading-relaxed text-white outline-none focus:border-violet-400"
+                  placeholder="Describe the setting, conflict, and what pulls the cast together (min 80 chars)..."
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-xs leading-relaxed text-white outline-none focus:border-violet-400 sm:min-h-[120px] sm:px-3.5 sm:py-2.5 sm:text-sm"
                 />
               </div>
 
-              {/* Optional World Lore */}
+              {/* Optional World Lore — collapsible on mobile */}
               <div>
-                <label className="mb-1.5 flex items-center text-xs font-semibold text-zinc-300">
-                  World Rules &amp; Setting Notes (Optional)
-                  <InfoTooltip text="Optional background lore—like magic systems, kingdoms, factions, or timeline rules—that every recast character should stay consistent with." />
-                </label>
-                <textarea
-                  rows={3}
-                  maxLength={4000}
-                  value={newWorldLore}
-                  onChange={(e) => setNewWorldLore(e.target.value)}
-                  placeholder="Optional world lore, magic rules, factions, or key locations (you can also edit this later in the editor)..."
-                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
-                />
+                <button
+                  type="button"
+                  onClick={() => setShowMobileLore((v) => !v)}
+                  className="flex w-full items-center justify-between rounded-xl border border-violet-400/20 bg-[#0c0e1e] px-3 py-2 text-[11px] font-semibold text-violet-200 sm:hidden"
+                >
+                  <span>World Rules &amp; Setting Notes (Optional)</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${showMobileLore ? "rotate-180" : ""}`}
+                  />
+                </button>
+                <div className={showMobileLore ? "mt-2 sm:mt-0" : "hidden sm:block"}>
+                  <label className="mb-1.5 hidden items-center text-xs font-semibold text-zinc-300 sm:flex">
+                    World Rules &amp; Setting Notes (Optional)
+                    <InfoTooltip text="Optional background lore—like magic systems, kingdoms, factions, or timeline rules—that every recast character should stay consistent with." />
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={4000}
+                    value={newWorldLore}
+                    onChange={(e) => setNewWorldLore(e.target.value)}
+                    placeholder="Optional world lore, magic rules, factions, or key locations..."
+                    className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-xs text-white outline-none focus:border-violet-400 sm:min-h-[84px] sm:px-3.5 sm:py-2.5 sm:text-sm"
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Right Column: Genres & Tags Picker (24 presets + custom tag, min 1 / max 5) */}
-            <div className="cosmic-card flex flex-col justify-between space-y-5 rounded-3xl p-6 lg:col-span-5">
-              <div className="space-y-4">
+            {/* Right Column: Genres & Tags Picker (collapsible on mobile, all 24 on desktop) */}
+            <div className="cosmic-card flex flex-col justify-between space-y-3.5 rounded-2xl p-3.5 sm:space-y-5 sm:rounded-3xl sm:p-6 lg:col-span-5">
+              <div className="space-y-3 sm:space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h2 className="flex items-center text-sm font-extrabold text-white">
+                    <h2 className="flex items-center text-xs font-extrabold text-white sm:text-sm">
                       Genres &amp; Tags *
                       <InfoTooltip
                         align="right"
                         text="Pick 1 to 5 genres or tropes that describe your story. Your first selected tag becomes the primary genre badge, and all tags help readers discover your story."
                       />
                     </h2>
-                    <p className="mt-0.5 text-xs text-zinc-400">
-                      Select minimum 1 and up to {MAX_STORY_TAGS} tags.
+                    <p className="mt-0.5 text-[11px] text-zinc-400 sm:text-xs">
+                      Pick 1–{MAX_STORY_TAGS} tags.
                     </p>
                   </div>
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold sm:px-2.5 sm:py-1 sm:text-[11px] ${
                       newTags.length >= 1
                         ? "bg-violet-500/20 text-violet-200"
                         : "bg-rose-500/15 text-rose-300"
@@ -633,18 +654,19 @@ export function StoryStudioPage() {
                   </span>
                 </div>
 
-                {/* 24 Preset Tag Buttons */}
-                <div className="flex flex-wrap gap-2">
-                  {PRESET_STORY_TAGS.map((tag) => {
+                {/* Preset Tag Buttons — first 6 + expand chevron on mobile, all 24 on desktop */}
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  {PRESET_STORY_TAGS.map((tag, idx) => {
                     const active = newTags.includes(tag.value);
                     const disabled = !active && newTags.length >= MAX_STORY_TAGS;
+                    const hideMobile = !showAllPresetTags && !active && idx >= 6;
                     return (
                       <button
                         key={tag.value}
                         type="button"
                         disabled={disabled}
                         onClick={() => toggleNewTag(tag.value)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                        className={`${hideMobile ? "hidden sm:inline-flex" : "inline-flex"} rounded-full border px-2.5 py-1 text-[11px] font-semibold transition sm:px-3 sm:py-1.5 sm:text-xs ${
                           active
                             ? "border-violet-400 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-600/25"
                             : disabled
@@ -656,14 +678,25 @@ export function StoryStudioPage() {
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    onClick={() => setShowAllPresetTags((v) => !v)}
+                    title={showAllPresetTags ? "Show fewer genres" : "Show all genres & tags"}
+                    className="inline-flex items-center gap-0.5 rounded-full border border-violet-400/35 bg-[#151830] px-2.5 py-1 text-[11px] font-semibold text-violet-200 sm:hidden"
+                  >
+                    <span>{showAllPresetTags ? "Less" : "More"}</span>
+                    <ChevronDown
+                      className={`h-3 w-3 transition-transform ${showAllPresetTags ? "rotate-180" : ""}`}
+                    />
+                  </button>
                 </div>
 
                 {/* Custom Tag Input */}
-                <div className="border-t border-white/10 pt-4">
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                    Can&apos;t find yours? Add a custom tag
+                <div className="border-t border-white/10 pt-3 sm:pt-4">
+                  <label className="mb-1 block text-[11px] font-semibold text-zinc-300 sm:mb-1.5 sm:text-xs">
+                    Add a custom tag
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex gap-1.5 sm:gap-2">
                     <input
                       value={customTagInput}
                       onChange={(e) => setCustomTagInput(e.target.value)}
@@ -677,15 +710,16 @@ export function StoryStudioPage() {
                       placeholder={
                         newTags.length >= MAX_STORY_TAGS
                           ? `Max ${MAX_STORY_TAGS} tags reached`
-                          : "e.g., Time Loop, Heist, Found Family..."
+                          : "e.g., Time Loop, Heist..."
                       }
-                      className="flex-1 rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-xs text-white outline-none focus:border-violet-400 disabled:opacity-50"
+                      className="min-w-0 flex-1 rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-1.5 text-xs text-white outline-none focus:border-violet-400 disabled:opacity-50 sm:py-2"
                     />
                     <button
                       type="button"
                       disabled={newTags.length >= MAX_STORY_TAGS || !customTagInput.trim()}
                       onClick={handleAddCustomTag}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-violet-400/35 bg-violet-500/15 px-3 py-2 text-xs font-bold text-violet-200 transition hover:bg-violet-500/25 disabled:opacity-40"
+                      title="Add custom tag"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-violet-400/35 bg-violet-500/15 px-2.5 py-1.5 text-xs font-bold text-violet-200 transition hover:bg-violet-500/25 disabled:opacity-40 sm:px-3 sm:py-2"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Add
@@ -693,11 +727,11 @@ export function StoryStudioPage() {
                   </div>
 
                   {customSelectedTags.length > 0 && (
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <div className="mt-2 flex flex-wrap gap-1.5">
                       {customSelectedTags.map((tag) => (
                         <span
                           key={tag}
-                          className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/45 bg-fuchsia-500/20 px-2.5 py-1 text-[11px] font-semibold text-fuchsia-100"
+                          className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/45 bg-fuchsia-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-fuchsia-100"
                         >
                           #{formatTagLabel(tag)}
                           <button
@@ -716,7 +750,7 @@ export function StoryStudioPage() {
               </div>
 
               {/* Selected Summary + Submit */}
-              <div className="space-y-3 border-t border-white/10 pt-4">
+              <div className="space-y-2.5 border-t border-white/10 pt-3 sm:space-y-3 sm:pt-4">
                 {newTags.length > 0 && (
                   <p className="text-[11px] text-zinc-400">
                     Primary genre:{" "}
@@ -739,7 +773,7 @@ export function StoryStudioPage() {
                 <button
                   type="submit"
                   disabled={creating || newTags.length < 1 || !newTitle.trim() || !synopsisReady}
-                  className="cosmic-glow-btn w-full rounded-xl py-3 text-sm font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-45"
+                  className="cosmic-glow-btn w-full rounded-xl py-2.5 text-xs font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-45 sm:py-3 sm:text-sm"
                 >
                   {creating ? "Opening Story Studio..." : "Create Draft & Open Editor →"}
                 </button>
@@ -760,18 +794,18 @@ export function StoryStudioPage() {
   }
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-[1600px] flex-col overflow-hidden px-3 py-2.5 sm:px-6 sm:py-3">
-      {/* Top Studio Bar */}
-      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] px-4 py-2.5">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+    <div className="mx-auto flex h-full w-full max-w-[1600px] flex-col overflow-hidden px-2 py-2 sm:px-6 sm:py-3">
+      {/* Top Studio Bar — 1 compact row on mobile with icon tooltips */}
+      <div className="mb-2 flex shrink-0 items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#12121c] px-2.5 py-2 sm:mb-3 sm:rounded-2xl sm:px-4 sm:py-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <input
             value={storyTitle}
             onChange={(e) => setStoryTitle(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-lg font-extrabold text-white outline-none focus:text-violet-200"
+            className="min-w-0 flex-1 bg-transparent text-sm font-extrabold text-white outline-none focus:text-violet-200 sm:text-lg"
             placeholder="Story Title"
           />
           <span
-            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+            className={`hidden shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase sm:inline-flex ${
               story.status === "published"
                 ? "bg-emerald-500/15 text-emerald-300"
                 : "bg-zinc-700/50 text-zinc-300"
@@ -781,40 +815,52 @@ export function StoryStudioPage() {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {statusNote && <span className="text-xs text-emerald-300">{statusNote}</span>}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {statusNote && (
+            <span className="hidden text-xs text-emerald-300 sm:inline">{statusNote}</span>
+          )}
           <button
             type="button"
             onClick={() => saveCurrentChapter(false)}
             disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/10 disabled:opacity-50"
+            title="Save chapter"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 p-2 text-xs font-semibold text-zinc-200 hover:bg-white/10 disabled:opacity-50 sm:px-3.5 sm:py-2"
           >
             <Save className="h-3.5 w-3.5" />
-            {saving ? "Saving..." : "Save"}
+            <span className="hidden sm:inline">{saving ? "Saving..." : "Save"}</span>
           </button>
 
           <button
             type="button"
             onClick={handleScanChapterCast}
             disabled={scanning}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/20 disabled:opacity-50"
+            title="Scan chapter for cast roles"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 p-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/20 disabled:opacity-50 sm:px-3.5 sm:py-2"
           >
             <ScanSearch className="h-3.5 w-3.5" />
-            {scanning ? "Scanning..." : "Scan Chapter for Cast"}
+            <span className="hidden sm:inline">
+              {scanning ? "Scanning..." : "Scan Chapter for Cast"}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={handleOpenPublishReview}
             disabled={preparingPublish}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-violet-600/25 hover:bg-violet-500 disabled:opacity-50"
+            title={story.status === "published" ? "Review Cast & Update" : "Review Cast & Publish"}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-2.5 py-2 text-xs font-bold text-white shadow-lg shadow-violet-600/25 hover:bg-violet-500 disabled:opacity-50 sm:px-4"
           >
             <Globe className="h-3.5 w-3.5" />
-            {preparingPublish
-              ? "Curating Cast..."
-              : story.status === "published"
-                ? "Review Cast & Update"
-                : "Review Cast & Publish"}
+            <span className="sm:hidden">
+              {preparingPublish ? "..." : story.status === "published" ? "Update" : "Publish"}
+            </span>
+            <span className="hidden sm:inline">
+              {preparingPublish
+                ? "Curating Cast..."
+                : story.status === "published"
+                  ? "Review Cast & Update"
+                  : "Review Cast & Publish"}
+            </span>
           </button>
         </div>
       </div>
@@ -884,6 +930,7 @@ export function StoryStudioPage() {
                     <button
                       type="button"
                       onClick={() => handleDeleteChapter(ch.id)}
+                      title="Delete chapter"
                       className="ml-2 text-zinc-500 hover:text-rose-300"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

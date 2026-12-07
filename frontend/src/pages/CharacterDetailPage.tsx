@@ -254,6 +254,7 @@ export function CharacterDetailPage() {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  title="Previous opening"
                   onClick={() =>
                     setGreetingIndex((i) => (i - 1 + allGreetings.length) % allGreetings.length)
                   }
@@ -263,6 +264,7 @@ export function CharacterDetailPage() {
                 </button>
                 <button
                   type="button"
+                  title="Next opening"
                   onClick={() => setGreetingIndex((i) => (i + 1) % allGreetings.length)}
                   className="rounded-lg border border-white/10 p-1 text-zinc-300 hover:bg-white/10"
                 >

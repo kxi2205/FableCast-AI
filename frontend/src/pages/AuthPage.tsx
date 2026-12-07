@@ -54,31 +54,31 @@ export function AuthPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-[1600px] items-center px-4 py-10 sm:px-7">
-      <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-12">
-        {/* Left Brand & Value Proposition Panel */}
-        <div className="space-y-6 lg:col-span-7">
-          <div className="flex items-center gap-3.5">
+    <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-[1600px] items-start px-3 py-4 sm:items-center sm:px-7 sm:py-10">
+      <div className="grid w-full grid-cols-1 items-center gap-4 sm:gap-8 lg:grid-cols-12">
+        {/* Left Brand & Value Proposition Panel (compact header on mobile, full panel on desktop) */}
+        <div className="space-y-4 sm:space-y-6 lg:col-span-7">
+          <div className="flex items-center gap-3 sm:gap-3.5">
             <img
               src="/logo.jpg"
               alt={BRAND.name}
-              className="h-14 w-14 rounded-2xl border border-violet-400/45 object-cover shadow-lg shadow-violet-500/30"
+              className="h-11 w-11 rounded-xl border border-violet-400/45 object-cover shadow-lg shadow-violet-500/30 sm:h-14 sm:w-14 sm:rounded-2xl"
             />
             <div>
-              <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{BRAND.name}</h1>
-              <p className="text-sm text-violet-200/80">
+              <h1 className="text-xl font-extrabold text-white sm:text-3xl">{BRAND.name}</h1>
+              <p className="text-xs text-violet-200/80 sm:text-sm">
                 Interactive Characters, Recastable Stories &amp; Living Worlds
               </p>
             </div>
           </div>
 
-          <p className="max-w-xl text-sm leading-relaxed text-zinc-300">
+          <p className="hidden max-w-xl text-sm leading-relaxed text-zinc-300 lg:block">
             Create expressive character bots, write or import novels, recast your favorite
             characters into any role, and share your best playthroughs with the community — 100%
             free to chat.
           </p>
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 lg:grid-cols-1">
+          <div className="hidden grid-cols-1 gap-3.5 lg:grid">
             {HIGHLIGHTS.map((item) => {
               const Icon = item.icon;
               return (
@@ -99,10 +99,10 @@ export function AuthPage() {
           </div>
         </div>
 
-        {/* Right Auth Form Card */}
-        <div className="cosmic-card w-full rounded-3xl p-7 shadow-2xl lg:col-span-5">
+        {/* Right Auth Form Card (immediately visible with zero scroll on mobile!) */}
+        <div className="cosmic-card w-full rounded-2xl p-4 shadow-2xl sm:rounded-3xl sm:p-7 lg:col-span-5">
           <div>
-            <h2 className="text-xl font-extrabold text-white">
+            <h2 className="text-lg font-extrabold text-white sm:text-xl">
               {mode === "signup" ? "Create your account" : "Welcome back"}
             </h2>
             <p className="mt-0.5 text-xs text-zinc-400">
@@ -112,14 +112,14 @@ export function AuthPage() {
             </p>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-1">
+          <div className="mt-4 grid grid-cols-2 rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-1 sm:mt-5">
             <button
               type="button"
               onClick={() => {
                 setMode("signup");
                 setError("");
               }}
-              className={`rounded-lg py-2 text-xs font-semibold transition ${
+              className={`rounded-lg py-1.5 text-xs font-semibold transition sm:py-2 ${
                 mode === "signup" ? "bg-violet-600 text-white" : "text-zinc-400 hover:text-white"
               }`}
             >
@@ -131,7 +131,7 @@ export function AuthPage() {
                 setMode("login");
                 setError("");
               }}
-              className={`rounded-lg py-2 text-xs font-semibold transition ${
+              className={`rounded-lg py-1.5 text-xs font-semibold transition sm:py-2 ${
                 mode === "login" ? "bg-violet-600 text-white" : "text-zinc-400 hover:text-white"
               }`}
             >
@@ -139,49 +139,53 @@ export function AuthPage() {
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <form onSubmit={handleSubmit} className="mt-4 space-y-3 sm:mt-5 sm:space-y-4">
             {mode === "signup" ? (
               <>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                    Username
-                  </label>
-                  <input
-                    required
-                    minLength={3}
-                    maxLength={40}
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="storyteller_01"
-                    className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
-                  />
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-1 sm:gap-4">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-zinc-300 sm:mb-1.5 sm:text-xs">
+                      Username
+                    </label>
+                    <input
+                      required
+                      minLength={3}
+                      maxLength={40}
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="storyteller_01"
+                      className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-xs text-white outline-none focus:border-violet-400 sm:px-3.5 sm:py-2.5 sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-zinc-300 sm:mb-1.5 sm:text-xs">
+                      Display Name
+                    </label>
+                    <input
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder="Optional"
+                      className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-xs text-white outline-none focus:border-violet-400 sm:px-3.5 sm:py-2.5 sm:text-sm"
+                    />
+                  </div>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                    Display Name
+                  <label className="mb-1 block text-[11px] font-semibold text-zinc-300 sm:mb-1.5 sm:text-xs">
+                    Email
                   </label>
-                  <input
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="How characters address you by default"
-                    className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-300">Email</label>
                   <input
                     required
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                    className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-xs text-white outline-none focus:border-violet-400 sm:px-3.5 sm:py-2.5 sm:text-sm"
                   />
                 </div>
               </>
             ) : (
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                <label className="mb-1 block text-[11px] font-semibold text-zinc-300 sm:mb-1.5 sm:text-xs">
                   Username or Email
                 </label>
                 <input
@@ -189,13 +193,15 @@ export function AuthPage() {
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="storyteller_01 or you@example.com"
-                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                  className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-xs text-white outline-none focus:border-violet-400 sm:px-3.5 sm:py-2.5 sm:text-sm"
                 />
               </div>
             )}
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-300">Password</label>
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-300 sm:mb-1.5 sm:text-xs">
+                Password
+              </label>
               <input
                 required
                 minLength={6}
@@ -203,12 +209,12 @@ export function AuthPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 6 characters"
-                className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400"
+                className="w-full rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-xs text-white outline-none focus:border-violet-400 sm:px-3.5 sm:py-2.5 sm:text-sm"
               />
             </div>
 
             {error && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200 sm:px-3.5 sm:py-2.5">
                 {error}
               </div>
             )}
@@ -216,7 +222,7 @@ export function AuthPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="cosmic-glow-btn w-full rounded-xl py-2.5 text-sm font-bold text-white transition disabled:opacity-60"
+              className="cosmic-glow-btn w-full rounded-xl py-2.5 text-xs font-bold text-white transition disabled:opacity-60 sm:text-sm"
             >
               {submitting
                 ? "Please wait..."

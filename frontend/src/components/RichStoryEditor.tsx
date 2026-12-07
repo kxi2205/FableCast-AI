@@ -39,7 +39,7 @@ export function RichStoryEditor({ content, onChange, chapterKey }: RichStoryEdit
     editorProps: {
       attributes: {
         class:
-          "min-h-full focus:outline-none font-editorial text-[17px] leading-8 text-zinc-100 space-y-4 px-6 py-5",
+          "min-h-full focus:outline-none font-editorial text-[15px] leading-7 text-zinc-100 space-y-3.5 px-3.5 py-3 sm:text-[17px] sm:leading-8 sm:space-y-4 sm:px-6 sm:py-5",
       },
     },
   });
@@ -66,9 +66,9 @@ export function RichStoryEditor({ content, onChange, chapterKey }: RichStoryEdit
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d16]">
-      {/* Formatting Toolbar */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#131320] px-3 py-2">
-        <div className="flex flex-wrap items-center gap-1">
+      {/* Formatting Toolbar — single clean scrollable row on mobile */}
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#131320] px-2.5 py-1.5 sm:px-3 sm:py-2">
+        <div className="no-scrollbar flex items-center gap-0.5 overflow-x-auto overflow-y-hidden sm:gap-1">
           <button
             type="button"
             title="Bold (Ctrl+B)"
@@ -159,7 +159,9 @@ export function RichStoryEditor({ content, onChange, chapterKey }: RichStoryEdit
           </button>
         </div>
 
-        <span className="text-xs font-medium text-zinc-500">{wordCount.toLocaleString()} words</span>
+        <span className="shrink-0 text-[11px] font-medium text-zinc-500 sm:text-xs">
+          {wordCount.toLocaleString()}w
+        </span>
       </div>
 
       {/* Document Surface (scrolls internally when content grows) */}

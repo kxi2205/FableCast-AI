@@ -91,7 +91,7 @@ export function ShareModal({ open, title, subtitle, url, onClose }: ShareModalPr
       onClick={onClose}
     >
       <div
-        className="cosmic-card w-full max-w-md rounded-3xl p-6 shadow-2xl"
+        className="cosmic-card w-full max-w-md rounded-2xl p-4 shadow-2xl sm:rounded-3xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3.5">

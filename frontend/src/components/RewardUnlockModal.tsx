@@ -59,15 +59,16 @@ export function RewardUnlockModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="cosmic-card w-full max-w-md rounded-3xl p-6">
+      <div className="cosmic-card w-full max-w-md rounded-2xl p-4 sm:rounded-3xl sm:p-6">
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
             <Clapperboard className="h-5 w-5 text-amber-300" />
-            <h2 className="text-base font-extrabold text-white">{title}</h2>
+            <h2 className="text-sm font-extrabold text-white sm:text-base">{title}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
+            title="Close"
             className="rounded-lg p-1 text-zinc-400 hover:text-white"
           >
             <X className="h-5 w-5" />
