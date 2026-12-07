@@ -70,8 +70,8 @@ export function CharacterCard({ bot }: { bot: CharacterCardType }) {
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111326] via-transparent to-black/30" />
 
-        {/* Top-left Featured / Castable pills */}
-        <div className="absolute left-1.5 top-1.5 flex flex-col gap-1 sm:left-2.5 sm:top-2.5">
+        {/* Top-left Featured / Castable / 18+ pills */}
+        <div className="absolute left-1.5 top-1.5 flex flex-col items-start gap-1 sm:left-2.5 sm:top-2.5">
           {bot.is_featured && (
             <span className="inline-flex items-center gap-0.5 rounded-full border border-fuchsia-300/50 bg-gradient-to-r from-violet-600/90 to-fuchsia-600/90 px-1.5 py-0.5 text-[9px] font-extrabold text-white shadow-md backdrop-blur-md sm:gap-1 sm:px-2.5 sm:text-[10px]">
               <Flame className="h-2.5 w-2.5 text-amber-300 sm:h-3 sm:w-3" />
