@@ -139,7 +139,9 @@ export function StoryStudioPage() {
   const [savingRole, setSavingRole] = useState(false);
 
   // Status & Modals
-  const [mobilePane, setMobilePane] = useState<"write" | "chapters" | "cast">("write");
+  const [mobilePane, setMobilePane] = useState<"write" | "plot" | "chapters" | "cast">(
+    "write"
+  );
   const [showAllPresetTags, setShowAllPresetTags] = useState(false);
   const [showMobileLore, setShowMobileLore] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
@@ -872,17 +874,21 @@ export function StoryStudioPage() {
       )}
 
       {/* Mobile Studio Pane Tabs */}
-      <div className="mb-2.5 grid shrink-0 grid-cols-3 rounded-xl border border-violet-400/20 bg-[#12152c] p-1 lg:hidden">
+      <div className="mb-2 grid shrink-0 grid-cols-4 rounded-xl border border-violet-400/20 bg-[#12152c] p-1 lg:hidden">
         {[
           { id: "write" as const, label: "Write" },
-          { id: "chapters" as const, label: `Chapters (${story.chapters.length})` },
+          {
+            id: "plot" as const,
+            label: `Plot (${activeChapter?.extracted_plot_beats.length ?? 0})`,
+          },
+          { id: "chapters" as const, label: `Ch (${story.chapters.length})` },
           { id: "cast" as const, label: `Cast (${story.roles.length})` },
         ].map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setMobilePane(t.id)}
-            className={`rounded-lg py-2 text-xs font-bold transition ${
+            className={`truncate rounded-lg px-1 py-1.5 text-[11px] font-bold transition ${
               mobilePane === t.id ? "bg-violet-600 text-white" : "text-zinc-400"
             }`}
           >
@@ -1073,7 +1079,7 @@ export function StoryStudioPage() {
           />
 
           {activeChapter && activeChapter.extracted_plot_beats.length > 0 && (
-            <div className="max-h-28 shrink-0 overflow-y-auto rounded-2xl border border-white/10 bg-[#12121c] p-3">
+            <div className="hidden max-h-28 shrink-0 overflow-y-auto rounded-2xl border border-white/10 bg-[#12121c] p-3 lg:block">
               <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-violet-300">
                 Indexed Chapter Plot Beats
               </p>
@@ -1085,6 +1091,45 @@ export function StoryStudioPage() {
             </div>
           )}
         </main>
+
+        {/* Mobile-only: Dedicated Plot Beats pane (keeps the Write tab full-height) */}
+        <section
+          className={`${mobilePane === "plot" ? "flex" : "hidden"} min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#12121c] p-3.5 lg:hidden`}
+        >
+          <div className="mb-2.5 flex shrink-0 items-center justify-between gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-violet-300">
+              Indexed Plot Beats
+            </p>
+            <span className="truncate text-[11px] text-zinc-500">
+              {activeChapter ? `Ch ${activeChapter.chapter_number}: ${activeChapter.title}` : ""}
+            </span>
+          </div>
+          {activeChapter && activeChapter.extracted_plot_beats.length > 0 ? (
+            <ul className="min-h-0 flex-1 list-disc space-y-1.5 overflow-y-auto pl-4 text-xs leading-relaxed text-zinc-300">
+              {activeChapter.extracted_plot_beats.map((beat, idx) => (
+                <li key={idx}>{beat}</li>
+              ))}
+            </ul>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 p-5 text-center">
+              <ScanSearch className="h-6 w-6 text-amber-300" />
+              <p className="mt-2 text-xs font-bold text-white">No plot beats yet</p>
+              <p className="mt-1 text-[11px] text-zinc-400">
+                Write your chapter, then tap the scan icon at the top to detect cast &amp; plot
+                beats.
+              </p>
+              <button
+                type="button"
+                onClick={handleScanChapterCast}
+                disabled={scanning}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200 disabled:opacity-50"
+              >
+                <ScanSearch className="h-3.5 w-3.5" />
+                {scanning ? "Scanning..." : "Scan Chapter Now"}
+              </button>
+            </div>
+          )}
+        </section>
 
         {/* Right: Live Cast & Roles Side Panel (only cast list scrolls) */}
         <aside
