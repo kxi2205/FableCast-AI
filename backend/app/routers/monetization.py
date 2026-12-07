@@ -126,11 +126,12 @@ async def boost_creation(
     obj.featured_until = start + timedelta(hours=payload.hours)
     await db.commit()
 
+    dest_label = "Stories" if payload.target_type == "story" else "Discover"
     return BoostResponse(
         target_type=payload.target_type,
         target_id=payload.target_id,
         featured_until=obj.featured_until,
-        message=f"Featured at the top of Discover for {payload.hours} hours!",
+        message=f"Featured at the top of {dest_label} for {payload.hours} hours!",
     )
 
 

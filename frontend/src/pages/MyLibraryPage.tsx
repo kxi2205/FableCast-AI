@@ -64,7 +64,11 @@ export function MyLibraryPage() {
   const [allPlaythroughs, setAllPlaythroughs] = useState<PublishedPlaythroughCard[]>([]);
 
   const [loading, setLoading] = useState(true);
-  const [boostMsg, setBoostMsg] = useState("");
+  const [boostNotice, setBoostNotice] = useState<{
+    text: string;
+    to?: string;
+    linkLabel?: string;
+  } | null>(null);
   const [unpublishingId, setUnpublishingId] = useState<string | null>(null);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [rewardReason, setRewardReason] = useState("");
@@ -110,11 +114,15 @@ export function MyLibraryPage() {
   }, []);
 
   const handleBoost = async (target_type: "character" | "story", target_id: string, name: string) => {
-    setBoostMsg("");
+    setBoostNotice(null);
     try {
       const res = await api.boostCreation({ target_type, target_id, hours: 24 });
       await refreshUser();
-      setBoostMsg(`"${name}" — ${res.message}`);
+      setBoostNotice({
+        text: `"${name}" — ${res.message}`,
+        to: target_type === "story" ? "/stories" : "/",
+        linkLabel: target_type === "story" ? "View on Stories →" : "View on Discover →",
+      });
       setPendingBoost(null);
       await load();
     } catch (err) {
@@ -122,11 +130,13 @@ export function MyLibraryPage() {
       if (msg.includes("REWARD_OR_PLUS_REQUIRED") || msg.includes("Reward Pass")) {
         setPendingBoost({ target_type, target_id, name });
         setRewardReason(
-          `Featuring "${name}" pins it to the top of Discover for 24 hours. Use Fablecast Plus or watch a quick 15s clip to earn 1 Reward Pass:`
+          `Featuring "${name}" pins it to the top of ${
+            target_type === "story" ? "Stories" : "Discover"
+          } for 24 hours. Use Fablecast Plus or watch a quick 15s clip to earn 1 Reward Pass:`
         );
         setRewardOpen(true);
       } else {
-        setBoostMsg(msg);
+        setBoostNotice({ text: msg });
       }
     }
   };
@@ -319,9 +329,17 @@ export function MyLibraryPage() {
         })}
       </div>
 
-      {boostMsg && (
-        <div className="mt-5 rounded-2xl border border-amber-400/35 bg-amber-400/10 px-4 py-3 text-xs font-semibold text-amber-200">
-          {boostMsg}
+      {boostNotice && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-amber-400/10 px-4 py-3 text-xs font-semibold text-amber-200">
+          <span>{boostNotice.text}</span>
+          {boostNotice.to && boostNotice.linkLabel && (
+            <Link
+              to={boostNotice.to}
+              className="shrink-0 rounded-lg bg-amber-400 px-3 py-1 text-[11px] font-bold text-zinc-950 hover:bg-amber-300"
+            >
+              {boostNotice.linkLabel}
+            </Link>
+          )}
         </div>
       )}
 
