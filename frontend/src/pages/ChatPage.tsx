@@ -431,6 +431,7 @@ export function ChatPage() {
                     ? `/characters/${session.character_id}`
                     : "/"
               }
+              title="Back"
               className="shrink-0 rounded-xl border border-violet-400/20 bg-white/5 p-1.5 text-zinc-300 hover:border-violet-400/50 hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -714,6 +715,7 @@ export function ChatPage() {
             <button
               type="submit"
               disabled={!input.trim() || sending}
+              title="Send message"
               className="cosmic-glow-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white transition disabled:opacity-40 sm:h-11 sm:w-11 sm:rounded-2xl"
             >
               <Send className="h-4 w-4" />

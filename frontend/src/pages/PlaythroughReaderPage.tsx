@@ -126,6 +126,7 @@ export function PlaythroughReaderPage() {
                 <button
                   type="button"
                   onClick={() => handleToggle("like")}
+                  title={liked ? "Unlike" : "Like"}
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition sm:gap-1.5 sm:px-3 sm:text-xs ${
                     liked
                       ? "border-rose-400 bg-rose-500/25 text-rose-100"

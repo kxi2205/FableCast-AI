@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { GlobalIconTooltips } from "./components/GlobalIconTooltips";
 import { Navbar } from "./components/Navbar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ReactionsProvider } from "./context/ReactionsContext";
@@ -46,6 +47,7 @@ function AppRoutes() {
       }
     >
       <Navbar />
+      <GlobalIconTooltips />
       <div
         className={
           isLockedViewport
