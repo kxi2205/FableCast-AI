@@ -99,11 +99,33 @@ export function StoriesDiscoverPage() {
           </p>
         </div>
 
-        <div className="hidden shrink-0 items-center gap-2.5 sm:flex">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          {/* Search any genre or tag — placed in header so it never crowds the tab slider */}
+          <div className="relative w-[165px] shrink-0 sm:w-56">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="text"
+              value={genreQuery}
+              onChange={(e) => setGenreQuery(e.target.value)}
+              placeholder="Search genre or tag..."
+              aria-label="Search genre or tag"
+              className="w-full rounded-full border border-violet-400/25 bg-[#14172e] py-1.5 pl-8 pr-7 text-[11px] text-white placeholder-zinc-400 outline-none transition focus:border-violet-400/70 sm:py-2 sm:text-xs"
+            />
+            {genreQuery && (
+              <button
+                type="button"
+                onClick={() => setGenreQuery("")}
+                aria-label="Clear genre search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-zinc-400 hover:text-white"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
           <Link
             to={user ? "/stories/import" : "/auth"}
             title="Import Book / Novel"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/30 bg-[#14172e] px-4 py-2.5 text-xs font-bold text-violet-100 transition hover:border-violet-400/60"
+            className="hidden items-center gap-1.5 rounded-xl border border-violet-400/30 bg-[#14172e] px-3.5 py-2 text-xs font-bold text-violet-100 transition hover:border-violet-400/60 sm:inline-flex"
           >
             <BookUp className="h-4 w-4 text-violet-300" />
             <span>Import Book / Novel</span>
@@ -111,7 +133,7 @@ export function StoriesDiscoverPage() {
           <Link
             to={user ? "/stories/new" : "/auth"}
             title="Write & Publish Story"
-            className="cosmic-glow-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white"
+            className="cosmic-glow-btn hidden items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white sm:inline-flex"
           >
             <Feather className="h-4 w-4" />
             <span>Write &amp; Publish Story</span>
@@ -119,53 +141,28 @@ export function StoriesDiscoverPage() {
         </div>
       </div>
 
-      {/* Tabs + Freeform Genre / Tag Search */}
-      <div className="mt-3 flex items-center justify-between gap-2 border-b border-violet-500/15 sm:mt-6 sm:gap-4">
-        <div className="flex items-center gap-4 sm:gap-6">
-          {[
-            { id: "trending" as const, label: "Trending Stories", shortLabel: "Popular" },
-            { id: "newest" as const, label: "Newest", shortLabel: "New" },
-            { id: "saved" as const, label: "My Favorites", shortLabel: "Saved" },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`relative shrink-0 pb-2.5 text-xs font-bold transition sm:pb-3 sm:text-sm ${
-                tab === t.id ? "text-white" : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              <span className="sm:hidden">{t.shortLabel}</span>
-              <span className="hidden sm:inline">{t.label}</span>
-              {tab === t.id && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-amber-300 to-violet-400" />
-              )}
-            </button>
-          ))}
-        </div>
-
-        {/* Search any genre or tag */}
-        <div className="relative mb-2 w-[148px] shrink-0 sm:mb-2.5 sm:w-64">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
-          <input
-            type="text"
-            value={genreQuery}
-            onChange={(e) => setGenreQuery(e.target.value)}
-            placeholder="Search genre or tag..."
-            aria-label="Search genre or tag"
-            className="w-full rounded-full border border-violet-400/25 bg-[#14172e] py-1 pl-8 pr-7 text-[11px] text-white placeholder-zinc-400 outline-none transition focus:border-violet-400/70 sm:py-1.5 sm:text-xs"
-          />
-          {genreQuery && (
-            <button
-              type="button"
-              onClick={() => setGenreQuery("")}
-              aria-label="Clear genre search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-zinc-400 hover:text-white"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          )}
-        </div>
+      {/* Full-width unobstructed horizontal tab bar */}
+      <div className="no-scrollbar mt-3 flex items-center gap-5 overflow-x-auto overflow-y-hidden border-b border-violet-500/15 sm:mt-6 sm:gap-6">
+        {[
+          { id: "trending" as const, label: "Trending Stories", shortLabel: "Popular" },
+          { id: "newest" as const, label: "Newest", shortLabel: "New" },
+          { id: "saved" as const, label: "My Favorites", shortLabel: "Saved" },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={`relative shrink-0 pb-2.5 text-xs font-bold transition sm:pb-3 sm:text-sm ${
+              tab === t.id ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            <span className="sm:hidden">{t.shortLabel}</span>
+            <span className="hidden sm:inline">{t.label}</span>
+            {tab === t.id && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-amber-300 to-violet-400" />
+            )}
+          </button>
+        ))}
       </div>
 
       {/* Stories Grid — 2 side-by-side compact cards on mobile! */}

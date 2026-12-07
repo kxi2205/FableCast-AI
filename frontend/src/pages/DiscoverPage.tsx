@@ -81,11 +81,25 @@ export function DiscoverPage() {
           </p>
         </div>
 
-        <div className="hidden shrink-0 items-center gap-2.5 sm:flex">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <button
+            type="button"
+            onClick={() => setCastableOnly((v) => !v)}
+            title="Story-Castable Only"
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-xs ${
+              castableOnly
+                ? "border-amber-400/50 bg-amber-400/15 text-amber-200"
+                : "border-violet-400/20 bg-[#14172e] text-zinc-300 hover:border-violet-400/45"
+            }`}
+          >
+            <Clapperboard className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+            <span className="sm:hidden">Castable</span>
+            <span className="hidden sm:inline">Story-Castable Only</span>
+          </button>
           <Link
             to="/stories"
             title="Recast a Story"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/10 px-4 py-2.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400/20"
+            className="hidden items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/10 px-4 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400/20 sm:inline-flex"
           >
             <Feather className="h-3.5 w-3.5" />
             <span>Recast a Story</span>
@@ -93,45 +107,28 @@ export function DiscoverPage() {
         </div>
       </div>
 
-      {/* Tabs + Castable Filter — single clean row on mobile */}
-      <div className="mt-3 flex items-center justify-between gap-2 border-b border-violet-500/15 pb-2.5 sm:mt-6 sm:pb-3">
-        <div className="flex items-center gap-4 sm:gap-6">
-          {[
-            { id: "trending" as const, label: "Trending Now", shortLabel: "Popular" },
-            { id: "newest" as const, label: "Newest", shortLabel: "New" },
-            { id: "favorites" as const, label: "My Favorites", shortLabel: "Saved" },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`relative pb-1.5 text-xs font-bold transition sm:pb-2 sm:text-sm ${
-                activeTab === t.id ? "text-white" : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              <span className="sm:hidden">{t.shortLabel}</span>
-              <span className="hidden sm:inline">{t.label}</span>
-              {activeTab === t.id && (
-                <span className="absolute bottom-[-11px] left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 shadow-[0_0_10px_#a855f7] sm:bottom-[-13px]" />
-              )}
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setCastableOnly((v) => !v)}
-          title="Story-Castable Only"
-          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-xs ${
-            castableOnly
-              ? "border-amber-400/50 bg-amber-400/15 text-amber-200"
-              : "border-violet-400/20 bg-[#14172e] text-zinc-300 hover:border-violet-400/45"
-          }`}
-        >
-          <Clapperboard className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-          <span className="sm:hidden">Castable</span>
-          <span className="hidden sm:inline">Story-Castable Only</span>
-        </button>
+      {/* Full-width unobstructed horizontal tab bar */}
+      <div className="no-scrollbar mt-3 flex items-center gap-5 overflow-x-auto overflow-y-hidden border-b border-violet-500/15 sm:mt-6 sm:gap-6">
+        {[
+          { id: "trending" as const, label: "Trending Now", shortLabel: "Popular" },
+          { id: "newest" as const, label: "Newest", shortLabel: "New" },
+          { id: "favorites" as const, label: "My Favorites", shortLabel: "Saved" },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setActiveTab(t.id)}
+            className={`relative shrink-0 pb-2.5 text-xs font-bold transition sm:pb-3 sm:text-sm ${
+              activeTab === t.id ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            <span className="sm:hidden">{t.shortLabel}</span>
+            <span className="hidden sm:inline">{t.label}</span>
+            {activeTab === t.id && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400" />
+            )}
+          </button>
+        ))}
       </div>
 
       {/* Collapsible Multi-Select Tags on Mobile (ChevronDown unfolds all tags!), always expanded on Desktop */}
