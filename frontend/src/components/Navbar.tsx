@@ -28,7 +28,6 @@ export function Navbar() {
   const navigate = useNavigate();
   const [globalSearch, setGlobalSearch] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [createSheetOpen, setCreateSheetOpen] = useState(false);
 
   const isActive = (path: string) => {
     if (path === "/") return location.pathname === "/";
@@ -73,20 +72,17 @@ export function Navbar() {
     { to: "/personas", label: "Personas", icon: Users, auth: true },
   ];
 
-  const mobilePrimary = railItems.slice(0, 4);
+  const drawerItems = railItems.filter((item) => item.to !== "/studio/new");
 
   return (
     <>
       {/* Top Cosmic Glassmorphic Header */}
       <header className="sticky top-0 z-40 shrink-0 border-b border-violet-500/15 bg-[#0d1021]/92 backdrop-blur-xl">
-        <div className="flex h-13 items-center justify-between gap-2 px-2.5 sm:h-16 sm:gap-4 sm:px-6">
-          {/* Mobile Left Hamburger (clean slide-over drawer like native apps) */}
+        <div className="flex h-13 items-center justify-between gap-2.5 px-3 sm:h-16 sm:gap-4 sm:px-6">
+          {/* Mobile Left Hamburger (opens slide-over navigation drawer) */}
           <button
             type="button"
-            onClick={() => {
-              setCreateSheetOpen(false);
-              setDrawerOpen(true);
-            }}
+            onClick={() => setDrawerOpen(true)}
             aria-label="Open menu"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-violet-400/20 bg-[#151830] text-zinc-200 transition hover:border-violet-400/50 md:hidden"
           >
@@ -124,34 +120,40 @@ export function Navbar() {
             </div>
           </form>
 
-          {/* Right User / Auth Controls */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          {/* Mobile Sign In CTA (only when logged out; Plus & Account live cleanly inside the drawer) */}
+          {!user && (
+            <Link
+              to="/auth"
+              className="cosmic-glow-btn shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold text-white transition md:hidden"
+            >
+              Sign In
+            </Link>
+          )}
+
+          {/* Desktop Right User / Auth Controls */}
+          <div className="hidden shrink-0 items-center gap-2.5 md:flex">
             <Link
               to="/plus"
               title={user?.plan_tier === "plus" ? "Fablecast Plus" : "Upgrade to Plus"}
-              className={`inline-flex items-center justify-center gap-1 rounded-full border p-2 text-xs font-bold transition sm:px-3 sm:py-1.5 ${
+              className={`inline-flex items-center justify-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
                 user?.plan_tier === "plus"
                   ? "border-amber-400/50 bg-amber-400/15 text-amber-200"
                   : "border-violet-400/30 bg-violet-500/15 text-violet-200 hover:border-amber-400/50 hover:text-amber-200"
               }`}
             >
               <Crown className="h-3.5 w-3.5 text-amber-300" />
-              <span className="hidden sm:inline">
-                {user?.plan_tier === "plus" ? "Plus" : "Go Plus"}
-              </span>
+              <span>{user?.plan_tier === "plus" ? "Plus" : "Go Plus"}</span>
             </Link>
             {user ? (
               <>
                 <Link
                   to="/library"
-                  className="flex items-center gap-2 rounded-full border border-violet-400/25 bg-[#161933] p-0.5 md:py-1 md:pl-1.5 md:pr-3 text-xs font-semibold text-zinc-100 transition hover:border-violet-400/55"
+                  className="flex items-center gap-2 rounded-full border border-violet-400/25 bg-[#161933] py-1 pl-1.5 pr-3 text-xs font-semibold text-zinc-100 transition hover:border-violet-400/55"
                 >
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white">
                     <UserIcon className="h-3.5 w-3.5" />
                   </span>
-                  <span className="hidden max-w-[100px] truncate md:inline">
-                    {user.display_name}
-                  </span>
+                  <span className="max-w-[100px] truncate">{user.display_name}</span>
                 </Link>
                 <button
                   type="button"
@@ -160,7 +162,7 @@ export function Navbar() {
                     navigate("/");
                   }}
                   title="Sign out"
-                  className="hidden rounded-full border border-white/10 bg-[#151830] p-2 text-zinc-400 transition hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-300 md:inline-flex"
+                  className="inline-flex rounded-full border border-white/10 bg-[#151830] p-2 text-zinc-400 transition hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-300"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -168,7 +170,7 @@ export function Navbar() {
             ) : (
               <Link
                 to="/auth"
-                className="cosmic-glow-btn rounded-full px-3 py-1.5 text-[11px] font-bold text-white transition sm:px-4 sm:py-2 sm:text-xs"
+                className="cosmic-glow-btn rounded-full px-4 py-2 text-xs font-bold text-white transition"
               >
                 Sign In
               </Link>
@@ -259,7 +261,7 @@ export function Navbar() {
               </Link>
 
               <nav className="space-y-1">
-                {railItems.map((item) => {
+                {drawerItems.map((item) => {
                   const Icon = item.icon;
                   const target = item.auth && !user ? "/auth" : item.to;
                   const active = isActive(item.to);
@@ -294,10 +296,19 @@ export function Navbar() {
 
               {user ? (
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#14172e] px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-white">{user.display_name}</p>
-                    <p className="truncate text-[10px] text-zinc-400">@{user.username}</p>
-                  </div>
+                  <Link
+                    to="/library"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex min-w-0 flex-1 items-center gap-2.5"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white">
+                      <UserIcon className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-white">{user.display_name}</p>
+                      <p className="truncate text-[10px] text-zinc-400">@{user.username}</p>
+                    </div>
+                  </Link>
                   <button
                     type="button"
                     onClick={() => {
@@ -320,85 +331,6 @@ export function Navbar() {
                   Sign In / Sign Up
                 </Link>
               )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Mobile Compact Bottom Tab Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-[56px] items-center justify-around border-t border-violet-500/20 bg-[#0d1021]/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
-        {mobilePrimary.map((item) => {
-          const Icon = item.icon;
-          const target = item.auth && !user ? "/auth" : item.to;
-          const active = isActive(item.to);
-          return (
-            <Link
-              key={item.to}
-              to={target}
-              onClick={() => setCreateSheetOpen(false)}
-              className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold ${
-                active ? "text-violet-300" : "text-zinc-400"
-              }`}
-            >
-              <Icon className="h-[19px] w-[19px]" />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setCreateSheetOpen((v) => !v)}
-          className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold ${
-            createSheetOpen ? "text-fuchsia-300" : "text-zinc-400"
-          }`}
-        >
-          {createSheetOpen ? (
-            <X className="h-[19px] w-[19px]" />
-          ) : (
-            <Plus className="h-[19px] w-[19px]" />
-          )}
-          <span>Create</span>
-        </button>
-      </nav>
-
-      {/* Mobile Compact Create Sheet */}
-      {createSheetOpen && (
-        <div
-          className="fixed inset-0 z-30 flex items-end bg-black/65 pb-[56px] backdrop-blur-sm md:hidden"
-          onClick={() => setCreateSheetOpen(false)}
-        >
-          <div
-            className="w-full rounded-t-3xl border-t border-violet-400/30 bg-[#12152c] p-4 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-zinc-300">
-                Create &amp; Studio
-              </span>
-              <button
-                type="button"
-                onClick={() => setCreateSheetOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {railItems.slice(4).map((item) => {
-                const Icon = item.icon;
-                const target = item.auth && !user ? "/auth" : item.to;
-                return (
-                  <Link
-                    key={item.to}
-                    to={target}
-                    onClick={() => setCreateSheetOpen(false)}
-                    className="flex items-center gap-2.5 rounded-2xl border border-violet-400/20 bg-[#181b36] px-3 py-2.5 text-xs font-bold text-zinc-100 active:scale-[0.98]"
-                  >
-                    <Icon className="h-4 w-4 text-violet-300" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
             </div>
           </div>
         </div>
