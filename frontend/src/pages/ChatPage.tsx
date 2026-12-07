@@ -841,7 +841,7 @@ export function ChatPage() {
         </div>
 
         {/* Cast in Room */}
-        <div className="min-h-0 shrink">
+        <div className="shrink-0">
           <p className="mb-1.5 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
             <Users className="h-3 w-3 text-violet-300" />
             Cast in Room
