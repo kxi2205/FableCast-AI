@@ -282,25 +282,16 @@ export function CharacterDetailPage() {
             <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 sm:mb-2 sm:text-xs">
               Narrative Chat Style
             </p>
-            {/* Mobile compact segmented selector */}
+            {/* Mobile dropdown selector */}
             <div className="sm:hidden">
-              <div className="grid grid-cols-3 gap-1 rounded-xl border border-violet-400/20 bg-[#0b0b12] p-1">
-                {NARRATIVE_MODES.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setNarrativeMode(m.id)}
-                    className={`rounded-lg py-1.5 text-[11px] font-bold transition ${
-                      narrativeMode === m.id
-                        ? "bg-violet-600 text-white"
-                        : "text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-1.5 text-[11px] text-zinc-400">
+              <CosmicSelect
+                size="sm"
+                ariaLabel="Narrative Chat Style"
+                value={narrativeMode}
+                onChange={(val) => setNarrativeMode(val as NarrativeMode)}
+                options={NARRATIVE_MODES.map((m) => ({ value: m.id, label: m.label }))}
+              />
+              <p className="mt-1.5 text-[11px] leading-snug text-zinc-400">
                 {NARRATIVE_MODES.find((m) => m.id === narrativeMode)?.desc}
               </p>
             </div>

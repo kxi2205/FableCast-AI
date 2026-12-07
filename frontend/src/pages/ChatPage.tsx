@@ -913,26 +913,18 @@ export function ChatPage() {
                   text="Controls how scenes play out: Split Scene separates dialogue & scene actions, User-Led Plot lets you steer plot events while the character only reacts, and Classic RP combines *actions* and speech in one bubble."
                 />
               </p>
-              <div className="space-y-1.5">
-                {MODE_OPTIONS.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      void handleModeChange(m.id);
-                      setScenePanelOpen(false);
-                    }}
-                    className={`w-full rounded-xl border px-3 py-2 text-left transition ${
-                      session.narrative_mode === m.id
-                        ? "border-violet-400/60 bg-violet-500/20 text-white"
-                        : "border-white/10 bg-[#0e1022] text-zinc-400"
-                    }`}
-                  >
-                    <p className="text-xs font-bold">{m.label}</p>
-                    <p className="text-[10px] opacity-80">{m.hint}</p>
-                  </button>
-                ))}
-              </div>
+              <CosmicSelect
+                size="sm"
+                ariaLabel="Narrative Mode"
+                value={session.narrative_mode}
+                onChange={(val) => {
+                  void handleModeChange(val as NarrativeMode);
+                }}
+                options={MODE_OPTIONS.map((m) => ({ value: m.id, label: m.label }))}
+              />
+              <p className="mt-1.5 text-[11px] leading-snug text-zinc-400">
+                {MODE_OPTIONS.find((m) => m.id === session.narrative_mode)?.hint}
+              </p>
             </div>
 
             {personas.length > 0 && (

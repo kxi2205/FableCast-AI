@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { CosmicSelect } from "../components/CosmicSelect";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
 import type { NarrativeMode, UserPersona } from "../types";
@@ -570,7 +571,26 @@ export function AccountPage() {
                 Pre-selected whenever you launch a new character chat or interactive story.
               </p>
 
-              <div className="mt-3 space-y-2">
+              {/* Mobile: compact dropdown + 1-line description */}
+              <div className="mt-3 sm:hidden">
+                <CosmicSelect
+                  size="sm"
+                  ariaLabel="Default Narrative Mode"
+                  value={user.default_narrative_mode || "split_scene"}
+                  onChange={(val) => void handleSelectDefaultMode(val as NarrativeMode)}
+                  options={NARRATIVE_MODES.map((m) => ({ value: m.id, label: m.label }))}
+                />
+                <p className="mt-1.5 text-[11px] leading-snug text-zinc-400">
+                  {
+                    NARRATIVE_MODES.find(
+                      (m) => m.id === (user.default_narrative_mode || "split_scene")
+                    )?.desc
+                  }
+                </p>
+              </div>
+
+              {/* Desktop: 3 option cards */}
+              <div className="mt-3 hidden space-y-2 sm:block">
                 {NARRATIVE_MODES.map((m) => {
                   const selected = (user.default_narrative_mode || "split_scene") === m.id;
                   return (

@@ -560,24 +560,18 @@ export function StoryCastingLobbyPage() {
 
         {/* Narrative Mode + Launch */}
         <div className="mt-5 space-y-3 border-t border-white/10 pt-4 sm:mt-7 sm:space-y-4 sm:pt-6">
-          {/* Mobile: compact 3-segment mode pill bar */}
+          {/* Mobile: dropdown mode selector */}
           <div className="sm:hidden">
-            <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-[#0d0d16] p-1">
-              {NARRATIVE_MODES.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setNarrativeMode(m.id)}
-                  className={`rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
-                    narrativeMode === m.id
-                      ? "bg-violet-600 text-white"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+            <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              Narrative Mode
+            </label>
+            <CosmicSelect
+              size="sm"
+              ariaLabel="Narrative Mode"
+              value={narrativeMode}
+              onChange={(val) => setNarrativeMode(val as NarrativeMode)}
+              options={NARRATIVE_MODES.map((m) => ({ value: m.id, label: m.label }))}
+            />
             <p className="mt-1.5 text-[11px] leading-snug text-zinc-400">
               {NARRATIVE_MODES.find((m) => m.id === narrativeMode)?.desc}
             </p>
