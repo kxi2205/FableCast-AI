@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { AdSlot } from "../components/AdSlot";
 import { ChatBubble, type ChatBubbleActions } from "../components/ChatBubble";
 import { CosmicSelect } from "../components/CosmicSelect";
 import { InfoTooltip } from "../components/InfoTooltip";
@@ -966,6 +967,13 @@ export function ChatPage() {
                 : `${memoryOverview?.character_chunks_count ?? 0} character lore notes active for continuity.`}
           </p>
         </div>
+
+        {/* Non-intrusive Sidebar AdSense Slot (auto-hidden for Plus subscribers) */}
+        <AdSlot
+          slotId="chat-sidebar"
+          label="Sponsored"
+          className="mt-auto shrink-0"
+        />
       </aside>
 
       {/* Mobile Scene, Cast & Narrative Mode Drawer */}
