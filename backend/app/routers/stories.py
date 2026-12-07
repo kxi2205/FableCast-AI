@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, load_only, selectinload
 
 from app.core.database import get_db
 from app.core.security import get_current_user, get_optional_user
@@ -126,8 +126,8 @@ async def discover_stories(
     stmt = (
         select(Story)
         .options(
-            selectinload(Story.author),
-            selectinload(Story.chapters),
+            joinedload(Story.author),
+            selectinload(Story.chapters).load_only(StoryChapter.id, StoryChapter.story_id),
             selectinload(Story.roles),
         )
         .where(Story.status == "published")
@@ -168,8 +168,8 @@ async def my_stories(
     res = await db.execute(
         select(Story)
         .options(
-            selectinload(Story.author),
-            selectinload(Story.chapters),
+            joinedload(Story.author),
+            selectinload(Story.chapters).load_only(StoryChapter.id, StoryChapter.story_id),
             selectinload(Story.roles),
         )
         .where(Story.author_id == current_user.id)

@@ -30,11 +30,26 @@ import type {
 const TOKEN_KEY = "fablecast_token";
 const API_BASE = import.meta.env.VITE_API_BASE || "";
 
+const GET_CACHE_TTL_MS = 30_000;
+const CACHEABLE_PREFIXES = [
+  "/api/characters/discover",
+  "/api/stories/discover",
+  "/api/playthroughs",
+  "/api/monetization/config",
+];
+const getCache = new Map<string, { expiresAt: number; data: unknown }>();
+const inflightGets = new Map<string, Promise<unknown>>();
+
+export function clearApiCache() {
+  getCache.clear();
+}
+
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
 export function setStoredToken(token: string | null) {
+  getCache.clear();
   if (token) {
     localStorage.setItem(TOKEN_KEY, token);
   } else {
@@ -43,7 +58,25 @@ export function setStoredToken(token: string | null) {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const method = (options.method || "GET").toUpperCase();
   const token = getStoredToken();
+  const isCacheable =
+    method === "GET" && CACHEABLE_PREFIXES.some((prefix) => path.startsWith(prefix));
+  const cacheKey = `${token ? "auth" : "anon"}:${path}`;
+
+  if (method !== "GET") {
+    getCache.clear();
+  } else if (isCacheable) {
+    const cached = getCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T;
+    }
+    const pending = inflightGets.get(cacheKey);
+    if (pending) {
+      return pending as Promise<T>;
+    }
+  }
+
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string> | undefined),
@@ -52,21 +85,36 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  const runFetch = async (): Promise<T> => {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+    });
 
-  if (res.status === 204) {
-    return undefined as T;
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const detail = data?.detail || `Request failed (${res.status})`;
+      throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+    }
+    if (isCacheable) {
+      getCache.set(cacheKey, { expiresAt: Date.now() + GET_CACHE_TTL_MS, data });
+    }
+    return data as T;
+  };
+
+  if (isCacheable) {
+    const promise = runFetch().finally(() => {
+      inflightGets.delete(cacheKey);
+    });
+    inflightGets.set(cacheKey, promise);
+    return promise;
   }
 
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const detail = data?.detail || `Request failed (${res.status})`;
-    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
-  }
-  return data as T;
+  return runFetch();
 }
 
 export const api = {

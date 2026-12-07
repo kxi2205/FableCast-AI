@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.core.database import get_db
 from app.core.security import get_current_user, get_optional_user
@@ -107,7 +107,7 @@ async def discover_characters(
 ):
     stmt = (
         select(CharacterBot)
-        .options(selectinload(CharacterBot.creator))
+        .options(joinedload(CharacterBot.creator))
         .where(CharacterBot.visibility == "public")
     )
 

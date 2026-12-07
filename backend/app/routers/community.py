@@ -4,14 +4,14 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, load_only, selectinload
 
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.character import CharacterBot
-from app.models.chat import ChatSession
+from app.models.chat import ChatSession, Message
 from app.models.community import UserReaction
-from app.models.story import Story
+from app.models.story import Story, StoryChapter
 from app.models.user import User, UserPersona
 from app.schemas.character import CreatorSummary
 from app.schemas.chat import ChatCharacterSummary, ChatStorySummary, MessageOut
@@ -31,7 +31,10 @@ router = APIRouter(tags=["community"])
 
 
 async def _build_cast_credits(
-    db: AsyncSession, session: ChatSession
+    db: AsyncSession,
+    session: ChatSession,
+    prefetched_bots: Optional[dict[str, CharacterBot]] = None,
+    prefetched_personas: Optional[dict[str, UserPersona]] = None,
 ) -> list[CastCreditOut]:
     if session.mode != "story_playthrough" or not session.story:
         return []
@@ -39,19 +42,28 @@ async def _build_cast_credits(
     bot_ids = [bid for bid in assignments.values() if bid]
     bots_by_id: dict[str, CharacterBot] = {}
     if bot_ids:
-        res = await db.execute(
-            select(CharacterBot)
-            .options(selectinload(CharacterBot.creator))
-            .where(CharacterBot.id.in_(bot_ids))
-        )
-        bots_by_id = {b.id: b for b in res.scalars().all()}
+        if prefetched_bots is not None:
+            bots_by_id = {bid: prefetched_bots[bid] for bid in bot_ids if bid in prefetched_bots}
+        else:
+            res = await db.execute(
+                select(CharacterBot)
+                .options(joinedload(CharacterBot.creator))
+                .where(CharacterBot.id.in_(bot_ids))
+            )
+            bots_by_id = {b.id: b for b in res.scalars().all()}
 
     user_name = session.user.display_name if session.user else "Player"
     if session.user_persona_id:
-        p_res = await db.execute(
-            select(UserPersona).where(UserPersona.id == session.user_persona_id)
+        persona = (
+            prefetched_personas.get(session.user_persona_id)
+            if prefetched_personas is not None
+            else None
         )
-        persona = p_res.scalar_one_or_none()
+        if persona is None and prefetched_personas is None:
+            p_res = await db.execute(
+                select(UserPersona).where(UserPersona.id == session.user_persona_id)
+            )
+            persona = p_res.scalar_one_or_none()
         if persona:
             user_name = persona.name
 
@@ -82,7 +94,10 @@ async def _build_cast_credits(
 
 
 async def _serialize_playthrough_card(
-    db: AsyncSession, session: ChatSession
+    db: AsyncSession,
+    session: ChatSession,
+    prefetched_bots: Optional[dict[str, CharacterBot]] = None,
+    prefetched_personas: Optional[dict[str, UserPersona]] = None,
 ) -> PublishedPlaythroughCard:
     story_summary = None
     if session.story:
@@ -96,7 +111,9 @@ async def _serialize_playthrough_card(
             book_affiliate_url=aff_url,
             chapter_count=len(session.story.chapters or []),
         )
-    credits = await _build_cast_credits(db, session)
+    credits = await _build_cast_credits(
+        db, session, prefetched_bots=prefetched_bots, prefetched_personas=prefetched_personas
+    )
     return PublishedPlaythroughCard(
         id=session.id,
         mode=session.mode,
@@ -187,11 +204,15 @@ async def list_published_playthroughs(
     stmt = (
         select(ChatSession)
         .options(
-            selectinload(ChatSession.user),
-            selectinload(ChatSession.character),
-            selectinload(ChatSession.story).selectinload(Story.chapters),
-            selectinload(ChatSession.story).selectinload(Story.roles),
-            selectinload(ChatSession.messages),
+            joinedload(ChatSession.user),
+            joinedload(ChatSession.character),
+            joinedload(ChatSession.story).selectinload(Story.chapters).load_only(
+                StoryChapter.id, StoryChapter.story_id
+            ),
+            joinedload(ChatSession.story).selectinload(Story.roles),
+            selectinload(ChatSession.messages).load_only(
+                Message.id, Message.session_id, Message.is_active
+            ),
         )
         .where(ChatSession.is_published.is_(True))
     )
@@ -216,8 +237,41 @@ async def list_published_playthroughs(
         stmt = stmt.order_by(ChatSession.published_at.desc(), ChatSession.updated_at.desc())
 
     res = await db.execute(stmt.limit(50))
-    sessions = list(res.scalars().all())
-    return [await _serialize_playthrough_card(db, s) for s in sessions]
+    sessions = list(res.scalars().unique().all())
+
+    all_bot_ids = {
+        bid
+        for s in sessions
+        if s.mode == "story_playthrough" and s.cast_assignments
+        for bid in s.cast_assignments.values()
+        if bid
+    }
+    prefetched_bots: dict[str, CharacterBot] = {}
+    if all_bot_ids:
+        b_res = await db.execute(
+            select(CharacterBot)
+            .options(joinedload(CharacterBot.creator))
+            .where(CharacterBot.id.in_(all_bot_ids))
+        )
+        prefetched_bots = {b.id: b for b in b_res.scalars().all()}
+
+    all_persona_ids = {s.user_persona_id for s in sessions if s.user_persona_id}
+    prefetched_personas: dict[str, UserPersona] = {}
+    if all_persona_ids:
+        p_res = await db.execute(
+            select(UserPersona).where(UserPersona.id.in_(all_persona_ids))
+        )
+        prefetched_personas = {p.id: p for p in p_res.scalars().all()}
+
+    return [
+        await _serialize_playthrough_card(
+            db,
+            s,
+            prefetched_bots=prefetched_bots,
+            prefetched_personas=prefetched_personas,
+        )
+        for s in sessions
+    ]
 
 
 @router.get("/api/playthroughs/{session_id}", response_model=PublishedPlaythroughDetail)
