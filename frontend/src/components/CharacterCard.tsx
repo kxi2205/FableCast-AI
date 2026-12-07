@@ -57,11 +57,11 @@ export function CharacterCard({ bot }: { bot: CharacterCardType }) {
   return (
     <Link
       to={`/characters/${bot.id}`}
-      className="cosmic-card cosmic-card-hover group flex flex-col overflow-hidden rounded-2xl"
+      className="cosmic-card cosmic-card-hover group flex flex-col overflow-hidden rounded-xl sm:rounded-2xl"
     >
-      {/* Visual Artwork Banner (inspired by mockup) */}
+      {/* Visual Artwork Banner — compact portrait ratio on mobile for 2-up grid */}
       <div
-        className={`relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br ${pickGradient(bot.name)}`}
+        className={`relative aspect-[4/3.6] w-full overflow-hidden bg-gradient-to-br sm:aspect-[4/3] ${pickGradient(bot.name)}`}
       >
         <img
           src={bot.avatar_url || fallbackAvatar(bot.name)}
@@ -71,90 +71,95 @@ export function CharacterCard({ bot }: { bot: CharacterCardType }) {
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111326] via-transparent to-black/30" />
 
         {/* Top-left Featured / Castable pills */}
-        <div className="absolute left-2.5 top-2.5 flex flex-col gap-1">
+        <div className="absolute left-1.5 top-1.5 flex flex-col gap-1 sm:left-2.5 sm:top-2.5">
           {bot.is_featured && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-300/50 bg-gradient-to-r from-violet-600/90 to-fuchsia-600/90 px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-md backdrop-blur-md">
-              <Flame className="h-3 w-3 text-amber-300" />
+            <span className="inline-flex items-center gap-0.5 rounded-full border border-fuchsia-300/50 bg-gradient-to-r from-violet-600/90 to-fuchsia-600/90 px-1.5 py-0.5 text-[9px] font-extrabold text-white shadow-md backdrop-blur-md sm:gap-1 sm:px-2.5 sm:text-[10px]">
+              <Flame className="h-2.5 w-2.5 text-amber-300 sm:h-3 sm:w-3" />
               Featured
             </span>
           )}
           {bot.allow_story_casting && (
             <span
               title="Can be cast into interactive stories"
-              className="inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-black/55 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 backdrop-blur-md"
+              className="inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-black/60 p-1 text-[10px] font-bold text-amber-200 backdrop-blur-md sm:px-2.5 sm:py-0.5"
             >
-              <Clapperboard className="h-3 w-3" />
-              Castable
+              <Clapperboard className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+              <span className="hidden sm:inline">Castable</span>
             </span>
           )}
         </div>
 
         {/* Top-right Heart & Bookmark */}
-        <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
+        <div className="absolute right-1.5 top-1.5 flex items-center gap-1 sm:right-2.5 sm:top-2.5 sm:gap-1.5">
           <button
             type="button"
             onClick={handleBookmark}
             title={bookmarked ? "Remove bookmark" : "Bookmark character"}
-            className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition ${
+            className={`flex h-6 w-6 items-center justify-center rounded-full border backdrop-blur-md transition sm:h-7 sm:w-7 ${
               bookmarked
                 ? "border-violet-400/60 bg-violet-600/80 text-white"
-                : "border-white/15 bg-black/45 text-zinc-200 hover:border-violet-400/50 hover:text-white"
+                : "border-white/15 bg-black/50 text-zinc-200 hover:border-violet-400/50 hover:text-white"
             }`}
           >
-            <Bookmark className={`h-3.5 w-3.5 ${bookmarked ? "fill-white" : ""}`} />
+            <Bookmark className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${bookmarked ? "fill-white" : ""}`} />
           </button>
           <button
             type="button"
             onClick={handleLike}
             title={liked ? "Unlike" : "Like character"}
-            className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition ${
+            className={`flex h-6 w-6 items-center justify-center rounded-full border backdrop-blur-md transition sm:h-7 sm:w-7 ${
               liked
                 ? "border-rose-400/70 bg-rose-500/80 text-white"
-                : "border-white/15 bg-black/45 text-zinc-200 hover:border-rose-400/50 hover:text-rose-200"
+                : "border-white/15 bg-black/50 text-zinc-200 hover:border-rose-400/50 hover:text-rose-200"
             }`}
           >
-            <Heart className={`h-3.5 w-3.5 ${liked ? "fill-white" : ""}`} />
+            <Heart className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${liked ? "fill-white" : ""}`} />
           </button>
         </div>
 
         {/* Bottom-left Chat & Like overlay pill */}
-        <div className="absolute bottom-2.5 left-2.5 flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-zinc-100 backdrop-blur-md">
-          <span className="inline-flex items-center gap-1">
-            <MessageCircle className="h-3 w-3 text-violet-300" />
+        <div className="absolute bottom-1.5 left-1.5 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-zinc-100 backdrop-blur-md sm:bottom-2.5 sm:left-2.5 sm:gap-2 sm:px-2.5 sm:py-1 sm:text-[11px]">
+          <span className="inline-flex items-center gap-0.5 sm:gap-1">
+            <MessageCircle className="h-2.5 w-2.5 text-violet-300 sm:h-3 sm:w-3" />
             {bot.chat_count.toLocaleString()}
           </span>
           <span className="text-white/25">•</span>
-          <span className="inline-flex items-center gap-1">
-            <Heart className="h-3 w-3 text-rose-300" />
+          <span className="inline-flex items-center gap-0.5 sm:gap-1">
+            <Heart className="h-2.5 w-2.5 text-rose-300 sm:h-3 sm:w-3" />
             {likes.toLocaleString()}
           </span>
         </div>
       </div>
 
       {/* Card Body */}
-      <div className="flex flex-1 flex-col justify-between p-4">
+      <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4">
         <div>
-          <h3 className="truncate text-[15px] font-extrabold text-white group-hover:text-violet-200">
+          <h3 className="truncate text-[13px] font-extrabold text-white group-hover:text-violet-200 sm:text-[15px]">
             {bot.name}
           </h3>
-          <p className="mt-0.5 text-[11px] text-zinc-400">
-            by @{bot.creator?.username || "creator"}
+          <p className="truncate text-[10px] text-zinc-400 sm:mt-0.5 sm:text-[11px]">
+            @{bot.creator?.username || "creator"}
           </p>
-          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-zinc-300/90">
+          <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-zinc-300/90 sm:mt-2 sm:text-xs sm:leading-relaxed">
             {bot.tagline || bot.short_description}
           </p>
         </div>
 
         {bot.tags.length > 0 && (
-          <div className="mt-3.5 flex flex-wrap gap-1.5">
-            {bot.tags.slice(0, 3).map((tag) => (
+          <div className="mt-2 flex flex-wrap gap-1 sm:mt-3.5 sm:gap-1.5">
+            {bot.tags.slice(0, 2).map((tag) => (
               <span
                 key={tag}
-                className="rounded-md border border-violet-400/20 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-violet-200/90"
+                className="rounded border border-violet-400/20 bg-violet-500/10 px-1.5 py-0.5 text-[9px] font-semibold capitalize text-violet-200/90 sm:rounded-md sm:px-2 sm:text-[10px]"
               >
                 {tag}
               </span>
             ))}
+            {bot.tags[2] && (
+              <span className="hidden rounded-md border border-violet-400/20 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-violet-200/90 sm:inline">
+                {bot.tags[2]}
+              </span>
+            )}
           </div>
         )}
       </div>

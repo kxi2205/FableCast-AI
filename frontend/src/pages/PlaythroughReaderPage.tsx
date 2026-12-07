@@ -103,30 +103,30 @@ export function PlaythroughReaderPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-7">
+    <div className="mx-auto w-full max-w-[1600px] px-3 py-3 sm:px-7 sm:py-6">
       <Link
         to="/playthroughs"
-        className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
+        className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white sm:mb-4"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
-        Back to Community Reads
+        Back to Reads
       </Link>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
         {/* Main Reader Column */}
-        <div className="space-y-5 lg:col-span-8">
-          <div className="cosmic-card rounded-3xl p-6 sm:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="rounded-full border border-violet-400/35 bg-violet-500/15 px-3 py-0.5 text-[11px] font-bold text-violet-200">
+        <div className="space-y-3.5 sm:space-y-5 lg:col-span-8">
+          <div className="cosmic-card rounded-2xl p-4 sm:rounded-3xl sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+              <span className="max-w-[60%] truncate rounded-full border border-violet-400/35 bg-violet-500/15 px-2.5 py-0.5 text-[10px] font-bold text-violet-200 sm:max-w-none sm:px-3 sm:text-[11px]">
                 {isStory
-                  ? `Recast Story • ${item.story?.title}`
-                  : `Character Chat • ${item.character?.name}`}
+                  ? `Recast • ${item.story?.title}`
+                  : `Chat • ${item.character?.name}`}
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   onClick={() => handleToggle("like")}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition sm:gap-1.5 sm:px-3 sm:text-xs ${
                     liked
                       ? "border-rose-400 bg-rose-500/25 text-rose-100"
                       : "border-white/15 bg-white/5 text-zinc-200 hover:border-rose-400/50"
@@ -138,31 +138,33 @@ export function PlaythroughReaderPage() {
                 <button
                   type="button"
                   onClick={() => handleToggle("bookmark")}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                  title={saved ? "Saved" : "Save"}
+                  className={`inline-flex items-center gap-1 rounded-full border p-1.5 text-xs font-semibold transition sm:gap-1.5 sm:px-3 sm:py-1 ${
                     saved
                       ? "border-violet-400 bg-violet-500/25 text-violet-100"
                       : "border-white/15 bg-white/5 text-zinc-200 hover:border-violet-400/50"
                   }`}
                 >
                   <Bookmark className={`h-3.5 w-3.5 ${saved ? "fill-violet-300" : ""}`} />
-                  {saved ? "Saved" : "Save"}
+                  <span className="hidden sm:inline">{saved ? "Saved" : "Save"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShareOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-200 transition hover:border-violet-400/50 hover:bg-white/10"
+                  title="Share"
+                  className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 p-1.5 text-xs font-semibold text-zinc-200 transition hover:border-violet-400/50 hover:bg-white/10 sm:gap-1.5 sm:px-3 sm:py-1"
                 >
                   <Share2 className="h-3.5 w-3.5" />
-                  Share
+                  <span className="hidden sm:inline">Share</span>
                 </button>
               </div>
             </div>
 
-            <h1 className="mt-3 text-2xl font-extrabold text-white sm:text-3xl">
+            <h1 className="mt-2.5 text-xl font-extrabold leading-tight text-white sm:mt-3 sm:text-3xl">
               {item.published_title}
             </h1>
-            <p className="mt-1 flex items-center gap-3 text-xs text-zinc-400">
-              <span>Directed by @{item.author?.username || "player"}</span>
+            <p className="mt-1 flex items-center gap-2 text-[11px] text-zinc-400 sm:gap-3 sm:text-xs">
+              <span>by @{item.author?.username || "player"}</span>
               <span>•</span>
               <span className="inline-flex items-center gap-1">
                 <Eye className="h-3.5 w-3.5 text-cyan-300" />
@@ -170,14 +172,14 @@ export function PlaythroughReaderPage() {
               </span>
             </p>
             {item.published_summary && (
-              <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+              <p className="mt-2 text-xs leading-relaxed text-zinc-300 sm:mt-3 sm:text-sm">
                 {item.published_summary}
               </p>
             )}
           </div>
 
           {/* Clean Transcript Bubbles */}
-          <div className="cosmic-card space-y-4 rounded-3xl p-5 sm:p-7">
+          <div className="cosmic-card space-y-3 rounded-2xl p-3 sm:space-y-4 sm:rounded-3xl sm:p-7">
             {item.messages.map((msg) => {
               const actor = resolveActor(msg);
               return (

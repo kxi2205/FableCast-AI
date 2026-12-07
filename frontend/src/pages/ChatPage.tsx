@@ -417,12 +417,12 @@ export function ChatPage() {
   };
 
   return (
-    <div className="mx-auto grid h-full w-full max-w-[1600px] grid-cols-1 gap-3 overflow-hidden px-2 py-2 sm:px-5 sm:py-2.5 lg:grid-cols-12 lg:gap-4">
+    <div className="mx-auto grid h-full w-full max-w-[1600px] grid-cols-1 gap-3 overflow-hidden px-1.5 py-1.5 sm:px-5 sm:py-2.5 lg:grid-cols-12 lg:gap-4">
       {/* Main Chat / Roleplay Column */}
       <div className="cosmic-card flex min-h-0 flex-col overflow-hidden rounded-2xl sm:rounded-3xl lg:col-span-8 xl:col-span-9">
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-violet-500/15 bg-[#12152a]/90 px-3 py-2.5 sm:px-5 sm:py-3">
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center justify-between gap-2 border-b border-violet-500/15 bg-[#12152a]/90 px-2.5 py-2 sm:px-5 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               to={
                 isStory && session.story_id
@@ -439,12 +439,12 @@ export function ChatPage() {
               <img
                 src={defaultAvatar}
                 alt={sceneTitle}
-                className="h-9 w-9 shrink-0 rounded-full border-2 border-violet-400/35 object-cover sm:h-10 sm:w-10"
+                className="h-8 w-8 shrink-0 rounded-full border-2 border-violet-400/35 object-cover sm:h-10 sm:w-10"
               />
             )}
             <div className="min-w-0">
               <h1 className="truncate text-sm font-extrabold text-white sm:text-lg">{sceneTitle}</h1>
-              <p className="truncate text-[11px] text-zinc-400 sm:text-xs">
+              <p className="truncate text-[10px] text-zinc-400 sm:text-xs">
                 {isStory
                   ? `${session.story?.genre?.toUpperCase() || "STORY"} • ${session.active_cast.length} Cast`
                   : session.character?.tagline || "Interactive roleplay"}
@@ -458,7 +458,7 @@ export function ChatPage() {
               type="button"
               onClick={() => setScenePanelOpen(true)}
               title="Scene, Cast & Mode Settings"
-              className="inline-flex items-center gap-1 rounded-xl border border-violet-400/25 bg-[#191d3a] p-2 text-xs font-semibold text-violet-100 hover:border-violet-400/60 lg:hidden"
+              className="inline-flex items-center gap-1 rounded-xl border border-violet-400/25 bg-[#191d3a] p-1.5 text-xs font-semibold text-violet-100 hover:border-violet-400/60 sm:p-2 lg:hidden"
             >
               <SlidersHorizontal className="h-4 w-4 text-violet-300" />
             </button>
@@ -468,12 +468,12 @@ export function ChatPage() {
                 type="button"
                 onClick={() => setMemoryOpen(true)}
                 title="Storyline Memory"
-                className="inline-flex items-center gap-1.5 py-2 pl-2.5 pr-0.5 sm:py-1.5 sm:pl-3 sm:pr-0.5"
+                className="inline-flex items-center gap-1.5 p-1.5 sm:py-1.5 sm:pl-3 sm:pr-0.5"
               >
                 <Brain className="h-4 w-4 text-violet-300 sm:h-3.5 sm:w-3.5" />
                 <span className="hidden sm:inline">Memory</span>
               </button>
-              <span className="inline-flex items-center pr-2 sm:pr-2.5">
+              <span className="hidden items-center pr-2.5 sm:inline-flex">
                 <InfoTooltip
                   align="right"
                   text="Open Storyline Memory to view what the AI remembers in this chat, pin important facts or promises, and save scene recaps so continuity never breaks."
@@ -484,13 +484,14 @@ export function ChatPage() {
             <button
               type="button"
               onClick={() => setPublishOpen(true)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
+              title={session.is_published ? "Published" : "Publish"}
+              className={`inline-flex items-center gap-1.5 rounded-xl p-1.5 text-xs font-bold transition sm:px-3 sm:py-1.5 ${
                 session.is_published
                   ? "border border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
                   : "cosmic-glow-btn text-white"
               }`}
             >
-              <Globe className="h-3.5 w-3.5" />
+              <Globe className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
               <span className="hidden sm:inline">
                 {session.is_published ? "Published" : "Publish"}
               </span>
@@ -509,7 +510,10 @@ export function ChatPage() {
         )}
 
         {/* Messages Feed (only scrollable region on chat screen) */}
-        <div ref={feedRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
+        <div
+          ref={feedRef}
+          className="min-h-0 flex-1 space-y-3 overflow-y-auto px-2.5 py-3 sm:space-y-4 sm:px-6 sm:py-5"
+        >
           {session.messages.map((msg) => {
             const actor = resolveMessageActor(msg);
             return (
@@ -545,22 +549,21 @@ export function ChatPage() {
         {/* Composer */}
         <form
           onSubmit={handleSend}
-          className="border-t border-violet-500/15 bg-[#111428]/95 p-3 sm:p-4"
+          className="border-t border-violet-500/15 bg-[#111428]/95 p-2 sm:p-4"
         >
           {error && (
-            <div className="mb-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            <div className="mb-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-200 sm:mb-2.5 sm:py-2">
               {error}
             </div>
           )}
 
           {retryLimitHit && (
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2.5 text-xs text-amber-100">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3 py-2 text-xs text-amber-100 sm:mb-2.5 sm:px-3.5 sm:py-2.5">
               <div className="flex items-center gap-2">
                 <Crown className="h-4 w-4 shrink-0 text-amber-300" />
                 <span>
                   Free plan includes up to <strong>{freeRetryLimit} retries</strong> per response.
-                  You can still browse all previous versions, or upgrade to{" "}
-                  <strong>Fablecast Plus</strong> for unlimited retries.
+                  Upgrade to <strong>Fablecast Plus</strong> for unlimited retries.
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -568,7 +571,7 @@ export function ChatPage() {
                   to="/plus"
                   className="rounded-lg bg-amber-400 px-3 py-1 text-[11px] font-bold text-zinc-950 hover:bg-amber-300"
                 >
-                  Upgrade to Plus →
+                  Upgrade →
                 </Link>
                 <button
                   type="button"
@@ -582,56 +585,61 @@ export function ChatPage() {
             </div>
           )}
 
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-2 flex items-center justify-between gap-1.5 sm:mb-2.5 sm:gap-2">
             {session.narrative_mode !== "classic_rp" ? (
-              <div className="inline-flex items-center gap-1 rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-0.5 text-[11px]">
+              <div className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-violet-400/20 bg-[#0c0e1e] p-0.5 text-[11px] sm:gap-1">
                 <button
                   type="button"
                   onClick={() => setUserInputType("speech")}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold transition ${
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold transition sm:px-2.5 ${
                     userInputType === "speech"
                       ? "bg-violet-600 text-white"
                       : "text-zinc-400 hover:text-zinc-100"
                   }`}
                 >
                   <MessageCircle className="h-3 w-3" />
-                  Speak Dialogue
+                  <span className="sm:hidden">Speak</span>
+                  <span className="hidden sm:inline">Speak Dialogue</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setUserInputType("narration")}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold transition ${
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold transition sm:px-2.5 ${
                     userInputType === "narration"
                       ? "bg-amber-500/25 text-amber-200"
                       : "text-zinc-400 hover:text-zinc-100"
                   }`}
                 >
                   <Feather className="h-3 w-3" />
-                  Direct Plot / Action
+                  <span className="sm:hidden">Direct</span>
+                  <span className="hidden sm:inline">Direct Plot / Action</span>
                 </button>
               </div>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
-                <Clapperboard className="h-3.5 w-3.5 text-amber-300" />
-                Write naturally — use &ldquo;quotes&rdquo; for speech or *asterisks* for actions
+              <span className="inline-flex min-w-0 items-center gap-1 truncate text-[10px] text-zinc-400 sm:text-[11px]">
+                <Clapperboard className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                <span className="truncate sm:hidden">&ldquo;quotes&rdquo; or *actions*</span>
+                <span className="hidden sm:inline">
+                  Write naturally — use &ldquo;quotes&rdquo; for speech or *asterisks* for actions
+                </span>
               </span>
             )}
 
             {hasUserMessages && (
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 {session.last_turn_group_id && variantCount > 1 && (
-                  <div className="inline-flex items-center gap-1 rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-1.5 py-0.5 text-[11px] font-semibold text-zinc-200">
+                  <div className="inline-flex items-center gap-0.5 rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-1 py-0.5 text-[10px] font-semibold text-zinc-200 sm:gap-1 sm:px-1.5 sm:text-[11px]">
                     <button
                       type="button"
                       onClick={() => handleSwitchVariant(activeVariantIdx - 1)}
                       disabled={activeVariantIdx <= 0 || switchingVariant || regenerating || sending}
                       title="Previous response"
-                      className="rounded-lg p-1 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
+                      className="rounded-lg p-0.5 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-30 sm:p-1"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
                     </button>
-                    <span className="min-w-[3.2rem] text-center tabular-nums text-violet-200">
-                      {activeVariantIdx + 1} / {variantCount}
+                    <span className="min-w-[2.2rem] text-center tabular-nums text-violet-200 sm:min-w-[3.2rem]">
+                      {activeVariantIdx + 1}/{variantCount}
                     </span>
                     <button
                       type="button"
@@ -643,7 +651,7 @@ export function ChatPage() {
                         sending
                       }
                       title="Next response"
-                      className="rounded-lg p-1 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
+                      className="rounded-lg p-0.5 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-30 sm:p-1"
                     >
                       <ChevronRight className="h-3.5 w-3.5" />
                     </button>
@@ -653,22 +661,27 @@ export function ChatPage() {
                 {atFreeRetryCap ? (
                   <Link
                     to="/plus"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-1 text-[11px] font-bold text-amber-200 transition hover:bg-amber-400/25"
+                    className="inline-flex items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-400/15 px-2 py-1 text-[10px] font-bold text-amber-200 transition hover:bg-amber-400/25 sm:gap-1.5 sm:px-3 sm:text-[11px]"
                   >
                     <Crown className="h-3 w-3" />
-                    Plus for More Retries ({retriesUsed}/{freeRetryLimit})
+                    <span className="sm:hidden">Plus</span>
+                    <span className="hidden sm:inline">
+                      Plus for More Retries ({retriesUsed}/{freeRetryLimit})
+                    </span>
                   </Link>
                 ) : (
                   <button
                     type="button"
                     onClick={handleRegenerate}
                     disabled={regenerating || sending || switchingVariant}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/25 bg-[#191d3a] px-3 py-1 text-[11px] font-semibold text-violet-200 transition hover:border-violet-400/60 disabled:opacity-50"
+                    title="Retry Response"
+                    className="inline-flex items-center gap-1 rounded-xl border border-violet-400/25 bg-[#191d3a] px-2 py-1 text-[11px] font-semibold text-violet-200 transition hover:border-violet-400/60 disabled:opacity-50 sm:gap-1.5 sm:px-3"
                   >
                     <RefreshCw className={`h-3 w-3 ${regenerating ? "animate-spin" : ""}`} />
-                    Retry Response
+                    <span className="sm:hidden">Retry</span>
+                    <span className="hidden sm:inline">Retry Response</span>
                     {!isPlusUser && retriesUsed > 0 && (
-                      <span className="text-[10px] text-zinc-400">
+                      <span className="hidden text-[10px] text-zinc-400 sm:inline">
                         ({retriesUsed}/{freeRetryLimit})
                       </span>
                     )}
@@ -678,7 +691,7 @@ export function ChatPage() {
             )}
           </div>
 
-          <div className="flex items-end gap-2.5">
+          <div className="flex items-end gap-2 sm:gap-2.5">
             <textarea
               rows={2}
               value={input}
@@ -691,17 +704,17 @@ export function ChatPage() {
               }}
               placeholder={
                 session.narrative_mode === "classic_rp"
-                  ? `Write actions and "spoken dialogue" naturally... (Enter to send)`
+                  ? `Write actions and "dialogue"...`
                   : userInputType === "narration"
-                    ? `Direct the next plot or scene beat...`
-                    : `Say something in-character... (Enter to send, Shift+Enter for new line)`
+                    ? `Direct the next plot beat...`
+                    : `Say something in-character...`
               }
-              className="max-h-36 flex-1 resize-none rounded-2xl border border-violet-400/25 bg-[#0c0e1e] px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-violet-400/70"
+              className="max-h-32 min-h-[42px] flex-1 resize-none rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-[13px] text-white placeholder-zinc-500 outline-none focus:border-violet-400/70 sm:max-h-36 sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm"
             />
             <button
               type="submit"
               disabled={!input.trim() || sending}
-              className="cosmic-glow-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white transition disabled:opacity-40"
+              className="cosmic-glow-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white transition disabled:opacity-40 sm:h-11 sm:w-11 sm:rounded-2xl"
             >
               <Send className="h-4 w-4" />
             </button>

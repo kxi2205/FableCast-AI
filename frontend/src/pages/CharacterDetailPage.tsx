@@ -152,76 +152,86 @@ export function CharacterDetailPage() {
     `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(bot.name)}&backgroundColor=1e1b4b`;
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-7">
-      <div className="rounded-3xl border border-white/10 bg-[#12121c] p-6 sm:p-8">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+    <div className="mx-auto w-full max-w-[1600px] px-3 py-3 sm:px-7 sm:py-7">
+      <div className="rounded-2xl border border-white/10 bg-[#12121c] p-4 sm:rounded-3xl sm:p-8">
+        <div className="flex flex-row items-start gap-3.5 sm:gap-6">
           <img
             src={avatarSrc}
             alt={bot.name}
-            className="h-24 w-24 shrink-0 rounded-2xl border border-white/10 bg-zinc-900 object-cover"
+            className="h-16 w-16 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover sm:h-24 sm:w-24 sm:rounded-2xl"
           />
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{bot.name}</h1>
-                <p className="text-xs text-zinc-400">
-                  Created by @{bot.creator?.username || "creator"} • {bot.chat_count.toLocaleString()} chats
+            <div className="flex flex-wrap items-start justify-between gap-2 sm:items-center sm:gap-3">
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-extrabold text-white sm:text-3xl">{bot.name}</h1>
+                <p className="text-[11px] text-zinc-400 sm:text-xs">
+                  @{bot.creator?.username || "creator"} • {bot.chat_count.toLocaleString()} chats
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
                 {bot.allow_story_casting && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200">
+                  <span
+                    title="Story-Castable"
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 p-1.5 text-xs font-semibold text-amber-200 sm:px-3 sm:py-1"
+                  >
                     <Clapperboard className="h-3.5 w-3.5" />
-                    Story-Castable
+                    <span className="hidden sm:inline">Story-Castable</span>
                   </span>
                 )}
                 {bot.visibility !== "private" && (
                   <button
                     type="button"
                     onClick={() => setShareOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+                    title="Share"
+                    className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10 sm:px-3 sm:py-1.5"
                   >
                     <Share2 className="h-3.5 w-3.5" />
-                    Share
+                    <span className="hidden sm:inline">Share</span>
                   </button>
                 )}
                 {(bot.can_edit || bot.definition_public) && (
                   <button
                     type="button"
                     onClick={handleExportCCv2}
-                    className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+                    title="Export CCv2"
+                    className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10 sm:px-3 sm:py-1.5"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Export CCv2
+                    <span className="hidden sm:inline">Export CCv2</span>
                   </button>
                 )}
                 {bot.can_edit && (
                   <Link
                     to={`/studio/edit/${bot.id}`}
-                    className="inline-flex items-center gap-1 rounded-xl border border-violet-400/30 bg-violet-500/10 px-3 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/20"
+                    title="Edit Bot"
+                    className="inline-flex items-center gap-1 rounded-xl border border-violet-400/30 bg-violet-500/10 p-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/20 sm:px-3 sm:py-1.5"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
-                    Edit Bot
+                    <span className="hidden sm:inline">Edit Bot</span>
                   </Link>
                 )}
               </div>
             </div>
 
             {bot.tagline && (
-              <p className="mt-2 text-sm font-semibold text-violet-200">{bot.tagline}</p>
+              <p className="mt-1.5 text-xs font-semibold text-violet-200 sm:mt-2 sm:text-sm">
+                {bot.tagline}
+              </p>
             )}
             {bot.short_description && (
-              <p className="mt-2 text-sm leading-relaxed text-zinc-300">{bot.short_description}</p>
+              <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-zinc-300 sm:mt-2 sm:line-clamp-none sm:text-sm">
+                {bot.short_description}
+              </p>
             )}
 
             {bot.tags.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-1 sm:mt-3 sm:gap-1.5">
                 {bot.tags.map((t) => (
                   <span
                     key={t}
-                    className="rounded-md bg-white/5 px-2.5 py-0.5 text-xs font-medium text-zinc-300"
+                    className="rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-medium text-zinc-300 sm:px-2.5 sm:text-xs"
                   >
                     #{t}
                   </span>
@@ -232,9 +242,9 @@ export function CharacterDetailPage() {
         </div>
 
         {/* Opening Greeting Swiper */}
-        <div className="mt-7 rounded-2xl border border-white/10 bg-[#0b0b12] p-5">
+        <div className="mt-4 rounded-xl border border-white/10 bg-[#0b0b12] p-3.5 sm:mt-7 sm:rounded-2xl sm:p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 sm:text-xs">
               Opening Scenario {greetingIndex + 1} of {allGreetings.length}
             </span>
             {allGreetings.length > 1 && (
@@ -258,18 +268,41 @@ export function CharacterDetailPage() {
               </div>
             )}
           </div>
-          <p className="mt-3 font-editorial text-base italic leading-relaxed text-zinc-200">
+          <p className="mt-2 font-editorial text-sm italic leading-relaxed text-zinc-200 sm:mt-3 sm:text-base">
             &ldquo;{allGreetings[greetingIndex]}&rdquo;
           </p>
         </div>
 
-        {/* Launch Chat Configuration */}
-        <div className="mt-6 space-y-4">
+        {/* Launch Chat Configuration — compact segmented pill on mobile, 3 cards on desktop */}
+        <div className="mt-4 space-y-3 sm:mt-6 sm:space-y-4">
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              Choose Narrative Chat Style
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 sm:mb-2 sm:text-xs">
+              Narrative Chat Style
             </p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {/* Mobile compact segmented selector */}
+            <div className="sm:hidden">
+              <div className="grid grid-cols-3 gap-1 rounded-xl border border-violet-400/20 bg-[#0b0b12] p-1">
+                {NARRATIVE_MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setNarrativeMode(m.id)}
+                    className={`rounded-lg py-1.5 text-[11px] font-bold transition ${
+                      narrativeMode === m.id
+                        ? "bg-violet-600 text-white"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[11px] text-zinc-400">
+                {NARRATIVE_MODES.find((m) => m.id === narrativeMode)?.desc}
+              </p>
+            </div>
+            {/* Desktop 3-card selector */}
+            <div className="hidden grid-cols-3 gap-3 sm:grid">
               {NARRATIVE_MODES.map((m) => (
                 <button
                   key={m.id}

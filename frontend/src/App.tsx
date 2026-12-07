@@ -49,8 +49,8 @@ function AppRoutes() {
       <div
         className={
           isLockedViewport
-            ? "min-h-0 flex-1 overflow-hidden pb-[3.75rem] md:pb-0 md:pl-[78px]"
-            : "pb-20 md:pb-6 md:pl-[78px]"
+            ? "min-h-0 flex-1 overflow-hidden pb-[56px] md:pb-0 md:pl-[78px]"
+            : "pb-[68px] md:pb-6 md:pl-[78px]"
         }
       >
         <Routes>

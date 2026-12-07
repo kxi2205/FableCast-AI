@@ -263,45 +263,47 @@ export function MyLibraryPage() {
     return cIds.size + sIds.size + pIds.size;
   }, [reactions]);
 
-  const tabs: { id: LibraryTab; label: string; count: number }[] = [
-    { id: "chats", label: "Recent Chats", count: groupedChats.length },
-    { id: "published", label: "Published Chats", count: publishedChats.length },
-    { id: "saved", label: "Favorites & Bookmarks", count: totalSavedAll },
-    { id: "stories", label: "My Stories", count: stories.length },
-    { id: "bots", label: "My Bots", count: bots.length },
+  const tabs: { id: LibraryTab; label: string; shortLabel: string; count: number }[] = [
+    { id: "chats", label: "Recent Chats", shortLabel: "Chats", count: groupedChats.length },
+    { id: "published", label: "Published Chats", shortLabel: "Published", count: publishedChats.length },
+    { id: "saved", label: "Favorites & Bookmarks", shortLabel: "Saved", count: totalSavedAll },
+    { id: "stories", label: "My Stories", shortLabel: "Stories", count: stories.length },
+    { id: "bots", label: "My Bots", shortLabel: "Bots", count: bots.length },
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-7">
+    <div className="mx-auto w-full max-w-[1600px] px-3 py-3 sm:px-7 sm:py-7">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex items-center justify-between gap-2 sm:items-end sm:gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-white sm:text-3xl">My Library</h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <h1 className="text-lg font-extrabold text-white sm:text-3xl">My Library</h1>
+          <p className="mt-1 hidden text-sm text-zinc-400 sm:block">
             Your chats, published reads, saved favorites, stories, and created character bots.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Link
             to="/stories/new"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400/20"
+            className="inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-400/10 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 transition hover:bg-amber-400/20 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-xs"
           >
             <Feather className="h-3.5 w-3.5" />
-            Write Story
+            <span className="sm:hidden">Write</span>
+            <span className="hidden sm:inline">Write Story</span>
           </Link>
           <Link
             to="/studio/new"
-            className="cosmic-glow-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white"
+            className="cosmic-glow-btn inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-white sm:gap-1.5 sm:px-4 sm:py-2 sm:text-xs"
           >
             <Plus className="h-3.5 w-3.5" />
-            New Character Bot
+            <span className="sm:hidden">Bot</span>
+            <span className="hidden sm:inline">New Character Bot</span>
           </Link>
         </div>
       </div>
 
       {/* Library Tabs */}
-      <div className="mt-6 flex items-center gap-5 overflow-x-auto border-b border-violet-500/15 pb-3">
+      <div className="mt-3.5 flex items-center gap-3.5 overflow-x-auto border-b border-violet-500/15 pb-2.5 sm:mt-6 sm:gap-5 sm:pb-3">
         {tabs.map((t) => {
           const active = activeTab === t.id;
           return (
@@ -309,20 +311,21 @@ export function MyLibraryPage() {
               key={t.id}
               type="button"
               onClick={() => selectTab(t.id)}
-              className={`relative flex shrink-0 items-center gap-2 pb-2 text-sm font-bold transition ${
+              className={`relative flex shrink-0 items-center gap-1.5 pb-1.5 text-xs font-bold transition sm:gap-2 sm:pb-2 sm:text-sm ${
                 active ? "text-white" : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              <span>{t.label}</span>
+              <span className="sm:hidden">{t.shortLabel}</span>
+              <span className="hidden sm:inline">{t.label}</span>
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold sm:px-2 ${
                   active ? "bg-violet-500/30 text-violet-100" : "bg-white/5 text-zinc-400"
                 }`}
               >
                 {t.count}
               </span>
               {active && (
-                <span className="absolute bottom-[-13px] left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 shadow-[0_0_10px_#a855f7]" />
+                <span className="absolute bottom-[-11px] left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 shadow-[0_0_10px_#a855f7] sm:bottom-[-13px]" />
               )}
             </button>
           );
@@ -345,11 +348,11 @@ export function MyLibraryPage() {
 
       {/* TAB 1: Recent Chats */}
       {activeTab === "chats" && (
-        <section className="mt-6">
+        <section className="mt-4 sm:mt-6">
           {loading ? (
             <div className="h-28 animate-pulse rounded-2xl bg-[#12121c]" />
           ) : groupedChats.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-10 text-center">
+            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-8 text-center sm:p-10">
               <p className="text-sm text-zinc-400">
                 No chats yet. Pick a character from Discover to start your first scene.
               </p>
@@ -361,43 +364,45 @@ export function MyLibraryPage() {
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:gap-3 md:grid-cols-2">
               {groupedChats.map((group) => (
                 <Link
                   key={group.key}
                   to={group.to}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] p-4 transition hover:border-violet-500/40"
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-[#12121c] p-3 transition hover:border-violet-500/40 sm:gap-3 sm:rounded-2xl sm:p-4"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3.5">
                     {group.avatarUrl ? (
                       <img
                         src={group.avatarUrl}
                         alt={group.title}
-                        className="h-11 w-11 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover"
+                        className="h-9 w-9 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover sm:h-11 sm:w-11"
                       />
                     ) : (
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300 sm:h-11 sm:w-11">
                         {group.isStory ? (
-                          <Clapperboard className="h-5 w-5 text-amber-300" />
+                          <Clapperboard className="h-4 w-4 text-amber-300 sm:h-5 sm:w-5" />
                         ) : (
-                          <MessageSquare className="h-5 w-5" />
+                          <MessageSquare className="h-4 w-4 sm:h-5 sm:w-5" />
                         )}
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="truncate text-sm font-bold text-white">{group.title}</h3>
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <h3 className="truncate text-xs font-bold text-white sm:text-sm">
+                          {group.title}
+                        </h3>
                         {group.count > 1 && (
-                          <span className="rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
-                            {group.count} chats
+                          <span className="rounded-full bg-violet-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-violet-200 sm:px-2 sm:text-[10px]">
+                            {group.count}
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-                          <Clock className="h-3 w-3" />
+                        <span className="inline-flex items-center gap-1 text-[10px] text-zinc-500 sm:text-[11px]">
+                          <Clock className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
                           {formatRelativeTime(group.latest.created_at)}
                         </span>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-zinc-400">
+                      <p className="mt-0.5 truncate text-[11px] text-zinc-400 sm:text-xs">
                         {group.latest.last_message_preview || "Open character page to resume..."}
                       </p>
                     </div>
@@ -567,10 +572,10 @@ export function MyLibraryPage() {
             <>
               {savedCharacters.length > 0 && (
                 <div>
-                  <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  <h2 className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400 sm:mb-3 sm:text-xs">
                     Character Bots ({savedCharacters.length})
                   </h2>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
                     {savedCharacters.map((bot) => {
                       const avatarSrc =
                         bot.avatar_url ||
@@ -579,17 +584,29 @@ export function MyLibraryPage() {
                         <Link
                           key={bot.id}
                           to={`/characters/${bot.id}`}
-                          className="flex items-center gap-3.5 rounded-2xl border border-white/10 bg-[#12121c] p-4 transition hover:border-violet-500/40"
+                          className="flex flex-col gap-2 rounded-xl border border-white/10 bg-[#12121c] p-2.5 transition hover:border-violet-500/40 sm:flex-row sm:items-center sm:gap-3.5 sm:rounded-2xl sm:p-4"
                         >
-                          <img
-                            src={avatarSrc}
-                            alt={bot.name}
-                            className="h-12 w-12 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover"
-                          />
+                          <div className="flex items-center justify-between gap-2 sm:block">
+                            <img
+                              src={avatarSrc}
+                              alt={bot.name}
+                              className="h-10 w-10 shrink-0 rounded-xl border border-white/10 bg-zinc-900 object-cover sm:h-12 sm:w-12"
+                            />
+                            <div className="flex shrink-0 items-center gap-1 sm:hidden">
+                              {isLiked("character", bot.id) && (
+                                <Heart className="h-3 w-3 fill-rose-400 text-rose-400" />
+                              )}
+                              {isBookmarked("character", bot.id) && (
+                                <Bookmark className="h-3 w-3 fill-violet-300 text-violet-300" />
+                              )}
+                            </div>
+                          </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
-                              <h3 className="truncate text-sm font-bold text-white">{bot.name}</h3>
-                              <div className="flex shrink-0 items-center gap-1">
+                              <h3 className="truncate text-xs font-bold text-white sm:text-sm">
+                                {bot.name}
+                              </h3>
+                              <div className="hidden shrink-0 items-center gap-1 sm:flex">
                                 {isLiked("character", bot.id) && (
                                   <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
                                 )}
@@ -598,7 +615,7 @@ export function MyLibraryPage() {
                                 )}
                               </div>
                             </div>
-                            <p className="mt-0.5 truncate text-xs text-zinc-400">
+                            <p className="mt-0.5 line-clamp-2 text-[11px] text-zinc-400 sm:line-clamp-1 sm:text-xs">
                               {bot.tagline || bot.short_description}
                             </p>
                           </div>
@@ -611,31 +628,33 @@ export function MyLibraryPage() {
 
               {savedStories.length > 0 && (
                 <div>
-                  <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  <h2 className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400 sm:mb-3 sm:text-xs">
                     Stories ({savedStories.length})
                   </h2>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
                     {savedStories.map((story) => (
                       <Link
                         key={story.id}
                         to={`/stories/${story.id}`}
-                        className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] p-4 transition hover:border-amber-400/40"
+                        className="flex flex-col justify-between gap-2 rounded-xl border border-white/10 bg-[#12121c] p-2.5 transition hover:border-amber-400/40 sm:flex-row sm:items-start sm:gap-3 sm:rounded-2xl sm:p-4"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <Clapperboard className="h-4 w-4 shrink-0 text-amber-300" />
-                            <h3 className="truncate text-sm font-bold text-white">{story.title}</h3>
+                          <div className="flex items-center gap-1.5 sm:gap-2">
+                            <Clapperboard className="h-3.5 w-3.5 shrink-0 text-amber-300 sm:h-4 sm:w-4" />
+                            <h3 className="truncate text-xs font-bold text-white sm:text-sm">
+                              {story.title}
+                            </h3>
                           </div>
-                          <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+                          <p className="mt-1 line-clamp-2 text-[11px] text-zinc-400 sm:text-xs">
                             {story.synopsis}
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
                           {isLiked("story", story.id) && (
-                            <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
+                            <Heart className="h-3 w-3 fill-rose-400 text-rose-400 sm:h-3.5 sm:w-3.5" />
                           )}
                           {isBookmarked("story", story.id) && (
-                            <Bookmark className="h-3.5 w-3.5 fill-violet-300 text-violet-300" />
+                            <Bookmark className="h-3 w-3 fill-violet-300 text-violet-300 sm:h-3.5 sm:w-3.5" />
                           )}
                         </div>
                       </Link>
@@ -646,33 +665,33 @@ export function MyLibraryPage() {
 
               {savedPlaythroughs.length > 0 && (
                 <div>
-                  <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  <h2 className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400 sm:mb-3 sm:text-xs">
                     Published Reads ({savedPlaythroughs.length})
                   </h2>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
                     {savedPlaythroughs.map((read) => (
                       <Link
                         key={read.id}
                         to={`/playthroughs/${read.id}`}
-                        className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 bg-[#12121c] p-4 transition hover:border-fuchsia-400/40"
+                        className="flex flex-col justify-between gap-2 rounded-xl border border-white/10 bg-[#12121c] p-2.5 transition hover:border-fuchsia-400/40 sm:flex-row sm:items-start sm:gap-3 sm:rounded-2xl sm:p-4"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <ScrollText className="h-4 w-4 shrink-0 text-fuchsia-300" />
-                            <h3 className="truncate text-sm font-bold text-white">
+                          <div className="flex items-center gap-1.5 sm:gap-2">
+                            <ScrollText className="h-3.5 w-3.5 shrink-0 text-fuchsia-300 sm:h-4 sm:w-4" />
+                            <h3 className="truncate text-xs font-bold text-white sm:text-sm">
                               {read.published_title}
                             </h3>
                           </div>
-                          <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+                          <p className="mt-1 line-clamp-2 text-[11px] text-zinc-400 sm:text-xs">
                             {read.published_summary || read.story?.title || read.character?.name}
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
                           {isLiked("playthrough", read.id) && (
-                            <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
+                            <Heart className="h-3 w-3 fill-rose-400 text-rose-400 sm:h-3.5 sm:w-3.5" />
                           )}
                           {isBookmarked("playthrough", read.id) && (
-                            <Bookmark className="h-3.5 w-3.5 fill-violet-300 text-violet-300" />
+                            <Bookmark className="h-3 w-3 fill-violet-300 text-violet-300 sm:h-3.5 sm:w-3.5" />
                           )}
                         </div>
                       </Link>
@@ -687,76 +706,81 @@ export function MyLibraryPage() {
 
       {/* TAB 4: My Stories */}
       {activeTab === "stories" && (
-        <section className="mt-6">
+        <section className="mt-4 sm:mt-6">
           {loading ? (
             <div className="h-28 animate-pulse rounded-2xl bg-[#12121c]" />
           ) : stories.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-10 text-center text-sm text-zinc-400">
+            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-8 text-center text-sm text-zinc-400 sm:p-10">
               You haven&apos;t written any stories yet.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
               {stories.map((story) => (
                 <div
                   key={story.id}
-                  className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#12121c] p-5"
+                  className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#12121c] p-3 sm:rounded-2xl sm:p-5"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-start justify-between gap-1.5 sm:items-center sm:gap-2">
                       <Link
                         to={
                           story.status === "published"
                             ? `/stories/${story.id}`
                             : `/stories/edit/${story.id}`
                         }
-                        className="truncate text-base font-bold text-white hover:text-amber-300"
+                        className="line-clamp-2 text-xs font-bold leading-snug text-white hover:text-amber-300 sm:truncate sm:text-base"
                       >
                         {story.title}
                       </Link>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase sm:px-2 sm:text-[10px] ${
                           story.status === "published"
                             ? "bg-emerald-500/15 text-emerald-300"
                             : "bg-white/10 text-zinc-300"
                         }`}
                       >
-                        {story.status}
+                        {story.status === "published" ? "Live" : story.status}
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+                    <p className="mt-1 line-clamp-2 text-[11px] text-zinc-400 sm:text-xs">
                       {story.synopsis || "Draft manuscript"}
                     </p>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
-                    <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
-                      <Clapperboard className="h-3.5 w-3.5 text-amber-300" />
-                      {story.roles.length} roles • {story.chapter_count} ch
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-white/5 pt-2.5 sm:mt-4 sm:pt-3">
+                    <span className="inline-flex items-center gap-1 text-[10px] text-zinc-500 sm:text-xs">
+                      <Clapperboard className="h-3 w-3 text-amber-300 sm:h-3.5 sm:w-3.5" />
+                      {story.roles.length}r • {story.chapter_count}ch
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 sm:gap-1.5">
                       {story.status === "published" && (
                         <button
                           type="button"
                           onClick={() => handleBoost("story", story.id, story.title)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20"
+                          title={story.is_featured ? "Featured" : "Boost"}
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 p-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20 sm:px-2 sm:py-1.5"
                         >
                           <Flame className="h-3 w-3" />
-                          {story.is_featured ? "Featured" : "Boost"}
+                          <span className="hidden sm:inline">
+                            {story.is_featured ? "Featured" : "Boost"}
+                          </span>
                         </button>
                       )}
                       <Link
                         to={`/stories/edit/${story.id}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+                        title="Edit Story"
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 p-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10 sm:px-2.5 sm:py-1.5"
                       >
-                        <Edit3 className="h-3.5 w-3.5" />
-                        Edit
+                        <Edit3 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        <span className="hidden sm:inline">Edit</span>
                       </Link>
                       <button
                         type="button"
                         onClick={() => handleDeleteStory(story.id, story.title)}
+                        title="Delete Story"
                         className="rounded-lg border border-white/10 p-1.5 text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                       </button>
                     </div>
                   </div>
@@ -769,15 +793,15 @@ export function MyLibraryPage() {
 
       {/* TAB 5: My Created Character Bots */}
       {activeTab === "bots" && (
-        <section className="mt-6">
+        <section className="mt-4 sm:mt-6">
           {loading ? (
             <div className="h-28 animate-pulse rounded-2xl bg-[#12121c]" />
           ) : bots.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-10 text-center text-sm text-zinc-400">
+            <div className="rounded-2xl border border-dashed border-white/15 bg-[#11111a] p-8 text-center text-sm text-zinc-400 sm:p-10">
               You haven&apos;t created any character bots yet.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
               {bots.map((bot) => {
                 const avatarSrc =
                   bot.avatar_url ||
@@ -785,60 +809,72 @@ export function MyLibraryPage() {
                 return (
                   <div
                     key={bot.id}
-                    className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#12121c] p-5"
+                    className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#12121c] p-3 sm:rounded-2xl sm:p-5"
                   >
-                    <div className="flex items-start gap-3.5">
-                      <Link to={`/characters/${bot.id}`} className="shrink-0">
-                        <img
-                          src={avatarSrc}
-                          alt={bot.name}
-                          className="h-14 w-14 rounded-xl border border-violet-400/25 bg-zinc-900 object-cover transition hover:border-violet-400/60"
-                        />
-                      </Link>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3.5">
+                      <div className="flex items-start justify-between gap-2 sm:block">
+                        <Link to={`/characters/${bot.id}`} className="shrink-0">
+                          <img
+                            src={avatarSrc}
+                            alt={bot.name}
+                            className="h-11 w-11 rounded-xl border border-violet-400/25 bg-zinc-900 object-cover transition hover:border-violet-400/60 sm:h-14 sm:w-14"
+                          />
+                        </Link>
+                        <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-zinc-300 sm:hidden">
+                          {bot.visibility}
+                        </span>
+                      </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <Link
                             to={`/characters/${bot.id}`}
-                            className="truncate text-base font-bold text-white hover:text-violet-300"
+                            className="truncate text-xs font-bold text-white hover:text-violet-300 sm:text-base"
                           >
                             {bot.name}
                           </Link>
-                          <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-300">
+                          <span className="hidden shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-300 sm:inline-flex">
                             {bot.visibility}
                           </span>
                         </div>
-                        <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+                        <p className="mt-0.5 line-clamp-2 text-[11px] text-zinc-400 sm:mt-1 sm:text-xs">
                           {bot.tagline || bot.short_description}
                         </p>
                       </div>
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
-                      <span className="text-xs text-zinc-500">{bot.chat_count} chats</span>
-                      <div className="flex items-center gap-1.5">
+                    <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-white/5 pt-2.5 sm:mt-4 sm:pt-3">
+                      <span className="text-[10px] text-zinc-500 sm:text-xs">
+                        {bot.chat_count} chats
+                      </span>
+                      <div className="flex items-center gap-1 sm:gap-1.5">
                         {bot.visibility === "public" && (
                           <button
                             type="button"
                             onClick={() => handleBoost("character", bot.id, bot.name)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20"
+                            title={bot.is_featured ? "Featured" : "Boost"}
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 p-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20 sm:px-2 sm:py-1.5"
                           >
                             <Flame className="h-3 w-3" />
-                            {bot.is_featured ? "Featured" : "Boost"}
+                            <span className="hidden sm:inline">
+                              {bot.is_featured ? "Featured" : "Boost"}
+                            </span>
                           </button>
                         )}
                         <Link
                           to={`/studio/edit/${bot.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+                          title="Edit Bot"
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 p-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10 sm:px-2.5 sm:py-1.5"
                         >
-                          <Edit3 className="h-3.5 w-3.5" />
-                          Edit
+                          <Edit3 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                          <span className="hidden sm:inline">Edit</span>
                         </Link>
                         <button
                           type="button"
                           onClick={() => handleDeleteBot(bot.id, bot.name)}
+                          title="Delete Bot"
                           className="rounded-lg border border-white/10 p-1.5 text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                         </button>
                       </div>
                     </div>
