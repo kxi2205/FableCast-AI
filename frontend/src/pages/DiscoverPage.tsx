@@ -60,7 +60,7 @@ export function DiscoverPage() {
     return () => {
       active = false;
     };
-  }, [query, selectedTags, castableOnly, activeTab]);
+  }, [query, selectedTags, castableOnly, activeTab, user?.show_nsfw]);
 
   const favIds = new Set([...reactions.liked_characters, ...reactions.bookmarked_characters]);
   const visibleBots =

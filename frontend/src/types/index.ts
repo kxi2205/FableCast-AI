@@ -12,6 +12,8 @@ export interface User {
   bio: string;
   plan_tier: "free" | "plus" | string;
   reward_credits: number;
+  show_nsfw: boolean;
+  default_narrative_mode: NarrativeMode;
   created_at: string;
 }
 

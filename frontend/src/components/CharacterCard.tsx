@@ -87,6 +87,14 @@ export function CharacterCard({ bot }: { bot: CharacterCardType }) {
               <span className="hidden sm:inline">Castable</span>
             </span>
           )}
+          {bot.content_rating === "mature" && (
+            <span
+              title="Mature / 18+ rated character"
+              className="inline-flex items-center rounded-full border border-rose-400/50 bg-rose-500/80 px-1.5 py-0.5 text-[9px] font-extrabold text-white backdrop-blur-md sm:px-2 sm:text-[10px]"
+            >
+              18+
+            </span>
+          )}
         </div>
 
         {/* Top-right Heart & Bookmark */}

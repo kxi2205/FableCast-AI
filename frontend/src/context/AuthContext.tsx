@@ -1,6 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, getStoredToken, setStoredToken } from "../lib/api";
-import type { User } from "../types";
+import type { NarrativeMode, User } from "../types";
+
+export type ProfileUpdatePayload = Partial<{
+  display_name: string;
+  avatar_url: string;
+  bio: string;
+  show_nsfw: boolean;
+  default_narrative_mode: NarrativeMode;
+}>;
 
 interface AuthContextValue {
   user: User | null;
@@ -9,6 +17,7 @@ interface AuthContextValue {
   signup: (username: string, email: string, password: string, displayName?: string) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
+  updateProfile: (payload: ProfileUpdatePayload) => Promise<User>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -56,13 +65,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(res.user);
   };
 
+  const updateProfile = async (payload: ProfileUpdatePayload) => {
+    const updated = await api.updateProfile(payload);
+    setUser(updated);
+    return updated;
+  };
+
   const logout = () => {
     setStoredToken(null);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout, refreshUser }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, signup, logout, refreshUser, updateProfile }}
+    >
       {children}
     </AuthContext.Provider>
   );

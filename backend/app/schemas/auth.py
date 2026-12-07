@@ -20,6 +20,15 @@ class ProfileUpdateRequest(BaseModel):
     display_name: Optional[str] = Field(default=None, min_length=1, max_length=80)
     avatar_url: Optional[str] = Field(default=None, max_length=500)
     bio: Optional[str] = Field(default=None, max_length=1000)
+    show_nsfw: Optional[bool] = None
+    default_narrative_mode: Optional[str] = Field(
+        default=None, pattern="^(split_scene|user_led_plot|classic_rp)$"
+    )
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=6, max_length=128)
 
 
 class UserPublic(BaseModel):
@@ -31,6 +40,8 @@ class UserPublic(BaseModel):
     bio: str
     plan_tier: str = "free"
     reward_credits: int = 0
+    show_nsfw: bool = False
+    default_narrative_mode: str = "split_scene"
     created_at: datetime
 
     model_config = {"from_attributes": True}

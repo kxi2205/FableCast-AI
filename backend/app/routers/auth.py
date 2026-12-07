@@ -12,6 +12,7 @@ from app.core.security import (
 from app.models.user import User
 from app.schemas.auth import (
     AuthResponse,
+    ChangePasswordRequest,
     LoginRequest,
     ProfileUpdateRequest,
     SignupRequest,
@@ -82,12 +83,44 @@ async def update_profile(
     db: AsyncSession = Depends(get_db),
 ):
     if payload.display_name is not None:
-        current_user.display_name = payload.display_name.strip()
+        cleaned = payload.display_name.strip()
+        if not cleaned:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Display name cannot be empty.",
+            )
+        current_user.display_name = cleaned
     if payload.avatar_url is not None:
         current_user.avatar_url = payload.avatar_url.strip()
     if payload.bio is not None:
         current_user.bio = payload.bio.strip()
+    if payload.show_nsfw is not None:
+        current_user.show_nsfw = payload.show_nsfw
+    if payload.default_narrative_mode is not None:
+        current_user.default_narrative_mode = payload.default_narrative_mode
 
     await db.commit()
     await db.refresh(current_user)
     return UserPublic.model_validate(current_user)
+
+
+@router.post("/change-password")
+async def change_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from your current password.",
+        )
+
+    current_user.password_hash = hash_password(payload.new_password)
+    await db.commit()
+    return {"message": "Password updated successfully."}

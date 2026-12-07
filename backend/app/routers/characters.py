@@ -102,6 +102,7 @@ async def discover_characters(
     castable_only: bool = Query(default=False),
     sort: str = Query(default="popular", pattern="^(popular|newest)$"),
     limit: int = Query(default=60, ge=1, le=100),
+    viewer: Optional[User] = Depends(get_optional_user),
     db: AsyncSession = Depends(get_db),
 ):
     stmt = (
@@ -109,6 +110,9 @@ async def discover_characters(
         .options(selectinload(CharacterBot.creator))
         .where(CharacterBot.visibility == "public")
     )
+
+    if not (viewer and viewer.show_nsfw):
+        stmt = stmt.where(CharacterBot.content_rating != "mature")
 
     if castable_only:
         stmt = stmt.where(CharacterBot.allow_story_casting.is_(True))

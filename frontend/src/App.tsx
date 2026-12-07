@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { Navbar } from "./components/Navbar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ReactionsProvider } from "./context/ReactionsContext";
+import { AccountPage } from "./pages/AccountPage";
 import { AuthPage } from "./pages/AuthPage";
 import { CharacterDetailPage } from "./pages/CharacterDetailPage";
 import { CharacterStudioPage } from "./pages/CharacterStudioPage";
@@ -9,7 +10,6 @@ import { ChatPage } from "./pages/ChatPage";
 import { DiscoverPage } from "./pages/DiscoverPage";
 import { ImportBookPage } from "./pages/ImportBookPage";
 import { MyLibraryPage } from "./pages/MyLibraryPage";
-import { PersonasPage } from "./pages/PersonasPage";
 import { PlaythroughReaderPage } from "./pages/PlaythroughReaderPage";
 import { PlaythroughsPage } from "./pages/PlaythroughsPage";
 import { PricingPage } from "./pages/PricingPage";
@@ -111,12 +111,16 @@ function AppRoutes() {
             }
           />
           <Route
-            path="/personas"
+            path="/account"
             element={
               <ProtectedRoute>
-                <PersonasPage />
+                <AccountPage />
               </ProtectedRoute>
             }
+          />
+          <Route
+            path="/personas"
+            element={<Navigate to="/account?tab=personas" replace />}
           />
           <Route
             path="/library"

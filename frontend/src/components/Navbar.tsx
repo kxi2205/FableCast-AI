@@ -14,7 +14,6 @@ import {
   Search,
   User as UserIcon,
   UserPlus,
-  Users,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -69,7 +68,6 @@ export function Navbar() {
     { to: "/studio/new", label: "Create Bot", icon: UserPlus, auth: true },
     { to: "/stories/new", label: "Write", icon: Feather, auth: true },
     { to: "/stories/import", label: "Import", icon: BookUp, auth: true },
-    { to: "/personas", label: "Personas", icon: Users, auth: true },
   ];
 
   const drawerItems = railItems.filter((item) => item.to !== "/studio/new");
@@ -147,12 +145,21 @@ export function Navbar() {
             {user ? (
               <>
                 <Link
-                  to="/library"
+                  to="/account"
+                  title="Account, Settings & Personas"
                   className="flex items-center gap-2 rounded-full border border-violet-400/25 bg-[#161933] py-1 pl-1.5 pr-3 text-xs font-semibold text-zinc-100 transition hover:border-violet-400/55"
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white">
-                    <UserIcon className="h-3.5 w-3.5" />
-                  </span>
+                  {user.avatar_url ? (
+                    <img
+                      src={user.avatar_url}
+                      alt={user.display_name}
+                      className="h-7 w-7 rounded-full border border-violet-400/40 object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white">
+                      <UserIcon className="h-3.5 w-3.5" />
+                    </span>
+                  )}
                   <span className="max-w-[100px] truncate">{user.display_name}</span>
                 </Link>
                 <button
@@ -297,16 +304,24 @@ export function Navbar() {
               {user ? (
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#14172e] px-3 py-2">
                   <Link
-                    to="/library"
+                    to="/account"
                     onClick={() => setDrawerOpen(false)}
                     className="flex min-w-0 flex-1 items-center gap-2.5"
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white">
-                      <UserIcon className="h-3.5 w-3.5" />
-                    </span>
+                    {user.avatar_url ? (
+                      <img
+                        src={user.avatar_url}
+                        alt={user.display_name}
+                        className="h-7 w-7 shrink-0 rounded-full border border-violet-400/40 object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white">
+                        <UserIcon className="h-3.5 w-3.5" />
+                      </span>
+                    )}
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-white">{user.display_name}</p>
-                      <p className="truncate text-[10px] text-zinc-400">@{user.username}</p>
+                      <p className="truncate text-[10px] text-zinc-400">Account &amp; Personas</p>
                     </div>
                   </Link>
                   <button

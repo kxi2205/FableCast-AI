@@ -62,6 +62,9 @@ export function CharacterDetailPage() {
 
   useEffect(() => {
     if (!user) return;
+    if (user.default_narrative_mode) {
+      setNarrativeMode(user.default_narrative_mode);
+    }
     api
       .listPersonas()
       .then((list) => {

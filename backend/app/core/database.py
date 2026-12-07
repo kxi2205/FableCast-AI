@@ -48,6 +48,8 @@ async def init_db() -> None:
             for table, col_name, col_def in [
                 ("users", "plan_tier", "VARCHAR(20) DEFAULT 'free'"),
                 ("users", "reward_credits", "INTEGER DEFAULT 0"),
+                ("users", "show_nsfw", "BOOLEAN DEFAULT 0"),
+                ("users", "default_narrative_mode", "VARCHAR(30) DEFAULT 'split_scene'"),
                 ("character_bots", "like_count", "INTEGER DEFAULT 0"),
                 ("character_bots", "featured_until", "DATETIME"),
                 ("stories", "like_count", "INTEGER DEFAULT 0"),

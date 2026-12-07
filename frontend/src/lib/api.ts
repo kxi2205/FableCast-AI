@@ -76,12 +76,26 @@ export const api = {
       "/api/health"
     ),
 
-  // Auth
+  // Auth & Account
   signup: (body: { username: string; email: string; password: string; display_name?: string }) =>
     request<AuthResponse>("/api/auth/signup", { method: "POST", body: JSON.stringify(body) }),
   login: (body: { identifier: string; password: string }) =>
     request<AuthResponse>("/api/auth/login", { method: "POST", body: JSON.stringify(body) }),
   me: () => request<User>("/api/auth/me"),
+  updateProfile: (
+    body: Partial<{
+      display_name: string;
+      avatar_url: string;
+      bio: string;
+      show_nsfw: boolean;
+      default_narrative_mode: NarrativeMode;
+    }>
+  ) => request<User>("/api/auth/me", { method: "PATCH", body: JSON.stringify(body) }),
+  changePassword: (body: { current_password: string; new_password: string }) =>
+    request<{ message: string }>("/api/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 
   // Personas
   listPersonas: () => request<UserPersona[]>("/api/personas"),
