@@ -199,13 +199,13 @@ export function StoriesDiscoverPage() {
                 <Link
                   key={story.id}
                   to={`/stories/${story.id}`}
-                  className="cosmic-card cosmic-card-hover group flex flex-col justify-between rounded-xl p-3 sm:rounded-2xl sm:p-6"
+                  className="cosmic-card cosmic-card-hover group flex h-[192px] w-full min-w-0 flex-col justify-between overflow-hidden rounded-xl p-3 sm:h-[296px] sm:rounded-2xl sm:p-6"
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-1.5 sm:items-center sm:gap-2">
-                      <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
+                  <div className="min-h-0 flex-1 overflow-hidden">
+                    <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden sm:gap-2">
                         {story.is_featured && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-1.5 py-0.5 text-[9px] font-extrabold text-white sm:gap-1 sm:px-2.5 sm:text-[10px]">
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-1.5 py-0.5 text-[9px] font-extrabold text-white sm:gap-1 sm:px-2.5 sm:text-[10px]">
                             <Flame className="h-2.5 w-2.5 text-amber-300 sm:h-3 sm:w-3" />
                             <span className="hidden sm:inline">Featured</span>
                           </span>
@@ -214,7 +214,7 @@ export function StoriesDiscoverPage() {
                           {story.genre}
                         </span>
                         {story.source_type === "imported" && (
-                          <span className="hidden rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-bold text-cyan-200 sm:inline">
+                          <span className="hidden shrink-0 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-bold text-cyan-200 sm:inline">
                             Imported Book
                           </span>
                         )}
@@ -264,7 +264,7 @@ export function StoriesDiscoverPage() {
                     </p>
 
                     {story.roles.length > 0 && (
-                      <div className="mt-4 hidden flex-wrap gap-1.5 sm:flex">
+                      <div className="mt-3.5 hidden max-h-[58px] flex-wrap gap-1.5 overflow-hidden sm:flex">
                         {story.roles.slice(0, 4).map((r) => (
                           <span
                             key={r.id}
@@ -278,7 +278,7 @@ export function StoriesDiscoverPage() {
                     )}
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 text-[10px] sm:mt-5 sm:pt-3.5 sm:text-xs">
+                  <div className="mt-2 flex shrink-0 items-center justify-between border-t border-white/10 pt-2 text-[10px] sm:mt-4 sm:pt-3.5 sm:text-xs">
                     <span className="inline-flex items-center gap-1 text-zinc-400">
                       <Users className="h-3 w-3 text-amber-300 sm:hidden" />
                       {story.roles.filter((r) => r.is_recastable).length}

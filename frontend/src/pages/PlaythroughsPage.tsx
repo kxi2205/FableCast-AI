@@ -182,9 +182,9 @@ export function PlaythroughsPage() {
                 <Link
                   key={item.id}
                   to={`/playthroughs/${item.id}`}
-                  className="cosmic-card cosmic-card-hover flex flex-col justify-between rounded-xl p-3 sm:rounded-2xl sm:p-6"
+                  className="cosmic-card cosmic-card-hover flex h-[182px] w-full min-w-0 flex-col justify-between overflow-hidden rounded-xl p-3 sm:h-[268px] sm:rounded-2xl sm:p-6"
                 >
-                  <div>
+                  <div className="min-h-0 flex-1 overflow-hidden">
                     <div className="flex items-start justify-between gap-1.5 sm:items-center sm:gap-2">
                       <span className="truncate rounded-full border border-violet-400/30 bg-violet-500/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-violet-200 sm:px-2.5 sm:text-[10px]">
                         {item.mode === "story_playthrough" ? "Story" : "Chat"}
