@@ -5,11 +5,13 @@ import {
   Download,
   Edit3,
   MessageSquarePlus,
+  Share2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CosmicSelect } from "../components/CosmicSelect";
 import { PreviousChatsDropdown } from "../components/PreviousChatsDropdown";
+import { ShareModal } from "../components/ShareModal";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
 import type { CharacterDetail, ChatSessionSummary, NarrativeMode, UserPersona } from "../types";
@@ -45,6 +47,7 @@ export function CharacterDetailPage() {
   const [greetingIndex, setGreetingIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -173,6 +176,16 @@ export function CharacterDetailPage() {
                     <Clapperboard className="h-3.5 w-3.5" />
                     Story-Castable
                   </span>
+                )}
+                {bot.visibility !== "private" && (
+                  <button
+                    type="button"
+                    onClick={() => setShareOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    Share
+                  </button>
                 )}
                 {(bot.can_edit || bot.definition_public) && (
                   <button
@@ -357,6 +370,14 @@ export function CharacterDetailPage() {
           </div>
         )}
       </div>
+
+      <ShareModal
+        open={shareOpen}
+        title={bot.name}
+        subtitle={bot.tagline || `Chat with ${bot.name} on Fablecast AI`}
+        url={window.location.href}
+        onClose={() => setShareOpen(false)}
+      />
     </div>
   );
 }

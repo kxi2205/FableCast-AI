@@ -1,7 +1,6 @@
 import {
   ArrowLeft,
   Bookmark,
-  Check,
   Clapperboard,
   Eye,
   Heart,
@@ -12,6 +11,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { AdSlot } from "../components/AdSlot";
 import { BookAffiliateCard } from "../components/BookAffiliateCard";
 import { ChatBubble } from "../components/ChatBubble";
+import { ShareModal } from "../components/ShareModal";
 import { useAuth } from "../context/AuthContext";
 import { useReactions } from "../context/ReactionsContext";
 import { api } from "../lib/api";
@@ -25,7 +25,7 @@ export function PlaythroughReaderPage() {
 
   const [item, setItem] = useState<PublishedPlaythroughDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -48,12 +48,6 @@ export function PlaythroughReaderPage() {
     if (res && reaction === "like" && typeof res.like_count === "number") {
       setItem((prev) => (prev ? { ...prev, like_count: res.like_count! } : prev));
     }
-  };
-
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
   };
 
   if (loading) {
@@ -155,11 +149,11 @@ export function PlaythroughReaderPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleCopyLink}
-                  className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-200 hover:bg-white/10"
+                  onClick={() => setShareOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-200 transition hover:border-violet-400/50 hover:bg-white/10"
                 >
-                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Share2 className="h-3.5 w-3.5" />}
-                  {copied ? "Copied" : "Share"}
+                  <Share2 className="h-3.5 w-3.5" />
+                  Share
                 </button>
               </div>
             </div>
@@ -290,6 +284,19 @@ export function PlaythroughReaderPage() {
           </div>
         </aside>
       </div>
+
+      <ShareModal
+        open={shareOpen}
+        title={item.published_title}
+        subtitle={
+          item.published_summary ||
+          (isStory
+            ? `Check out this recast playthrough of ${item.story?.title} on Fablecast AI`
+            : `Read this chat with ${item.character?.name} on Fablecast AI`)
+        }
+        url={window.location.href}
+        onClose={() => setShareOpen(false)}
+      />
     </div>
   );
 }

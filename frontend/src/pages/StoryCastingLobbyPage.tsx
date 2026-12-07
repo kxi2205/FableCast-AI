@@ -5,6 +5,7 @@ import {
   Play,
   RotateCcw,
   Search,
+  Share2,
   UserCheck,
   X,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import { BookAffiliateCard } from "../components/BookAffiliateCard";
 import { CosmicSelect } from "../components/CosmicSelect";
 import { PreviousChatsDropdown } from "../components/PreviousChatsDropdown";
 import { RewardUnlockModal } from "../components/RewardUnlockModal";
+import { ShareModal } from "../components/ShareModal";
 import { useAuth } from "../context/AuthContext";
 import { useReactions } from "../context/ReactionsContext";
 import { api } from "../lib/api";
@@ -98,6 +100,7 @@ export function StoryCastingLobbyPage() {
   const [launching, setLaunching] = useState(false);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [rewardReason, setRewardReason] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -309,15 +312,27 @@ export function StoryCastingLobbyPage() {
             <p className="mt-2.5 text-sm leading-relaxed text-zinc-300">{story.synopsis}</p>
           </div>
 
-          {story.can_edit && (
-            <Link
-              to={`/stories/edit/${story.id}`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/30 bg-violet-500/10 px-3.5 py-2 text-xs font-semibold text-violet-200 hover:bg-violet-500/20"
-            >
-              <Edit3 className="h-3.5 w-3.5" />
-              Edit in Story Studio
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {story.status === "published" && (
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/10"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                Share
+              </button>
+            )}
+            {story.can_edit && (
+              <Link
+                to={`/stories/edit/${story.id}`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/30 bg-violet-500/10 px-3.5 py-2 text-xs font-semibold text-violet-200 hover:bg-violet-500/20"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                Edit in Story Studio
+              </Link>
+            )}
+          </div>
         </div>
 
         {story.world_lore && (
@@ -762,6 +777,13 @@ export function StoryCastingLobbyPage() {
           </div>
         </div>
       )}
+      <ShareModal
+        open={shareOpen}
+        title={story.title}
+        subtitle={`Recast any character bot into "${story.title}" on Fablecast AI`}
+        url={window.location.href}
+        onClose={() => setShareOpen(false)}
+      />
     </div>
   );
 }
