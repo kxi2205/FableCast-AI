@@ -132,8 +132,6 @@ async def discover_stories(
         )
         .where(Story.status == "published")
     )
-    if genre and genre.lower() != "all":
-        stmt = stmt.where(Story.genre.ilike(genre.strip()))
     if q:
         like = f"%{q.strip()}%"
         stmt = stmt.where(
@@ -144,10 +142,22 @@ async def discover_stories(
     else:
         stmt = stmt.order_by(Story.play_count.desc(), Story.created_at.desc())
 
-    res = await db.execute(stmt.limit(50))
-    cards = [_serialize_card(s) for s in res.scalars().all()]
+    genre_clean = genre.strip().lower() if genre and genre.strip().lower() != "all" else ""
+    fetch_cap = 200 if genre_clean else 50
+    res = await db.execute(stmt.limit(fetch_cap))
+    rows = list(res.scalars().all())
+
+    if genre_clean:
+        rows = [
+            s
+            for s in rows
+            if genre_clean in (s.genre or "").lower()
+            or any(genre_clean in t.lower() for t in (s.tags or []))
+        ]
+
+    cards = [_serialize_card(s) for s in rows]
     cards.sort(key=lambda c: c.is_featured, reverse=True)
-    return cards
+    return cards[:50]
 
 
 @router.get("/mine", response_model=list[StoryCardOut])
