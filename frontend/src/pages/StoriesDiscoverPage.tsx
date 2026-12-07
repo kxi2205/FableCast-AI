@@ -204,12 +204,6 @@ export function StoriesDiscoverPage() {
                   <div className="min-h-0 flex-1 overflow-hidden">
                     <div className="flex items-center justify-between gap-1.5 sm:gap-2">
                       <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden sm:gap-2">
-                        {story.is_featured && (
-                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-1.5 py-0.5 text-[9px] font-extrabold text-white sm:gap-1 sm:px-2.5 sm:text-[10px]">
-                            <Flame className="h-2.5 w-2.5 text-amber-300 sm:h-3 sm:w-3" />
-                            <span className="hidden sm:inline">Featured</span>
-                          </span>
-                        )}
                         <span className="truncate rounded-full border border-violet-400/30 bg-violet-500/15 px-2 py-0.5 text-[9px] font-bold capitalize text-violet-200 sm:px-2.5 sm:text-[11px]">
                           {story.genre}
                         </span>
@@ -278,13 +272,24 @@ export function StoriesDiscoverPage() {
                     )}
                   </div>
 
-                  <div className="mt-2 flex shrink-0 items-center justify-between border-t border-white/10 pt-2 text-[10px] sm:mt-4 sm:pt-3.5 sm:text-xs">
-                    <span className="inline-flex items-center gap-1 text-zinc-400">
-                      <Users className="h-3 w-3 text-amber-300 sm:hidden" />
-                      {story.roles.filter((r) => r.is_recastable).length}
-                      <span className="hidden sm:inline"> recastable</span> roles
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-bold text-amber-300 group-hover:text-amber-200">
+                  <div className="mt-2 flex shrink-0 items-center justify-between gap-1.5 border-t border-white/10 pt-2 text-[10px] sm:mt-4 sm:pt-3.5 sm:text-xs">
+                    <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                      <span className="inline-flex items-center gap-1 text-zinc-400">
+                        <Users className="h-3 w-3 text-amber-300 sm:hidden" />
+                        {story.roles.filter((r) => r.is_recastable).length}
+                        <span className="hidden sm:inline"> recastable</span> roles
+                      </span>
+                      {story.is_featured && (
+                        <span
+                          title="Featured Story"
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-1.5 py-0.5 text-[9px] font-extrabold text-white sm:gap-1 sm:px-2 sm:text-[10px]"
+                        >
+                          <Flame className="h-2.5 w-2.5 text-amber-300 sm:h-3 sm:w-3" />
+                          <span className="hidden sm:inline">Featured</span>
+                        </span>
+                      )}
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 font-bold text-amber-300 group-hover:text-amber-200">
                       <Play className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                       <span className="sm:hidden">Play</span>
                       <span className="hidden sm:inline">Open Casting Lobby →</span>
