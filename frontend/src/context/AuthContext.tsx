@@ -21,23 +21,50 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const USER_CACHE_KEY = "fablecast_user_cache";
+
+function readCachedUser(): User | null {
+  try {
+    if (!getStoredToken()) return null;
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(u: User | null) {
+  try {
+    if (u) {
+      localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
+    } else {
+      localStorage.removeItem(USER_CACHE_KEY);
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialUser = readCachedUser();
+  const [user, setUser] = useState<User | null>(initialUser);
+  const [loading, setLoading] = useState(() => Boolean(getStoredToken()) && !initialUser);
 
   const refreshUser = useCallback(async () => {
     const token = getStoredToken();
     if (!token) {
+      writeCachedUser(null);
       setUser(null);
       setLoading(false);
       return;
     }
     try {
       const me = await api.me();
+      writeCachedUser(me);
       setUser(me);
     } catch {
       setStoredToken(null);
+      writeCachedUser(null);
       setUser(null);
     } finally {
       setLoading(false);
@@ -51,6 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (identifier: string, password: string) => {
     const res = await api.login({ identifier, password });
     setStoredToken(res.access_token);
+    writeCachedUser(res.user);
     setUser(res.user);
   };
 
@@ -62,17 +90,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       display_name: displayName || username,
     });
     setStoredToken(res.access_token);
+    writeCachedUser(res.user);
     setUser(res.user);
   };
 
   const updateProfile = async (payload: ProfileUpdatePayload) => {
     const updated = await api.updateProfile(payload);
+    writeCachedUser(updated);
     setUser(updated);
     return updated;
   };
 
   const logout = () => {
     setStoredToken(null);
+    writeCachedUser(null);
     setUser(null);
   };
 

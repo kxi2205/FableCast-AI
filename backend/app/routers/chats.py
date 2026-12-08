@@ -2,13 +2,13 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.core.config import get_settings
-from app.core.database import get_db
+from app.core.database import AsyncSessionLocal, get_db
 from app.core.security import get_current_user
 from app.models.character import CharacterBot
 from app.models.chat import ChatSession, Message
@@ -368,15 +368,15 @@ async def get_chat(
     result = await db.execute(
         select(ChatSession)
         .options(
-            selectinload(ChatSession.character),
-            selectinload(ChatSession.story).selectinload(Story.chapters),
-            selectinload(ChatSession.story).selectinload(Story.roles),
+            joinedload(ChatSession.character),
+            joinedload(ChatSession.story).selectinload(Story.chapters),
+            joinedload(ChatSession.story).selectinload(Story.roles),
             selectinload(ChatSession.messages),
         )
         .where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
         .execution_options(populate_existing=True)
     )
-    session = result.scalar_one_or_none()
+    session = result.unique().scalar_one_or_none()
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
 
@@ -460,25 +460,45 @@ async def update_chat(
     return await get_chat(session.id, current_user=current_user, db=db)
 
 
+async def _consolidate_memory_bg(session_id: str) -> None:
+    try:
+        async with AsyncSessionLocal() as bg_db:
+            res = await bg_db.execute(
+                select(ChatSession)
+                .options(selectinload(ChatSession.messages))
+                .where(ChatSession.id == session_id)
+            )
+            sess = res.scalar_one_or_none()
+            if not sess:
+                return
+            msgs = _active_messages(list(sess.messages or []))
+            chunk = await consolidate_session_memory(bg_db, sess, msgs, force=False)
+            if chunk is not None:
+                await bg_db.commit()
+    except Exception:
+        pass
+
+
 @router.post("/{session_id}/messages", response_model=SendMessageResponse)
 async def send_message(
     session_id: str,
     payload: SendMessageRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
         select(ChatSession)
         .options(
-            selectinload(ChatSession.character),
-            selectinload(ChatSession.story).selectinload(Story.chapters),
-            selectinload(ChatSession.story).selectinload(Story.roles),
+            joinedload(ChatSession.character),
+            joinedload(ChatSession.story).selectinload(Story.chapters),
+            joinedload(ChatSession.story).selectinload(Story.roles),
             selectinload(ChatSession.messages),
         )
         .where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
         .execution_options(populate_existing=True)
     )
-    session = result.scalar_one_or_none()
+    session = result.unique().scalar_one_or_none()
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found.")
 
@@ -602,20 +622,19 @@ async def send_message(
             db.add(msg)
             assistant_msgs.append(msg)
 
-    full_transcript = all_messages + assistant_msgs
-    consolidated = await consolidate_session_memory(db, session, full_transcript, force=False)
-
     session.updated_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(user_msg)
     for m in assistant_msgs:
         await db.refresh(m)
 
+    background_tasks.add_task(_consolidate_memory_bg, session.id)
+
     return SendMessageResponse(
         user_message=MessageOut.model_validate(user_msg),
         assistant_messages=[MessageOut.model_validate(m) for m in assistant_msgs],
         provider_used=provider_used,
-        memory_consolidated=consolidated is not None,
+        memory_consolidated=False,
     )
 
 

@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from dataclasses import dataclass
 from typing import Optional
 
@@ -7,6 +8,17 @@ import httpx
 
 from app.core.config import get_settings
 from app.models.character import CharacterBot
+
+_http_client: Optional[httpx.AsyncClient] = None
+_gemini_cooldown_until: float = 0.0
+_GEMINI_COOLDOWN_SECONDS = 600.0
+
+
+def _get_http_client() -> httpx.AsyncClient:
+    global _http_client
+    if _http_client is None or _http_client.is_closed:
+        _http_client = httpx.AsyncClient(timeout=25.0)
+    return _http_client
 
 
 @dataclass
@@ -217,8 +229,13 @@ async def generate_raw_text(
     else:
         order = []
 
+    global _gemini_cooldown_until
+    client = _get_http_client()
+
     for provider in order:
         if provider == "gemini" and settings.gemini_api_key.strip():
+            if configured == "auto" and time.monotonic() < _gemini_cooldown_until:
+                continue
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent"
                 contents = [
@@ -236,18 +253,18 @@ async def generate_raw_text(
                         "maxOutputTokens": max_tokens,
                     },
                 }
-                async with httpx.AsyncClient(timeout=40.0) as client:
-                    resp = await client.post(
-                        url, params={"key": settings.gemini_api_key.strip()}, json=payload
-                    )
-                    resp.raise_for_status()
-                    data = resp.json()
+                resp = await client.post(
+                    url, params={"key": settings.gemini_api_key.strip()}, json=payload
+                )
+                resp.raise_for_status()
+                data = resp.json()
                 candidates = data.get("candidates") or []
                 parts = candidates[0]["content"]["parts"] if candidates else []
                 raw = "".join(str(p.get("text", "")) for p in parts).strip()
                 if raw:
                     return raw, f"gemini:{gemini_model}"
             except Exception:
+                _gemini_cooldown_until = time.monotonic() + _GEMINI_COOLDOWN_SECONDS
                 continue
 
         if provider == "groq" and settings.groq_api_key.strip():
@@ -264,10 +281,9 @@ async def generate_raw_text(
                     "Authorization": f"Bearer {settings.groq_api_key.strip()}",
                     "Content-Type": "application/json",
                 }
-                async with httpx.AsyncClient(timeout=40.0) as client:
-                    resp = await client.post(url, headers=headers, json=payload)
-                    resp.raise_for_status()
-                    data = resp.json()
+                resp = await client.post(url, headers=headers, json=payload)
+                resp.raise_for_status()
+                data = resp.json()
                 raw = str(data["choices"][0]["message"]["content"]).strip()
                 if raw:
                     return raw, f"groq:{groq_model}"

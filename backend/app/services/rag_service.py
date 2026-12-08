@@ -1,9 +1,13 @@
 import hashlib
 import math
 import re
+import time
 from typing import Optional
 
 import httpx
+
+_embed_cooldown_until: float = 0.0
+_EMBED_COOLDOWN_SECONDS = 600.0
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -97,9 +101,14 @@ def _local_hash_embedding(text: str) -> list[float]:
 
 async def embed_text(text: str) -> tuple[list[float], str]:
     """Uses Gemini Embeddings API (free tier) when configured, falling back to local hash vectors."""
+    global _embed_cooldown_until
     settings = get_settings()
     provider = settings.llm_provider.lower().strip()
-    if provider in ("auto", "gemini") and settings.gemini_api_key.strip():
+    if (
+        provider in ("auto", "gemini")
+        and settings.gemini_api_key.strip()
+        and time.monotonic() >= _embed_cooldown_until
+    ):
         model = settings.gemini_embedding_model
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:embedContent"
         payload = {
@@ -108,7 +117,7 @@ async def embed_text(text: str) -> tuple[list[float], str]:
             "outputDimensionality": 256,
         }
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with httpx.AsyncClient(timeout=8.0) as client:
                 resp = await client.post(
                     url, params={"key": settings.gemini_api_key.strip()}, json=payload
                 )
@@ -117,7 +126,7 @@ async def embed_text(text: str) -> tuple[list[float], str]:
                 if isinstance(values, list) and values:
                     return [round(float(x), 5) for x in values], model
         except Exception:
-            pass
+            _embed_cooldown_until = time.monotonic() + _EMBED_COOLDOWN_SECONDS
 
     return _local_hash_embedding(text), "local-hash"
 
