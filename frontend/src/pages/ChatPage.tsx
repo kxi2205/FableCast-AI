@@ -575,13 +575,10 @@ export function ChatPage() {
           </div>
         </div>
 
-        {/* Demo Mode Info Strip (only shown if no live API key) */}
+        {/* Busy Fallback Strip (only shown if all live AI providers momentarily fail) */}
         {(providerUsed === "demo" || session.active_provider === "demo") && (
           <div className="border-b border-amber-400/20 bg-amber-500/10 px-4 py-1.5 text-center text-[11px] text-amber-200">
-            Running in <strong>Demo Engine</strong>. Add a free{" "}
-            <code className="rounded bg-black/30 px-1">GEMINI_API_KEY</code> or{" "}
-            <code className="rounded bg-black/30 px-1">GROQ_API_KEY</code> in{" "}
-            <code className="rounded bg-black/30 px-1">backend/.env</code> for live AI responses.
+            AI servers are momentarily busy — tap <strong>Retry Response</strong> in a few seconds for a fresh live reply.
           </div>
         )}
 

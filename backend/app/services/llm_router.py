@@ -12,6 +12,12 @@ from app.models.character import CharacterBot
 _http_client: Optional[httpx.AsyncClient] = None
 _gemini_cooldown_until: float = 0.0
 _GEMINI_COOLDOWN_SECONDS = 600.0
+_groq_model_cooldowns: dict[str, float] = {}
+_GROQ_429_COOLDOWN_SECONDS = 65.0
+_GROQ_FALLBACK_MODELS = [
+    "meta-llama/llama-4-scout-17b-16e-instruct",
+    "llama-3.1-8b-instant",
+]
 
 
 def _get_http_client() -> httpx.AsyncClient:
@@ -268,27 +274,40 @@ async def generate_raw_text(
                 continue
 
         if provider == "groq" and settings.groq_api_key.strip():
-            try:
-                url = "https://api.groq.com/openai/v1/chat/completions"
-                messages = [{"role": "system", "content": system_prompt}] + history
-                payload = {
-                    "model": groq_model,
-                    "messages": messages,
-                    "temperature": temperature,
-                    "max_tokens": max_tokens,
-                }
-                headers = {
-                    "Authorization": f"Bearer {settings.groq_api_key.strip()}",
-                    "Content-Type": "application/json",
-                }
-                resp = await client.post(url, headers=headers, json=payload)
-                resp.raise_for_status()
-                data = resp.json()
-                raw = str(data["choices"][0]["message"]["content"]).strip()
-                if raw:
-                    return raw, f"groq:{groq_model}"
-            except Exception:
-                continue
+            url = "https://api.groq.com/openai/v1/chat/completions"
+            messages = [{"role": "system", "content": system_prompt}] + history
+            headers = {
+                "Authorization": f"Bearer {settings.groq_api_key.strip()}",
+                "Content-Type": "application/json",
+            }
+            candidate_models = [groq_model] + [
+                m for m in _GROQ_FALLBACK_MODELS if m != groq_model
+            ]
+            now = time.monotonic()
+            for model_name in candidate_models:
+                if now < _groq_model_cooldowns.get(model_name, 0.0):
+                    continue
+                try:
+                    payload = {
+                        "model": model_name,
+                        "messages": messages,
+                        "temperature": temperature,
+                        "max_tokens": max_tokens,
+                    }
+                    resp = await client.post(url, headers=headers, json=payload)
+                    if resp.status_code == 429:
+                        _groq_model_cooldowns[model_name] = time.monotonic() + _GROQ_429_COOLDOWN_SECONDS
+                        print(f"[LLM] Groq 429 on {model_name}; failing over to next model")
+                        continue
+                    resp.raise_for_status()
+                    data = resp.json()
+                    raw = str(data["choices"][0]["message"]["content"]).strip()
+                    if raw:
+                        return raw, f"groq:{model_name}"
+                except Exception as exc:
+                    print(f"[LLM] Groq error on {model_name}: {exc}")
+                    _groq_model_cooldowns[model_name] = time.monotonic() + 30.0
+                    continue
 
     return None, "demo"
 
