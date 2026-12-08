@@ -16,8 +16,8 @@ class Settings(BaseSettings):
 
     llm_provider: str = "auto"  # auto | gemini | groq | cerebras | openrouter | mistral | demo
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.5-flash-lite"
-    gemini_plus_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash"
+    gemini_plus_model: str = "gemini-3.5-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"

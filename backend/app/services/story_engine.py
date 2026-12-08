@@ -80,6 +80,7 @@ def build_story_system_prompt(
     rag_story_snippets: Optional[list[str]] = None,
     rag_character_snippets: Optional[list[str]] = None,
     rag_session_memories: Optional[list[str]] = None,
+    include_opening_excerpt: bool = True,
 ) -> str:
     user_name = persona.name if persona else user.display_name
     chapters = story.chapters or []
@@ -102,7 +103,8 @@ def build_story_system_prompt(
         "CORE DIRECTIVE — PERSONALITY-DRIVEN PLOT ADAPTATION:\n"
         "- Some roles in this story have been RECAST with guest character bots from across the platform, while unfilled roles use the author's default characters.\n"
         "- Every RECAST character MUST stay 100% faithful to their OWN personality, morals, flaws, backstory, and speaking style.\n"
-        "- If a recast character's authentic personality would make them react differently than the original story script expects, ORGANICALLY ADAPT the scene, dialogue, and downstream plot beats so the story evolves logically around who they truly are!",
+        "- If a recast character's authentic personality would make them react differently than the original story script expects, ORGANICALLY ADAPT the scene, dialogue, and downstream plot beats so the story evolves logically around who they truly are!\n"
+        "- ANTI-REPETITION RULE: NEVER repeat dialogue, threats, or plot beats already spoken earlier in the conversation history. Always react directly to the user's latest message and advance the scene forward with fresh lines.",
     ]
 
     if story.synopsis:
@@ -115,7 +117,7 @@ def build_story_system_prompt(
         if active_chapter.extracted_plot_beats:
             beats_str = "\n".join(f"- {b}" for b in active_chapter.extracted_plot_beats)
             chapter_info.append(f"Original Plot Anchor Beats (adapt organically to the cast!):\n{beats_str}")
-        if active_chapter.content_text:
+        if include_opening_excerpt and active_chapter.content_text:
             chapter_info.append(f"Original Scene Excerpt (for tone & setting reference):\n{active_chapter.content_text[:1200]}")
         sections.append("## Story Plot Anchor\n" + "\n\n".join(chapter_info))
 
@@ -436,6 +438,7 @@ async def generate_story_turn(
         rag_story_snippets=rag_story_snippets,
         rag_character_snippets=rag_character_snippets,
         rag_session_memories=rag_session_memories,
+        include_opening_excerpt=len(recent_messages) < 4,
     )
     history = format_history_for_llm(recent_messages, limit=14)
 

@@ -54,7 +54,7 @@ def build_character_system_prompt(
 
     sections: list[str] = [
         f"You are roleplaying as {char_name} inside Fablecast AI, a fictional interactive storytelling platform.",
-        "Stay 100% faithful to this character's personality, morals, flaws, and voice at all times. Never break character, lecture the user, or mention being an AI.",
+        "Stay 100% faithful to this character's personality, morals, flaws, and voice at all times. Never break character, lecture the user, or mention being an AI. Never repeat lines or phrasing already used earlier in this conversation—always react fresh to the user's latest message.",
         romance_guidance,
     ]
 

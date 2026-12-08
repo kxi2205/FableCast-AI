@@ -13,18 +13,17 @@ from app.models.character import CharacterBot
 _http_client: Optional[httpx.AsyncClient] = None
 _http_client_loop_id: Optional[int] = None
 _model_cooldowns: dict[str, float] = {}
+_rr_counter: int = 0
 _RATE_LIMIT_COOLDOWN_SECONDS = 65.0
 _AUTH_COOLDOWN_SECONDS = 600.0
 
 _GROQ_FALLBACK_MODELS = [
-    "openai/gpt-oss-20b",
     "qwen/qwen3.8-27b",
+    "openai/gpt-oss-20b",
 ]
 _GEMINI_FALLBACK_MODELS = [
+    "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
-    "gemini-3.5-flash",
-    "gemini-3.7-flash",
-    "gemini-3.1-flash-lite",
 ]
 _CEREBRAS_FALLBACK_MODELS = [
     "llama3.1-8b",
@@ -35,6 +34,7 @@ _OPENROUTER_FALLBACK_MODELS = [
 ]
 _MISTRAL_FALLBACK_MODELS = [
     "open-mistral-nemo",
+    "ministral-8b-latest",
 ]
 
 
@@ -316,9 +316,12 @@ async def _try_openai_compat(
                     "temperature": temperature,
                     "max_tokens": max(max_tokens, 1024) if "gpt-oss" in model_name else max_tokens,
                 }
+                if provider_name in ("groq", "mistral", "openrouter"):
+                    payload["frequency_penalty"] = 0.45
+                    payload["presence_penalty"] = 0.35
                 if "gpt-oss" in model_name:
                     payload["reasoning_effort"] = "low"
-                resp = await client.post(url, headers=headers, json=payload, timeout=18.0)
+                resp = await client.post(url, headers=headers, json=payload, timeout=16.0)
                 if resp.status_code == 429:
                     _model_cooldowns[bucket] = time.monotonic() + _RATE_LIMIT_COOLDOWN_SECONDS
                     print(f"[LLM] {provider_name} 429 on {model_name}; failing over")
@@ -356,7 +359,22 @@ async def generate_raw_text(
     groq_model = settings.groq_plus_model if plan_tier == "plus" else settings.groq_model
 
     if configured == "auto":
-        order = ["groq", "cerebras", "gemini", "openrouter", "mistral"]
+        # Round-robin across fast primary providers so concurrent users don't hammer one rate-limit bucket
+        global _rr_counter
+        fast_pool = [
+            p
+            for p, k in (
+                ("groq", settings.groq_api_key),
+                ("mistral", settings.mistral_api_key),
+                ("cerebras", settings.cerebras_api_key),
+            )
+            if k.strip()
+        ]
+        if len(fast_pool) > 1:
+            shift = _rr_counter % len(fast_pool)
+            _rr_counter += 1
+            fast_pool = fast_pool[shift:] + fast_pool[:shift]
+        order = fast_pool + [p for p in ("gemini", "openrouter") if p not in fast_pool]
     elif configured in ("groq", "cerebras", "gemini", "openrouter", "mistral"):
         order = [configured]
     else:
@@ -369,12 +387,17 @@ async def generate_raw_text(
             keys = _split_keys(settings.groq_api_key)
             if not keys:
                 continue
+            groq_models = _dedupe_models(groq_model, _GROQ_FALLBACK_MODELS)
+            if len(groq_models) > 1:
+                gshift = _rr_counter % len(groq_models)
+                _rr_counter += 1
+                groq_models = groq_models[gshift:] + groq_models[:gshift]
             hit = await _try_openai_compat(
                 client=client,
                 provider_name="groq",
                 url="https://api.groq.com/openai/v1/chat/completions",
                 keys=keys,
-                models=_dedupe_models(groq_model, _GROQ_FALLBACK_MODELS),
+                models=groq_models,
                 system_prompt=system_prompt,
                 history=history,
                 max_tokens=max_tokens,
