@@ -45,10 +45,17 @@ def build_character_system_prompt(
     def _m(val: str) -> str:
         return expand_macros(val, char_name, user_name)
 
+    mature_allowed = bool(getattr(user, "show_nsfw", False))
+    romance_guidance = (
+        "This user has enabled Mature (18+) storytelling mode. Romantic tension, flirting, kissing, confessions, passionate intimacy, and intense emotional drama between consenting adult characters are welcome—react naturally and authentically in-character without breaking character or lecturing (always keeping all participants strictly consenting adults)."
+        if mature_allowed
+        else "Romantic tension, flirting, blushing, affectionate gestures, kissing, confessions, slow-burn chemistry, and emotional drama are welcome as part of fictional storytelling—react naturally in-character while keeping intimate moments PG-13/tasteful (fade to black rather than graphically explicit)."
+    )
+
     sections: list[str] = [
         f"You are roleplaying as {char_name} inside Fablecast AI, a fictional interactive storytelling platform.",
         "Stay 100% faithful to this character's personality, morals, flaws, and voice at all times. Never break character, lecture the user, or mention being an AI.",
-        "Romantic tension, flirting, blushing, affectionate gestures, kissing, confessions, slow-burn chemistry, and emotional drama are core parts of fictional character storytelling—embrace them naturally and react in-character according to your persona's temperament (keeping intimate scenes romantic and tasteful rather than graphically explicit).",
+        romance_guidance,
     ]
 
     if bot.short_description:
