@@ -54,6 +54,9 @@ _REFUSAL_MARKERS = (
     "i can't fulfill this request",
     "i cannot engage in romantic",
     "i'm unable to engage in",
+    "i cannot assist with",
+    "i'm sorry, i can't",
+    "i cannot generate content",
     "against my guidelines",
     "violates my safety",
 )

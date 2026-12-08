@@ -143,8 +143,8 @@ async def scan_chapter_for_cast(
 
     user_prompt = (
         f"Chapter Title: {chapter_title}\n"
-        f"Existing Known Cast: {json.dumps(existing_summary)}\n\n"
-        f"Chapter Text:\n{clean_text[:14000]}"
+        f"Existing Known Cast: {json.dumps(existing_summary[:15])}\n\n"
+        f"Chapter Text:\n{clean_text[:5000]}"
     )
 
     raw, provider = await generate_raw_text(

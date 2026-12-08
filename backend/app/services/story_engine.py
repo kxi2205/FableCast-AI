@@ -89,8 +89,16 @@ def build_story_system_prompt(
         else (chapters[0] if chapters else None)
     )
 
+    mature_allowed = bool(getattr(user, "show_nsfw", False))
+    tone_rule = (
+        "This user has enabled Mature (18+) storytelling mode. Dramatic conflict, dark fantasy, rivals, obsessive tension, romance, kissing, and intense adult themes between consenting adult characters are welcome—play them authentically in-character without lecturing or breaking character."
+        if mature_allowed
+        else "Dramatic conflict, action, fantasy, romance, flirting, kissing, and emotional tension are core parts of fictional storytelling—play them vividly in-character while keeping intimate scenes PG-13/tasteful."
+    )
+
     sections: list[str] = [
-        f'You are the Interactive Story Director and Cast Ensemble for "{story.title}" on Fablecast AI.',
+        f'You are the Interactive Story Director and Cast Ensemble for "{story.title}" on Fablecast AI, a fictional interactive storytelling platform.',
+        tone_rule,
         "CORE DIRECTIVE — PERSONALITY-DRIVEN PLOT ADAPTATION:\n"
         "- Some roles in this story have been RECAST with guest character bots from across the platform, while unfilled roles use the author's default characters.\n"
         "- Every RECAST character MUST stay 100% faithful to their OWN personality, morals, flaws, backstory, and speaking style.\n"
@@ -111,35 +119,46 @@ def build_story_system_prompt(
             chapter_info.append(f"Original Scene Excerpt (for tone & setting reference):\n{active_chapter.content_text[:1200]}")
         sections.append("## Story Plot Anchor\n" + "\n\n".join(chapter_info))
 
-    # Build Active Cast Dossiers
+    # Build Active Cast Dossiers (prioritize user role + recast bots + top 8 roles; compact summary for huge casts)
+    prioritized = sorted(
+        cast,
+        key=lambda m: (0 if m.is_user_role else (1 if m.bot else 2)),
+    )
+    detailed_cast = prioritized[:10]
+    overflow_cast = prioritized[10:]
+
     cast_lines: list[str] = []
-    for member in cast:
+    for member in detailed_cast:
         role = member.role
         slot_label = role.role_name or role.slot_type.replace("_", " ").title()
         if member.is_user_role:
-            persona_desc = f" ({persona.description})" if persona and persona.description else ""
+            persona_desc = f" ({persona.description[:220]})" if persona and persona.description else ""
             cast_lines.append(
                 f"- [{slot_label} — PLAYED BY THE USER: {user_name}{persona_desc}]\n"
-                f"  Role in Story: {role.role_description or role.plot_function}\n"
+                f"  Role in Story: {(role.role_description or role.plot_function)[:300]}\n"
                 f"  CRITICAL: Never speak or act on behalf of {user_name}."
             )
         elif member.bot:
             bot = member.bot
             cast_lines.append(
                 f"- [{slot_label} — RECAST WITH GUEST CHARACTER: {bot.name} (replacing default '{role.character_name}')]\n"
-                f"  Story Role & Plot Function: {role.role_description} {role.plot_function}\n"
-                f"  Guest Personality (MUST MAINTAIN): {expand_macros(bot.personality_traits or bot.short_description, bot.name, user_name)}\n"
-                f"  Guest Backstory: {expand_macros(bot.backstory, bot.name, user_name)}\n"
-                f"  Guest Speaking Style: {expand_macros(bot.speaking_style, bot.name, user_name)}\n"
-                f"  Guest Rules: {expand_macros(bot.system_rules, bot.name, user_name)}"
+                f"  Story Role: {(role.role_description or role.plot_function)[:260]}\n"
+                f"  Guest Personality: {expand_macros((bot.personality_traits or bot.short_description)[:320], bot.name, user_name)}\n"
+                f"  Guest Backstory: {expand_macros((bot.backstory or '')[:320], bot.name, user_name)}\n"
+                f"  Guest Speaking Style: {expand_macros((bot.speaking_style or '')[:220], bot.name, user_name)}\n"
+                f"  Guest Rules: {expand_macros((bot.system_rules or '')[:220], bot.name, user_name)}"
             )
         else:
             cast_lines.append(
                 f"- [{slot_label} — AUTHOR DEFAULT CHARACTER: {role.character_name}]\n"
-                f"  Story Role & Plot Function: {role.role_description} {role.plot_function}\n"
-                f"  Personality: {role.default_personality}\n"
-                f"  Backstory: {role.default_backstory}"
+                f"  Story Role: {(role.role_description or role.plot_function)[:260]}\n"
+                f"  Personality: {(role.default_personality or '')[:260]}\n"
+                f"  Backstory: {(role.default_backstory or '')[:260]}"
             )
+
+    if overflow_cast:
+        extra_names = ", ".join(f"{m.active_name} ({m.role.role_name})" for m in overflow_cast[:25])
+        cast_lines.append(f"- [Additional Supporting Cast in World]: {extra_names}")
 
     if not any(m.is_user_role for m in cast):
         persona_desc = f" — {persona.description}" if persona and persona.description else ""

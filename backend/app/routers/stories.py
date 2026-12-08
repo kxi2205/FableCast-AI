@@ -641,6 +641,8 @@ async def prepare_publish_review(
 
     scanned = 0
     for ch in story.chapters:
+        if scanned >= 3:
+            break
         needs_scan = ch.last_scanned_at is None or (
             ch.updated_at and ch.last_scanned_at and ch.updated_at > ch.last_scanned_at
         )
