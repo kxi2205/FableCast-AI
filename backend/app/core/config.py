@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     mistral_api_key: str = ""
     mistral_model: str = "mistral-small-latest"
     sambanova_api_key: str = ""
-    sambanova_model: str = "Meta-Llama-3.3-70B-Instruct"
+    sambanova_model: str = "gemma-4-31B-it"
     github_models_token: str = ""
     github_models_model: str = "openai/gpt-4o-mini"
 

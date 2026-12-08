@@ -43,7 +43,9 @@ _MISTRAL_FALLBACK_MODELS = [
     "ministral-8b-latest",
 ]
 _SAMBANOVA_FALLBACK_MODELS = [
-    "Meta-Llama-3.1-8B-Instruct",
+    "MiniMax-M3.1-Flash",
+    "GLM-5.3",
+    "gpt-oss-120b",
 ]
 _GITHUB_FALLBACK_MODELS = [
     "meta/Llama-3.3-70B-Instruct",
