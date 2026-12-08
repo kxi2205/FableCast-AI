@@ -100,39 +100,7 @@ def _local_hash_embedding(text: str) -> list[float]:
 
 
 async def embed_text(text: str) -> tuple[list[float], str]:
-    """Uses Gemini Embeddings API (free tier) when configured, falling back to local hash vectors."""
-    global _embed_cooldown_until
-    settings = get_settings()
-    provider = settings.llm_provider.lower().strip()
-    if (
-        provider in ("auto", "gemini")
-        and settings.gemini_api_key.strip()
-        and time.monotonic() >= _embed_cooldown_until
-    ):
-        model = settings.gemini_embedding_model
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:embedContent"
-        payload = {
-            "model": f"models/{model}",
-            "content": {"parts": [{"text": text[:6000]}]},
-            "outputDimensionality": 256,
-        }
-        try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
-                resp = await client.post(
-                    url,
-                    headers={
-                        "x-goog-api-key": settings.gemini_api_key.strip(),
-                        "Content-Type": "application/json",
-                    },
-                    json=payload,
-                )
-                resp.raise_for_status()
-                values = resp.json().get("embedding", {}).get("values")
-                if isinstance(values, list) and values:
-                    return [round(float(x), 5) for x in values], model
-        except Exception:
-            _embed_cooldown_until = time.monotonic() + _EMBED_COOLDOWN_SECONDS
-
+    """Fast local hybrid 128-d n-gram + word vector (0ms latency, zero external rate limits)."""
     return _local_hash_embedding(text), "local-hash"
 
 
