@@ -561,6 +561,12 @@ async def send_message(
             rag_character_snippets=[f"[{c.title}] {c.content}" for c in rag_chars],
             rag_session_memories=[f"[{c.title}] {c.content}" for c in rag_mem],
         )
+        if provider_used == "demo" and get_settings().active_llm_provider != "demo":
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="AI servers are currently busy or out of capacity. Please try again in a moment.",
+            )
         for idx, block in enumerate(story_blocks):
             msg = Message(
                 session_id=session.id,
@@ -608,6 +614,12 @@ async def send_message(
             narrative_mode=session.narrative_mode,
         )
         provider_used = gen.provider_used
+        if provider_used == "demo" and get_settings().active_llm_provider != "demo":
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="AI servers are currently busy or out of capacity. Please try again in a moment.",
+            )
         for idx, block in enumerate(gen.blocks):
             msg = Message(
                 session_id=session.id,
@@ -712,7 +724,7 @@ async def regenerate_last_turn(
             user_role_id=session.user_role_id,
             user_display_name=user_name,
         )
-        story_blocks, _ = await generate_story_turn(
+        story_blocks, provider_used = await generate_story_turn(
             story=session.story,
             cast=cast,
             user=current_user,
@@ -722,6 +734,12 @@ async def regenerate_last_turn(
             narrative_mode=session.narrative_mode,
             current_chapter_index=session.current_chapter_index or 0,
         )
+        if provider_used == "demo" and get_settings().active_llm_provider != "demo":
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="AI servers are currently busy or out of capacity. Please try again in a moment.",
+            )
         for idx, block in enumerate(story_blocks):
             msg = Message(
                 session_id=session.id,
@@ -757,6 +775,12 @@ async def regenerate_last_turn(
             history=history,
             narrative_mode=session.narrative_mode,
         )
+        if gen.provider_used == "demo" and get_settings().active_llm_provider != "demo":
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="AI servers are currently busy or out of capacity. Please try again in a moment.",
+            )
         for idx, block in enumerate(gen.blocks):
             msg = Message(
                 session_id=session.id,
