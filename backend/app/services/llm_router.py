@@ -18,8 +18,8 @@ _GEMINI_AUTH_COOLDOWN_SECONDS = 600.0
 _groq_model_cooldowns: dict[str, float] = {}
 _GROQ_429_COOLDOWN_SECONDS = 65.0
 _GROQ_FALLBACK_MODELS = [
-    "meta-llama/llama-4-scout-17b-16e-instruct",
-    "llama-3.1-8b-instant",
+    "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b",
 ]
 _REFUSAL_MARKERS = (
     "as an ai",
@@ -270,7 +270,7 @@ async def generate_raw_text(
     groq_model = settings.groq_plus_model if plan_tier == "plus" else settings.groq_model
 
     if configured == "auto":
-        order = ["gemini", "groq"]
+        order = ["groq", "gemini"]
     elif configured in ("gemini", "groq"):
         order = [configured]
     else:
@@ -349,8 +349,10 @@ async def generate_raw_text(
                         "model": model_name,
                         "messages": messages,
                         "temperature": temperature,
-                        "max_tokens": max_tokens,
+                        "max_tokens": max(max_tokens, 1024) if "gpt-oss" in model_name else max_tokens,
                     }
+                    if "gpt-oss" in model_name:
+                        payload["reasoning_effort"] = "low"
                     resp = await client.post(url, headers=headers, json=payload)
                     if resp.status_code == 429:
                         _groq_model_cooldowns[model_name] = time.monotonic() + _GROQ_429_COOLDOWN_SECONDS

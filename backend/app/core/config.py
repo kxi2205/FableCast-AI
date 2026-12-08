@@ -16,12 +16,12 @@ class Settings(BaseSettings):
 
     llm_provider: str = "auto"  # auto | gemini | groq | demo
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash-lite"
-    gemini_plus_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_plus_model: str = "gemini-3.8-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
-    groq_plus_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_plus_model: str = "openai/gpt-oss-120b"
 
     # Monetization & Affiliate Config (plug in once live)
     adsense_client_id: str = ""  # e.g., ca-pub-1234567890123456
