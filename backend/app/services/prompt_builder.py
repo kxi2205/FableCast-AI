@@ -143,7 +143,7 @@ def build_character_system_prompt(
     return "\n\n".join(sections)
 
 
-def format_history_for_llm(messages: list[Message], limit: int = 24) -> list[dict[str, str]]:
+def format_history_for_llm(messages: list[Message], limit: int = 16) -> list[dict[str, str]]:
     trimmed = messages[-limit:]
     formatted: list[dict[str, str]] = []
     for msg in trimmed:

@@ -108,7 +108,7 @@ def build_story_system_prompt(
             beats_str = "\n".join(f"- {b}" for b in active_chapter.extracted_plot_beats)
             chapter_info.append(f"Original Plot Anchor Beats (adapt organically to the cast!):\n{beats_str}")
         if active_chapter.content_text:
-            chapter_info.append(f"Original Scene Excerpt (for tone & setting reference):\n{active_chapter.content_text[:3500]}")
+            chapter_info.append(f"Original Scene Excerpt (for tone & setting reference):\n{active_chapter.content_text[:1200]}")
         sections.append("## Story Plot Anchor\n" + "\n\n".join(chapter_info))
 
     # Build Active Cast Dossiers
@@ -152,18 +152,18 @@ def build_story_system_prompt(
 
     if rag_story_snippets:
         sections.append(
-            "## Retrieved Story / Book Context (RAG — Maintain Canon Continuity)\n"
-            + "\n".join(f"- {s}" for s in rag_story_snippets)
+            "## Retrieved Story / Book Context (Maintain Canon Continuity)\n"
+            + "\n".join(f"- {s[:450]}" for s in rag_story_snippets[:2])
         )
     if rag_character_snippets:
         sections.append(
-            "## Retrieved Guest Cast Backstory & Lore (RAG)\n"
-            + "\n".join(f"- {s}" for s in rag_character_snippets)
+            "## Retrieved Guest Cast Backstory & Lore\n"
+            + "\n".join(f"- {s[:400]}" for s in rag_character_snippets[:2])
         )
     if rag_session_memories:
         sections.append(
             "## Playthrough Long-Term Memory (Earlier Events in This Run)\n"
-            + "\n".join(f"- {s}" for s in rag_session_memories)
+            + "\n".join(f"- {s[:400]}" for s in rag_session_memories[:3])
         )
 
     ai_names = [m.active_name for m in cast if not m.is_user_role]
@@ -418,7 +418,7 @@ async def generate_story_turn(
         rag_character_snippets=rag_character_snippets,
         rag_session_memories=rag_session_memories,
     )
-    history = format_history_for_llm(recent_messages, limit=24)
+    history = format_history_for_llm(recent_messages, limit=14)
 
     raw, provider = await generate_raw_text(
         system_prompt=system_prompt,
