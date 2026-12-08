@@ -14,8 +14,9 @@ _http_client: Optional[httpx.AsyncClient] = None
 _http_client_loop_id: Optional[int] = None
 _model_cooldowns: dict[str, float] = {}
 _rr_counter: int = 0
-_RATE_LIMIT_COOLDOWN_SECONDS = 65.0
-_AUTH_COOLDOWN_SECONDS = 600.0
+_RATE_LIMIT_COOLDOWN_SECONDS = 18.0
+_MISTRAL_429_COOLDOWN_SECONDS = 5.0
+_AUTH_COOLDOWN_SECONDS = 300.0
 
 _GROQ_FALLBACK_MODELS = [
     "qwen/qwen3.8-27b",
@@ -323,19 +324,28 @@ async def _try_openai_compat(
                     "temperature": temperature,
                     "max_tokens": max(max_tokens, 1024) if "gpt-oss" in model_name else max_tokens,
                 }
-                if provider_name in ("groq", "mistral", "openrouter"):
+                if provider_name in ("groq", "openrouter"):
                     payload["frequency_penalty"] = 0.45
                     payload["presence_penalty"] = 0.35
                 if "gpt-oss" in model_name:
                     payload["reasoning_effort"] = "low"
                 resp = await client.post(url, headers=headers, json=payload, timeout=16.0)
+                if resp.status_code == 429 and provider_name == "mistral":
+                    # Mistral free tier is 1 req/sec — wait 1.1s and retry once before failing over
+                    await asyncio.sleep(1.1)
+                    resp = await client.post(url, headers=headers, json=payload, timeout=16.0)
                 if resp.status_code == 429:
-                    _model_cooldowns[bucket] = time.monotonic() + _RATE_LIMIT_COOLDOWN_SECONDS
-                    print(f"[LLM] {provider_name} 429 on {model_name}; failing over")
+                    cd = (
+                        _MISTRAL_429_COOLDOWN_SECONDS
+                        if provider_name == "mistral"
+                        else _RATE_LIMIT_COOLDOWN_SECONDS
+                    )
+                    _model_cooldowns[bucket] = time.monotonic() + cd
+                    print(f"[LLM] {provider_name} 429 on {model_name}; cooling down {cd:.0f}s")
                     continue
                 if resp.status_code in (401, 403, 404):
                     _model_cooldowns[bucket] = time.monotonic() + _AUTH_COOLDOWN_SECONDS
-                    print(f"[LLM] {provider_name} {resp.status_code} on {model_name}; cooling down")
+                    print(f"[LLM] {provider_name} {resp.status_code} on {model_name}: {resp.text[:160]}")
                     continue
                 resp.raise_for_status()
                 data = resp.json()

@@ -48,9 +48,23 @@ app.include_router(uploads.router)
 
 @app.get("/api/health")
 async def health():
+    configured_providers = [
+        name
+        for name, val in (
+            ("groq", settings.groq_api_key),
+            ("mistral", settings.mistral_api_key),
+            ("gemini", settings.gemini_api_key),
+            ("sambanova", settings.sambanova_api_key),
+            ("github", settings.github_models_token),
+            ("cerebras", settings.cerebras_api_key),
+            ("openrouter", settings.openrouter_api_key),
+        )
+        if val.strip()
+    ]
     return {
         "status": "ok",
         "app_name": settings.app_name,
         "tagline": settings.app_tagline,
         "active_llm_provider": settings.active_llm_provider,
+        "providers_configured": configured_providers,
     }
