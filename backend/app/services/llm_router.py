@@ -260,7 +260,12 @@ async def generate_raw_text(
                     },
                 }
                 resp = await client.post(
-                    url, params={"key": settings.gemini_api_key.strip()}, json=payload
+                    url,
+                    headers={
+                        "x-goog-api-key": settings.gemini_api_key.strip(),
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
                 )
                 resp.raise_for_status()
                 data = resp.json()

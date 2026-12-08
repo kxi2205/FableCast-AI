@@ -119,7 +119,12 @@ async def embed_text(text: str) -> tuple[list[float], str]:
         try:
             async with httpx.AsyncClient(timeout=8.0) as client:
                 resp = await client.post(
-                    url, params={"key": settings.gemini_api_key.strip()}, json=payload
+                    url,
+                    headers={
+                        "x-goog-api-key": settings.gemini_api_key.strip(),
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
                 )
                 resp.raise_for_status()
                 values = resp.json().get("embedding", {}).get("values")
