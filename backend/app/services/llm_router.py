@@ -21,6 +21,22 @@ _GROQ_FALLBACK_MODELS = [
     "meta-llama/llama-4-scout-17b-16e-instruct",
     "llama-3.1-8b-instant",
 ]
+_REFUSAL_MARKERS = (
+    "as an ai",
+    "i cannot fulfill this request",
+    "i can't fulfill this request",
+    "i cannot engage in romantic",
+    "i'm unable to engage in",
+    "against my guidelines",
+    "violates my safety",
+)
+
+
+def _looks_like_refusal(text: str) -> bool:
+    low = text.strip().lower()
+    if len(low) > 420:
+        return False
+    return any(marker in low for marker in _REFUSAL_MARKERS)
 
 
 def _get_http_client() -> httpx.AsyncClient:
@@ -306,9 +322,9 @@ async def generate_raw_text(
                 first_content = candidates[0].get("content") if candidates and isinstance(candidates[0], dict) else None
                 parts = first_content.get("parts") or [] if isinstance(first_content, dict) else []
                 raw = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict)).strip()
-                if raw:
+                if raw and not _looks_like_refusal(raw):
                     return raw, f"gemini:{gemini_model}"
-                print(f"[LLM] Gemini returned empty/filtered candidate on {gemini_model}; failing over to Groq")
+                print(f"[LLM] Gemini returned empty/filtered/refusal on {gemini_model}; failing over to Groq")
             except Exception as exc:
                 print(f"[LLM] Gemini error on {gemini_model}: {exc}")
                 _gemini_cooldown_until = time.monotonic() + _GEMINI_429_COOLDOWN_SECONDS
@@ -343,8 +359,10 @@ async def generate_raw_text(
                     resp.raise_for_status()
                     data = resp.json()
                     raw = str(data["choices"][0]["message"]["content"]).strip()
-                    if raw:
+                    if raw and not _looks_like_refusal(raw):
                         return raw, f"groq:{model_name}"
+                    if raw:
+                        print(f"[LLM] Groq refusal on {model_name}; failing over to next model")
                 except Exception as exc:
                     print(f"[LLM] Groq error on {model_name}: {exc}")
                     _groq_model_cooldowns[model_name] = time.monotonic() + 30.0

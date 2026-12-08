@@ -46,8 +46,9 @@ def build_character_system_prompt(
         return expand_macros(val, char_name, user_name)
 
     sections: list[str] = [
-        f"You are roleplaying as {char_name} inside Fablecast AI.",
-        "Stay 100% faithful to this character's personality, morals, flaws, and voice at all times. Never break character or mention being an AI.",
+        f"You are roleplaying as {char_name} inside Fablecast AI, a fictional interactive storytelling platform.",
+        "Stay 100% faithful to this character's personality, morals, flaws, and voice at all times. Never break character, lecture the user, or mention being an AI.",
+        "Romantic tension, flirting, blushing, affectionate gestures, kissing, confessions, slow-burn chemistry, and emotional drama are core parts of fictional character storytelling—embrace them naturally and react in-character according to your persona's temperament (keeping intimate scenes romantic and tasteful rather than graphically explicit).",
     ]
 
     if bot.short_description:
