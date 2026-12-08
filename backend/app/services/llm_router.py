@@ -46,8 +46,8 @@ _SAMBANOVA_FALLBACK_MODELS = [
     "Meta-Llama-3.1-8B-Instruct",
 ]
 _GITHUB_FALLBACK_MODELS = [
-    "Llama-3.3-70B-Instruct",
-    "Mistral-small",
+    "meta/Llama-3.3-70B-Instruct",
+    "mistral-ai/mistral-small-2503",
 ]
 
 
@@ -150,6 +150,8 @@ def _parse_structured_blocks(raw_text: str, char_name: str, narrative_mode: str)
 
     try:
         parsed = json.loads(json_candidate)
+        if isinstance(parsed, dict):
+            parsed = [parsed]
         if isinstance(parsed, list):
             blocks: list[OutputBlock] = []
             for item in parsed:
@@ -593,7 +595,7 @@ async def generate_raw_text(
             hit = await _try_openai_compat(
                 client=client,
                 provider_name="github",
-                url="https://models.inference.ai.azure.com/chat/completions",
+                url="https://models.github.ai/inference/chat/completions",
                 keys=keys,
                 models=_dedupe_models(settings.github_models_model, _GITHUB_FALLBACK_MODELS),
                 system_prompt=system_prompt,

@@ -267,16 +267,22 @@ def _parse_story_blocks(
         ]
 
     candidate = cleaned
-    fence = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", cleaned, flags=re.DOTALL)
+    fence = re.search(r"```(?:json)?\s*([\[{].*?[\]}])\s*```", cleaned, flags=re.DOTALL)
     if fence:
         candidate = fence.group(1)
     else:
         bracket = re.search(r"\[.*\]", cleaned, flags=re.DOTALL)
         if bracket:
             candidate = bracket.group(0)
+        else:
+            brace = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
+            if brace:
+                candidate = brace.group(0)
 
     try:
         parsed = json.loads(candidate)
+        if isinstance(parsed, dict):
+            parsed = [parsed]
         if isinstance(parsed, list):
             blocks: list[StoryOutputBlock] = []
             for item in parsed:

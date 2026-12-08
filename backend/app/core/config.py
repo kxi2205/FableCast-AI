@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     sambanova_api_key: str = ""
     sambanova_model: str = "Meta-Llama-3.3-70B-Instruct"
     github_models_token: str = ""
-    github_models_model: str = "gpt-4o-mini"
+    github_models_model: str = "openai/gpt-4o-mini"
 
     # Monetization & Affiliate Config (plug in once live)
     adsense_client_id: str = ""  # e.g., ca-pub-1234567890123456
