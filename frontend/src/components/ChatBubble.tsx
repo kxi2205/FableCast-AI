@@ -313,7 +313,7 @@ export function ChatBubble({
     );
     return (
       <div className="group my-1.5 w-full sm:my-2">
-        <div className="flex w-full items-start justify-between gap-2 rounded-xl border border-amber-300/25 bg-gradient-to-r from-amber-500/[0.08] via-[#151830]/95 to-violet-500/[0.08] px-3.5 py-2.5 shadow-md backdrop-blur-md sm:rounded-2xl sm:px-5 sm:py-3.5">
+        <div className="flex w-full items-start justify-between gap-2 rounded-xl border border-amber-300/25 bg-gradient-to-r from-amber-500/[0.08] via-[#151830]/95 to-violet-500/[0.08] px-3.5 py-2.5 shadow-md sm:rounded-2xl sm:px-5 sm:py-3.5">
           <div className="min-w-0 flex-1">
             {editing ? (
               renderInlineEditor(false)
@@ -356,7 +356,7 @@ export function ChatBubble({
             <div
               className={`rounded-2xl rounded-tr-sm px-3 py-2 text-[13px] leading-relaxed shadow-lg sm:px-4 sm:py-3 sm:text-sm ${
                 isUserNarration
-                  ? "border border-amber-400/35 bg-amber-500/15 text-amber-50 backdrop-blur-md"
+                  ? "border border-amber-400/35 bg-amber-500/15 text-amber-50"
                   : "bg-gradient-to-br from-violet-600 to-purple-600 text-white shadow-violet-900/35"
               }`}
             >
@@ -409,7 +409,7 @@ export function ChatBubble({
         </div>
         <div className="flex items-start gap-1.5">
           <div
-            className={`rounded-2xl rounded-tl-sm border px-3 py-2 text-[13px] leading-relaxed text-zinc-100 shadow-lg backdrop-blur-md sm:px-4 sm:py-3 sm:text-sm ${theme.bubble}`}
+            className={`rounded-2xl rounded-tl-sm border px-3 py-2 text-[13px] leading-relaxed text-zinc-100 shadow-lg sm:px-4 sm:py-3 sm:text-sm ${theme.bubble}`}
           >
             {editing ? (
               renderInlineEditor(false)

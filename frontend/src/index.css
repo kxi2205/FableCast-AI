@@ -8,7 +8,6 @@
       radial-gradient(ellipse 80% 50% at 20% -10%, rgba(124, 58, 237, 0.16), transparent 60%),
       radial-gradient(ellipse 60% 45% at 85% 15%, rgba(168, 85, 247, 0.12), transparent 55%),
       radial-gradient(ellipse 50% 40% at 50% 100%, rgba(56, 189, 248, 0.06), transparent 60%);
-    background-attachment: fixed;
     color: #f4f4fb;
   }
 }
@@ -17,12 +16,11 @@
   font-family: "Newsreader", Georgia, Cambria, serif;
 }
 
-/* Cosmic Glassmorphic Card Surface */
+/* Cosmic Card Surface (GPU-friendly, zero scroll-blur jank) */
 .cosmic-card {
-  background: linear-gradient(160deg, rgba(24, 27, 52, 0.88), rgba(16, 18, 36, 0.92));
+  background: linear-gradient(160deg, rgba(24, 27, 52, 0.94), rgba(16, 18, 36, 0.97));
   border: 1px solid rgba(139, 92, 246, 0.22);
-  box-shadow: 0 8px 30px rgba(4, 6, 18, 0.45);
-  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px rgba(4, 6, 18, 0.42);
 }
 
 .cosmic-card-hover {

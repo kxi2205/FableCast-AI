@@ -239,7 +239,9 @@ export function ChatPage() {
             }
           : prev
       );
-      void loadMemory(session.id);
+      if (memoryOpen || (session.messages.length > 0 && session.messages.length % 8 === 0)) {
+        void loadMemory(session.id);
+      }
     } catch (err) {
       setSession((prev) =>
         prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== tempId) } : prev
