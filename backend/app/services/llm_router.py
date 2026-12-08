@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 import time
@@ -10,8 +11,10 @@ from app.core.config import get_settings
 from app.models.character import CharacterBot
 
 _http_client: Optional[httpx.AsyncClient] = None
+_http_client_loop_id: Optional[int] = None
 _gemini_cooldown_until: float = 0.0
-_GEMINI_COOLDOWN_SECONDS = 600.0
+_GEMINI_429_COOLDOWN_SECONDS = 65.0
+_GEMINI_AUTH_COOLDOWN_SECONDS = 600.0
 _groq_model_cooldowns: dict[str, float] = {}
 _GROQ_429_COOLDOWN_SECONDS = 65.0
 _GROQ_FALLBACK_MODELS = [
@@ -21,10 +24,32 @@ _GROQ_FALLBACK_MODELS = [
 
 
 def _get_http_client() -> httpx.AsyncClient:
-    global _http_client
-    if _http_client is None or _http_client.is_closed:
+    global _http_client, _http_client_loop_id
+    try:
+        loop_id = id(asyncio.get_running_loop())
+    except RuntimeError:
+        loop_id = None
+    if _http_client is None or _http_client.is_closed or _http_client_loop_id != loop_id:
         _http_client = httpx.AsyncClient(timeout=25.0)
+        _http_client_loop_id = loop_id
     return _http_client
+
+
+def _build_gemini_contents(history: list[dict[str, str]]) -> list[dict]:
+    """Converts chat history to Gemini format, merging consecutive same-role turns."""
+    contents: list[dict] = []
+    for msg in history:
+        text = (msg.get("content") or "").strip()
+        if not text:
+            continue
+        role = "model" if msg.get("role") == "assistant" else "user"
+        if contents and contents[-1]["role"] == role:
+            contents[-1]["parts"][0]["text"] += "\n\n" + text
+        else:
+            contents.append({"role": role, "parts": [{"text": text}]})
+    if not contents:
+        contents.append({"role": "user", "parts": [{"text": "Continue the scene."}]})
+    return contents
 
 
 @dataclass
@@ -244,13 +269,7 @@ async def generate_raw_text(
                 continue
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent"
-                contents = [
-                    {
-                        "role": "model" if msg["role"] == "assistant" else "user",
-                        "parts": [{"text": msg["content"]}],
-                    }
-                    for msg in history
-                ]
+                contents = _build_gemini_contents(history)
                 payload = {
                     "system_instruction": {"parts": [{"text": system_prompt}]},
                     "contents": contents,
@@ -258,6 +277,12 @@ async def generate_raw_text(
                         "temperature": temperature,
                         "maxOutputTokens": max_tokens,
                     },
+                    "safetySettings": [
+                        {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_ONLY_HIGH"},
+                        {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_ONLY_HIGH"},
+                        {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_ONLY_HIGH"},
+                        {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_ONLY_HIGH"},
+                    ],
                 }
                 resp = await client.post(
                     url,
@@ -267,15 +292,26 @@ async def generate_raw_text(
                     },
                     json=payload,
                 )
+                if resp.status_code == 429:
+                    _gemini_cooldown_until = time.monotonic() + _GEMINI_429_COOLDOWN_SECONDS
+                    print(f"[LLM] Gemini 429 on {gemini_model}; failing over to Groq")
+                    continue
+                if resp.status_code in (401, 403, 404):
+                    _gemini_cooldown_until = time.monotonic() + _GEMINI_AUTH_COOLDOWN_SECONDS
+                    print(f"[LLM] Gemini {resp.status_code} on {gemini_model}; cooling down")
+                    continue
                 resp.raise_for_status()
                 data = resp.json()
                 candidates = data.get("candidates") or []
-                parts = candidates[0]["content"]["parts"] if candidates else []
-                raw = "".join(str(p.get("text", "")) for p in parts).strip()
+                first_content = candidates[0].get("content") if candidates and isinstance(candidates[0], dict) else None
+                parts = first_content.get("parts") or [] if isinstance(first_content, dict) else []
+                raw = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict)).strip()
                 if raw:
                     return raw, f"gemini:{gemini_model}"
-            except Exception:
-                _gemini_cooldown_until = time.monotonic() + _GEMINI_COOLDOWN_SECONDS
+                print(f"[LLM] Gemini returned empty/filtered candidate on {gemini_model}; failing over to Groq")
+            except Exception as exc:
+                print(f"[LLM] Gemini error on {gemini_model}: {exc}")
+                _gemini_cooldown_until = time.monotonic() + _GEMINI_429_COOLDOWN_SECONDS
                 continue
 
         if provider == "groq" and settings.groq_api_key.strip():
