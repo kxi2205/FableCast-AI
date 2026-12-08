@@ -36,6 +36,13 @@ _MISTRAL_FALLBACK_MODELS = [
     "open-mistral-nemo",
     "ministral-8b-latest",
 ]
+_SAMBANOVA_FALLBACK_MODELS = [
+    "Meta-Llama-3.1-8B-Instruct",
+]
+_GITHUB_FALLBACK_MODELS = [
+    "Llama-3.3-70B-Instruct",
+    "Mistral-small",
+]
 
 
 def _split_keys(raw: str) -> list[str]:
@@ -366,6 +373,8 @@ async def generate_raw_text(
             for p, k in (
                 ("groq", settings.groq_api_key),
                 ("mistral", settings.mistral_api_key),
+                ("sambanova", settings.sambanova_api_key),
+                ("github", settings.github_models_token),
                 ("cerebras", settings.cerebras_api_key),
             )
             if k.strip()
@@ -375,7 +384,7 @@ async def generate_raw_text(
             _rr_counter += 1
             fast_pool = fast_pool[shift:] + fast_pool[:shift]
         order = fast_pool + [p for p in ("gemini", "openrouter") if p not in fast_pool]
-    elif configured in ("groq", "cerebras", "gemini", "openrouter", "mistral"):
+    elif configured in ("groq", "cerebras", "gemini", "openrouter", "mistral", "sambanova", "github"):
         order = [configured]
     else:
         order = []
@@ -525,6 +534,42 @@ async def generate_raw_text(
                 url="https://api.mistral.ai/v1/chat/completions",
                 keys=keys,
                 models=_dedupe_models(settings.mistral_model, _MISTRAL_FALLBACK_MODELS),
+                system_prompt=system_prompt,
+                history=history,
+                max_tokens=max_tokens,
+                temperature=temperature,
+            )
+            if hit:
+                return hit
+
+        elif provider == "sambanova":
+            keys = _split_keys(settings.sambanova_api_key)
+            if not keys:
+                continue
+            hit = await _try_openai_compat(
+                client=client,
+                provider_name="sambanova",
+                url="https://api.sambanova.ai/v1/chat/completions",
+                keys=keys,
+                models=_dedupe_models(settings.sambanova_model, _SAMBANOVA_FALLBACK_MODELS),
+                system_prompt=system_prompt,
+                history=history,
+                max_tokens=max_tokens,
+                temperature=temperature,
+            )
+            if hit:
+                return hit
+
+        elif provider == "github":
+            keys = _split_keys(settings.github_models_token)
+            if not keys:
+                continue
+            hit = await _try_openai_compat(
+                client=client,
+                provider_name="github",
+                url="https://models.inference.ai.azure.com/chat/completions",
+                keys=keys,
+                models=_dedupe_models(settings.github_models_model, _GITHUB_FALLBACK_MODELS),
                 system_prompt=system_prompt,
                 history=history,
                 max_tokens=max_tokens,

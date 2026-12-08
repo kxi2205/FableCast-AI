@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     openrouter_model: str = "meta-llama/llama-3.3-70b-instruct:free"
     mistral_api_key: str = ""
     mistral_model: str = "mistral-small-latest"
+    sambanova_api_key: str = ""
+    sambanova_model: str = "Meta-Llama-3.3-70B-Instruct"
+    github_models_token: str = ""
+    github_models_model: str = "gpt-4o-mini"
 
     # Monetization & Affiliate Config (plug in once live)
     adsense_client_id: str = ""  # e.g., ca-pub-1234567890123456
@@ -62,6 +66,10 @@ class Settings(BaseSettings):
                 return "openrouter"
             if self.mistral_api_key.strip():
                 return "mistral"
+            if self.sambanova_api_key.strip():
+                return "sambanova"
+            if self.github_models_token.strip():
+                return "github"
             return "demo"
         if provider == "gemini" and not self.gemini_api_key.strip():
             return "demo"
