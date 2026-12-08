@@ -12,15 +12,42 @@ from app.models.character import CharacterBot
 
 _http_client: Optional[httpx.AsyncClient] = None
 _http_client_loop_id: Optional[int] = None
-_gemini_cooldown_until: float = 0.0
-_GEMINI_429_COOLDOWN_SECONDS = 65.0
-_GEMINI_AUTH_COOLDOWN_SECONDS = 600.0
-_groq_model_cooldowns: dict[str, float] = {}
-_GROQ_429_COOLDOWN_SECONDS = 65.0
+_model_cooldowns: dict[str, float] = {}
+_RATE_LIMIT_COOLDOWN_SECONDS = 65.0
+_AUTH_COOLDOWN_SECONDS = 600.0
+
 _GROQ_FALLBACK_MODELS = [
     "openai/gpt-oss-20b",
     "qwen/qwen3.8-27b",
 ]
+_GEMINI_FALLBACK_MODELS = [
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-3.7-flash",
+    "gemini-3.1-flash-lite",
+]
+_CEREBRAS_FALLBACK_MODELS = [
+    "llama3.1-8b",
+]
+_OPENROUTER_FALLBACK_MODELS = [
+    "google/gemma-3-27b-it:free",
+    "mistralai/mistral-small-3.1-24b-instruct:free",
+]
+_MISTRAL_FALLBACK_MODELS = [
+    "open-mistral-nemo",
+]
+
+
+def _split_keys(raw: str) -> list[str]:
+    return [k.strip() for k in (raw or "").split(",") if k.strip()]
+
+
+def _dedupe_models(primary: str, fallbacks: list[str]) -> list[str]:
+    out = [primary] if primary else []
+    for m in fallbacks:
+        if m and m not in out:
+            out.append(m)
+    return out
 _REFUSAL_MARKERS = (
     "as an ai",
     "i cannot fulfill this request",
@@ -255,6 +282,62 @@ def _generate_demo_response(
     ]
 
 
+async def _try_openai_compat(
+    client: httpx.AsyncClient,
+    provider_name: str,
+    url: str,
+    keys: list[str],
+    models: list[str],
+    system_prompt: str,
+    history: list[dict[str, str]],
+    max_tokens: int,
+    temperature: float,
+    extra_headers: Optional[dict[str, str]] = None,
+) -> Optional[tuple[str, str]]:
+    messages = [{"role": "system", "content": system_prompt}] + history
+    now = time.monotonic()
+    for key_idx, api_key in enumerate(keys):
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            **(extra_headers or {}),
+        }
+        for model_name in models:
+            bucket = f"{provider_name}:{key_idx}:{model_name}"
+            if now < _model_cooldowns.get(bucket, 0.0):
+                continue
+            try:
+                payload: dict = {
+                    "model": model_name,
+                    "messages": messages,
+                    "temperature": temperature,
+                    "max_tokens": max(max_tokens, 1024) if "gpt-oss" in model_name else max_tokens,
+                }
+                if "gpt-oss" in model_name:
+                    payload["reasoning_effort"] = "low"
+                resp = await client.post(url, headers=headers, json=payload, timeout=18.0)
+                if resp.status_code == 429:
+                    _model_cooldowns[bucket] = time.monotonic() + _RATE_LIMIT_COOLDOWN_SECONDS
+                    print(f"[LLM] {provider_name} 429 on {model_name}; failing over")
+                    continue
+                if resp.status_code in (401, 403, 404):
+                    _model_cooldowns[bucket] = time.monotonic() + _AUTH_COOLDOWN_SECONDS
+                    print(f"[LLM] {provider_name} {resp.status_code} on {model_name}; cooling down")
+                    continue
+                resp.raise_for_status()
+                data = resp.json()
+                raw = str(data["choices"][0]["message"]["content"] or "").strip()
+                if raw and not _looks_like_refusal(raw):
+                    return raw, f"{provider_name}:{model_name}"
+                if raw:
+                    print(f"[LLM] {provider_name} refusal on {model_name}; failing over")
+            except Exception as exc:
+                print(f"[LLM] {provider_name} error on {model_name}: {exc}")
+                _model_cooldowns[bucket] = time.monotonic() + 30.0
+                continue
+    return None
+
+
 async def generate_raw_text(
     system_prompt: str,
     history: list[dict[str, str]],
@@ -263,112 +346,166 @@ async def generate_raw_text(
     temperature: float = 0.7,
     plan_tier: str = "free",
 ) -> tuple[Optional[str], str]:
-    """Shared swappable LLM call with Gemini -> Groq failover and Free/Plus model routing."""
+    """Shared swappable LLM call with multi-provider, multi-model, multi-key failover."""
     settings = get_settings()
     configured = (provider_override or settings.llm_provider).lower().strip()
     gemini_model = settings.gemini_plus_model if plan_tier == "plus" else settings.gemini_model
     groq_model = settings.groq_plus_model if plan_tier == "plus" else settings.groq_model
 
     if configured == "auto":
-        order = ["groq", "gemini"]
-    elif configured in ("gemini", "groq"):
+        order = ["groq", "cerebras", "gemini", "openrouter", "mistral"]
+    elif configured in ("groq", "cerebras", "gemini", "openrouter", "mistral"):
         order = [configured]
     else:
         order = []
 
-    global _gemini_cooldown_until
     client = _get_http_client()
 
     for provider in order:
-        if provider == "gemini" and settings.gemini_api_key.strip():
-            if configured == "auto" and time.monotonic() < _gemini_cooldown_until:
+        if provider == "groq":
+            keys = _split_keys(settings.groq_api_key)
+            if not keys:
                 continue
-            try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent"
-                contents = _build_gemini_contents(history)
-                payload = {
-                    "system_instruction": {"parts": [{"text": system_prompt}]},
-                    "contents": contents,
-                    "generationConfig": {
-                        "temperature": temperature,
-                        "maxOutputTokens": max_tokens,
-                    },
-                    "safetySettings": [
-                        {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_ONLY_HIGH"},
-                        {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_ONLY_HIGH"},
-                        {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_ONLY_HIGH"},
-                        {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_ONLY_HIGH"},
-                    ],
-                }
-                resp = await client.post(
-                    url,
-                    headers={
-                        "x-goog-api-key": settings.gemini_api_key.strip(),
-                        "Content-Type": "application/json",
-                    },
-                    json=payload,
-                )
-                if resp.status_code == 429:
-                    _gemini_cooldown_until = time.monotonic() + _GEMINI_429_COOLDOWN_SECONDS
-                    print(f"[LLM] Gemini 429 on {gemini_model}; failing over to Groq")
-                    continue
-                if resp.status_code in (401, 403, 404):
-                    _gemini_cooldown_until = time.monotonic() + _GEMINI_AUTH_COOLDOWN_SECONDS
-                    print(f"[LLM] Gemini {resp.status_code} on {gemini_model}; cooling down")
-                    continue
-                resp.raise_for_status()
-                data = resp.json()
-                candidates = data.get("candidates") or []
-                first_content = candidates[0].get("content") if candidates and isinstance(candidates[0], dict) else None
-                parts = first_content.get("parts") or [] if isinstance(first_content, dict) else []
-                raw = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict)).strip()
-                if raw and not _looks_like_refusal(raw):
-                    return raw, f"gemini:{gemini_model}"
-                print(f"[LLM] Gemini returned empty/filtered/refusal on {gemini_model}; failing over to Groq")
-            except Exception as exc:
-                print(f"[LLM] Gemini error on {gemini_model}: {exc}")
-                _gemini_cooldown_until = time.monotonic() + _GEMINI_429_COOLDOWN_SECONDS
-                continue
+            hit = await _try_openai_compat(
+                client=client,
+                provider_name="groq",
+                url="https://api.groq.com/openai/v1/chat/completions",
+                keys=keys,
+                models=_dedupe_models(groq_model, _GROQ_FALLBACK_MODELS),
+                system_prompt=system_prompt,
+                history=history,
+                max_tokens=max_tokens,
+                temperature=temperature,
+            )
+            if hit:
+                return hit
 
-        if provider == "groq" and settings.groq_api_key.strip():
-            url = "https://api.groq.com/openai/v1/chat/completions"
-            messages = [{"role": "system", "content": system_prompt}] + history
-            headers = {
-                "Authorization": f"Bearer {settings.groq_api_key.strip()}",
-                "Content-Type": "application/json",
-            }
-            candidate_models = [groq_model] + [
-                m for m in _GROQ_FALLBACK_MODELS if m != groq_model
-            ]
+        elif provider == "cerebras":
+            keys = _split_keys(settings.cerebras_api_key)
+            if not keys:
+                continue
+            hit = await _try_openai_compat(
+                client=client,
+                provider_name="cerebras",
+                url="https://api.cerebras.ai/v1/chat/completions",
+                keys=keys,
+                models=_dedupe_models(settings.cerebras_model, _CEREBRAS_FALLBACK_MODELS),
+                system_prompt=system_prompt,
+                history=history,
+                max_tokens=max_tokens,
+                temperature=temperature,
+            )
+            if hit:
+                return hit
+
+        elif provider == "gemini":
+            keys = _split_keys(settings.gemini_api_key)
+            if not keys:
+                continue
+            contents = _build_gemini_contents(history)
+            models = _dedupe_models(gemini_model, _GEMINI_FALLBACK_MODELS)
             now = time.monotonic()
-            for model_name in candidate_models:
-                if now < _groq_model_cooldowns.get(model_name, 0.0):
-                    continue
-                try:
-                    payload = {
-                        "model": model_name,
-                        "messages": messages,
-                        "temperature": temperature,
-                        "max_tokens": max(max_tokens, 1024) if "gpt-oss" in model_name else max_tokens,
-                    }
-                    if "gpt-oss" in model_name:
-                        payload["reasoning_effort"] = "low"
-                    resp = await client.post(url, headers=headers, json=payload)
-                    if resp.status_code == 429:
-                        _groq_model_cooldowns[model_name] = time.monotonic() + _GROQ_429_COOLDOWN_SECONDS
-                        print(f"[LLM] Groq 429 on {model_name}; failing over to next model")
+            for key_idx, api_key in enumerate(keys):
+                for model_name in models:
+                    bucket = f"gemini:{key_idx}:{model_name}"
+                    if now < _model_cooldowns.get(bucket, 0.0):
                         continue
-                    resp.raise_for_status()
-                    data = resp.json()
-                    raw = str(data["choices"][0]["message"]["content"]).strip()
-                    if raw and not _looks_like_refusal(raw):
-                        return raw, f"groq:{model_name}"
-                    if raw:
-                        print(f"[LLM] Groq refusal on {model_name}; failing over to next model")
-                except Exception as exc:
-                    print(f"[LLM] Groq error on {model_name}: {exc}")
-                    _groq_model_cooldowns[model_name] = time.monotonic() + 30.0
-                    continue
+                    try:
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+                        payload = {
+                            "system_instruction": {"parts": [{"text": system_prompt}]},
+                            "contents": contents,
+                            "generationConfig": {
+                                "temperature": temperature,
+                                "maxOutputTokens": max_tokens,
+                            },
+                            "safetySettings": [
+                                {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_ONLY_HIGH"},
+                                {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_ONLY_HIGH"},
+                                {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_ONLY_HIGH"},
+                                {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_ONLY_HIGH"},
+                            ],
+                        }
+                        resp = await client.post(
+                            url,
+                            headers={
+                                "x-goog-api-key": api_key,
+                                "Content-Type": "application/json",
+                            },
+                            json=payload,
+                            timeout=16.0,
+                        )
+                        if resp.status_code == 429:
+                            _model_cooldowns[bucket] = time.monotonic() + _RATE_LIMIT_COOLDOWN_SECONDS
+                            print(f"[LLM] gemini 429 on {model_name}; failing over")
+                            continue
+                        if resp.status_code in (401, 403, 404):
+                            _model_cooldowns[bucket] = time.monotonic() + _AUTH_COOLDOWN_SECONDS
+                            print(f"[LLM] gemini {resp.status_code} on {model_name}; cooling down")
+                            continue
+                        resp.raise_for_status()
+                        data = resp.json()
+                        candidates = data.get("candidates") or []
+                        first_content = (
+                            candidates[0].get("content")
+                            if candidates and isinstance(candidates[0], dict)
+                            else None
+                        )
+                        parts = (
+                            first_content.get("parts") or []
+                            if isinstance(first_content, dict)
+                            else []
+                        )
+                        raw = "".join(
+                            str(p.get("text", "")) for p in parts if isinstance(p, dict)
+                        ).strip()
+                        if raw and not _looks_like_refusal(raw):
+                            return raw, f"gemini:{model_name}"
+                        print(f"[LLM] gemini empty/filtered/refusal on {model_name}; failing over")
+                    except Exception as exc:
+                        print(f"[LLM] gemini error on {model_name}: {exc}")
+                        _model_cooldowns[bucket] = time.monotonic() + 30.0
+                        continue
+
+        elif provider == "openrouter":
+            keys = _split_keys(settings.openrouter_api_key)
+            if not keys:
+                continue
+            hit = await _try_openai_compat(
+                client=client,
+                provider_name="openrouter",
+                url="https://openrouter.ai/api/v1/chat/completions",
+                keys=keys,
+                models=_dedupe_models(settings.openrouter_model, _OPENROUTER_FALLBACK_MODELS),
+                system_prompt=system_prompt,
+                history=history,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                extra_headers={
+                    "HTTP-Referer": "https://fable-cast-ai.vercel.app",
+                    "X-Title": "Fablecast AI",
+                },
+            )
+            if hit:
+                return hit
+
+        elif provider == "mistral":
+            keys = _split_keys(settings.mistral_api_key)
+            if not keys:
+                continue
+            hit = await _try_openai_compat(
+                client=client,
+                provider_name="mistral",
+                url="https://api.mistral.ai/v1/chat/completions",
+                keys=keys,
+                models=_dedupe_models(settings.mistral_model, _MISTRAL_FALLBACK_MODELS),
+                system_prompt=system_prompt,
+                history=history,
+                max_tokens=max_tokens,
+                temperature=temperature,
+            )
+            if hit:
+                return hit
 
     return None, "demo"
 

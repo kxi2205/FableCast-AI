@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60 * 24 * 7  # 7 days
 
-    llm_provider: str = "auto"  # auto | gemini | groq | demo
+    llm_provider: str = "auto"  # auto | gemini | groq | cerebras | openrouter | mistral | demo
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_plus_model: str = "gemini-3.8-flash"
@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
     groq_plus_model: str = "openai/gpt-oss-120b"
+    cerebras_api_key: str = ""
+    cerebras_model: str = "llama-3.3-70b"
+    openrouter_api_key: str = ""
+    openrouter_model: str = "meta-llama/llama-3.3-70b-instruct:free"
+    mistral_api_key: str = ""
+    mistral_model: str = "mistral-small-latest"
 
     # Monetization & Affiliate Config (plug in once live)
     adsense_client_id: str = ""  # e.g., ca-pub-1234567890123456
@@ -46,14 +52,26 @@ class Settings(BaseSettings):
     def active_llm_provider(self) -> str:
         provider = self.llm_provider.lower().strip()
         if provider == "auto":
-            if self.gemini_api_key.strip():
-                return "gemini"
             if self.groq_api_key.strip():
                 return "groq"
+            if self.cerebras_api_key.strip():
+                return "cerebras"
+            if self.gemini_api_key.strip():
+                return "gemini"
+            if self.openrouter_api_key.strip():
+                return "openrouter"
+            if self.mistral_api_key.strip():
+                return "mistral"
             return "demo"
         if provider == "gemini" and not self.gemini_api_key.strip():
             return "demo"
         if provider == "groq" and not self.groq_api_key.strip():
+            return "demo"
+        if provider == "cerebras" and not self.cerebras_api_key.strip():
+            return "demo"
+        if provider == "openrouter" and not self.openrouter_api_key.strip():
+            return "demo"
+        if provider == "mistral" and not self.mistral_api_key.strip():
             return "demo"
         return provider
 
