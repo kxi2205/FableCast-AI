@@ -7,6 +7,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, init_db
 from app.routers import auth, characters, chats, community, monetization, personas, stories, uploads
+from app.services.llm_router import get_provider_diagnostics
 from app.services.seed import seed_starter_data
 
 settings = get_settings()
@@ -67,4 +68,5 @@ async def health():
         "tagline": settings.app_tagline,
         "active_llm_provider": settings.active_llm_provider,
         "providers_configured": configured_providers,
+        "provider_errors": get_provider_diagnostics(),
     }

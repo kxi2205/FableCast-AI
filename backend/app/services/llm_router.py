@@ -13,10 +13,15 @@ from app.models.character import CharacterBot
 _http_client: Optional[httpx.AsyncClient] = None
 _http_client_loop_id: Optional[int] = None
 _model_cooldowns: dict[str, float] = {}
+_last_provider_errors: dict[str, str] = {}
 _rr_counter: int = 0
-_RATE_LIMIT_COOLDOWN_SECONDS = 18.0
-_MISTRAL_429_COOLDOWN_SECONDS = 5.0
+_RATE_LIMIT_COOLDOWN_SECONDS = 12.0
+_MISTRAL_429_COOLDOWN_SECONDS = 4.0
 _AUTH_COOLDOWN_SECONDS = 300.0
+
+
+def get_provider_diagnostics() -> dict[str, str]:
+    return dict(_last_provider_errors)
 
 _GROQ_FALLBACK_MODELS = [
     "qwen/qwen3.8-27b",
@@ -304,6 +309,7 @@ async def _try_openai_compat(
     max_tokens: int,
     temperature: float,
     extra_headers: Optional[dict[str, str]] = None,
+    ignore_cooldown: bool = False,
 ) -> Optional[tuple[str, str]]:
     messages = [{"role": "system", "content": system_prompt}] + history
     now = time.monotonic()
@@ -315,7 +321,7 @@ async def _try_openai_compat(
         }
         for model_name in models:
             bucket = f"{provider_name}:{key_idx}:{model_name}"
-            if now < _model_cooldowns.get(bucket, 0.0):
+            if not ignore_cooldown and now < _model_cooldowns.get(bucket, 0.0):
                 continue
             try:
                 payload: dict = {
@@ -341,22 +347,27 @@ async def _try_openai_compat(
                         else _RATE_LIMIT_COOLDOWN_SECONDS
                     )
                     _model_cooldowns[bucket] = time.monotonic() + cd
+                    _last_provider_errors[f"{provider_name}:{model_name}"] = f"429: {resp.text[:100]}"
                     print(f"[LLM] {provider_name} 429 on {model_name}; cooling down {cd:.0f}s")
                     continue
-                if resp.status_code in (401, 403, 404):
+                if resp.status_code in (400, 401, 403, 404, 422):
                     _model_cooldowns[bucket] = time.monotonic() + _AUTH_COOLDOWN_SECONDS
+                    _last_provider_errors[f"{provider_name}:{model_name}"] = f"{resp.status_code}: {resp.text[:120]}"
                     print(f"[LLM] {provider_name} {resp.status_code} on {model_name}: {resp.text[:160]}")
                     continue
                 resp.raise_for_status()
                 data = resp.json()
                 raw = str(data["choices"][0]["message"]["content"] or "").strip()
                 if raw and not _looks_like_refusal(raw):
+                    _last_provider_errors.pop(f"{provider_name}:{model_name}", None)
                     return raw, f"{provider_name}:{model_name}"
                 if raw:
+                    _last_provider_errors[f"{provider_name}:{model_name}"] = "refusal"
                     print(f"[LLM] {provider_name} refusal on {model_name}; failing over")
             except Exception as exc:
+                _last_provider_errors[f"{provider_name}:{model_name}"] = f"{type(exc).__name__}: {str(exc)[:100]}"
                 print(f"[LLM] {provider_name} error on {model_name}: {exc}")
-                _model_cooldowns[bucket] = time.monotonic() + 30.0
+                _model_cooldowns[bucket] = time.monotonic() + 15.0
                 continue
     return None
 
@@ -482,10 +493,12 @@ async def generate_raw_text(
                         )
                         if resp.status_code == 429:
                             _model_cooldowns[bucket] = time.monotonic() + _RATE_LIMIT_COOLDOWN_SECONDS
+                            _last_provider_errors[f"gemini:{model_name}"] = f"429: {resp.text[:100]}"
                             print(f"[LLM] gemini 429 on {model_name}; failing over")
                             continue
-                        if resp.status_code in (401, 403, 404):
+                        if resp.status_code in (400, 401, 403, 404):
                             _model_cooldowns[bucket] = time.monotonic() + _AUTH_COOLDOWN_SECONDS
+                            _last_provider_errors[f"gemini:{model_name}"] = f"{resp.status_code}: {resp.text[:120]}"
                             print(f"[LLM] gemini {resp.status_code} on {model_name}; cooling down")
                             continue
                         resp.raise_for_status()
@@ -505,11 +518,14 @@ async def generate_raw_text(
                             str(p.get("text", "")) for p in parts if isinstance(p, dict)
                         ).strip()
                         if raw and not _looks_like_refusal(raw):
+                            _last_provider_errors.pop(f"gemini:{model_name}", None)
                             return raw, f"gemini:{model_name}"
+                        _last_provider_errors[f"gemini:{model_name}"] = "empty/filtered/refusal"
                         print(f"[LLM] gemini empty/filtered/refusal on {model_name}; failing over")
                     except Exception as exc:
+                        _last_provider_errors[f"gemini:{model_name}"] = f"{type(exc).__name__}: {str(exc)[:100]}"
                         print(f"[LLM] gemini error on {model_name}: {exc}")
-                        _model_cooldowns[bucket] = time.monotonic() + 30.0
+                        _model_cooldowns[bucket] = time.monotonic() + 15.0
                         continue
 
         elif provider == "openrouter":
@@ -587,6 +603,41 @@ async def generate_raw_text(
             )
             if hit:
                 return hit
+
+    # Last-chance retry if every model was skipped due to brief local 429 cooldown
+    if order:
+        await asyncio.sleep(1.5)
+        for provider in order:
+            if provider == "groq" and _split_keys(settings.groq_api_key):
+                hit = await _try_openai_compat(
+                    client=client,
+                    provider_name="groq",
+                    url="https://api.groq.com/openai/v1/chat/completions",
+                    keys=_split_keys(settings.groq_api_key),
+                    models=_dedupe_models(groq_model, _GROQ_FALLBACK_MODELS),
+                    system_prompt=system_prompt,
+                    history=history,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    ignore_cooldown=True,
+                )
+                if hit:
+                    return hit
+            elif provider == "mistral" and _split_keys(settings.mistral_api_key):
+                hit = await _try_openai_compat(
+                    client=client,
+                    provider_name="mistral",
+                    url="https://api.mistral.ai/v1/chat/completions",
+                    keys=_split_keys(settings.mistral_api_key),
+                    models=_dedupe_models(settings.mistral_model, _MISTRAL_FALLBACK_MODELS),
+                    system_prompt=system_prompt,
+                    history=history,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    ignore_cooldown=True,
+                )
+                if hit:
+                    return hit
 
     return None, "demo"
 
