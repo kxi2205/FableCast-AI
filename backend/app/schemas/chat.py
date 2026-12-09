@@ -114,9 +114,16 @@ class ChatSessionSummary(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class StoryChapterGuideOut(BaseModel):
+    chapter_number: int
+    title: str
+    plot_beats: list[str] = Field(default_factory=list)
+
+
 class ChatSessionDetail(ChatSessionSummary):
     messages: list[MessageOut] = Field(default_factory=list)
     active_cast: list[ActiveCastMemberOut] = Field(default_factory=list)
+    story_chapters: list[StoryChapterGuideOut] = Field(default_factory=list)
     active_provider: str = "demo"
     last_turn_group_id: Optional[str] = None
     last_turn_variant_index: int = 0

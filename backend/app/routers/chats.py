@@ -30,6 +30,7 @@ from app.schemas.chat import (
     SendMessageRequest,
     SendMessageResponse,
     SessionMemoryOverview,
+    StoryChapterGuideOut,
     StoryPlaythroughCreate,
     SwitchVariantRequest,
 )
@@ -412,10 +413,26 @@ async def get_chat(
     all_msgs = list(session.messages or [])
     active_msgs = _active_messages(all_msgs)
     last_group_id, last_var_idx, last_var_count = _last_turn_variant_meta(all_msgs)
+    chapter_guides: list[StoryChapterGuideOut] = []
+    if session.mode == "story_playthrough" and session.story and session.story.chapters:
+        for ch in sorted(session.story.chapters, key=lambda c: c.chapter_number):
+            beats = [str(b).strip() for b in (ch.extracted_plot_beats or []) if str(b).strip()]
+            if not beats and ch.content_text:
+                # Provide 2-3 clean opening guide beats even if the chapter wasn't scanned yet
+                paras = [p.strip() for p in ch.content_text.split("\n") if len(p.strip()) > 30]
+                beats = [p[:150].rstrip() + ("..." if len(p) > 150 else "") for p in paras[:3]]
+            chapter_guides.append(
+                StoryChapterGuideOut(
+                    chapter_number=ch.chapter_number,
+                    title=ch.title,
+                    plot_beats=beats[:6],
+                )
+            )
     return ChatSessionDetail(
         **summary,
         messages=[MessageOut.model_validate(m) for m in active_msgs],
         active_cast=active_cast_out,
+        story_chapters=chapter_guides,
         active_provider=settings.active_llm_provider,
         last_turn_group_id=last_group_id,
         last_turn_variant_index=last_var_idx,

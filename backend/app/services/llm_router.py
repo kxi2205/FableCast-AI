@@ -140,59 +140,77 @@ def _parse_structured_blocks(raw_text: str, char_name: str, narrative_mode: str)
             )
         ]
 
-    # Try extracting JSON array even if wrapped in ```json ... ```
-    json_candidate = cleaned
-    fence_match = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", cleaned, flags=re.DOTALL)
-    if fence_match:
-        json_candidate = fence_match.group(1)
-    else:
-        bracket_match = re.search(r"\[.*\]", cleaned, flags=re.DOTALL)
-        if bracket_match:
-            json_candidate = bracket_match.group(0)
+    # Try extracting JSON array/object even if wrapped in ```json ... ``` or truncated
+    fence_match = re.search(r"```(?:json)?\s*([\[{].*?)(?:```|$)", cleaned, flags=re.DOTALL)
+    candidate = fence_match.group(1).strip() if fence_match else cleaned
+    attempts = [candidate]
+    start_arr = candidate.find("[")
+    start_obj = candidate.find("{")
+    if start_arr != -1:
+        sub = candidate[start_arr:]
+        attempts.append(sub)
+        if not sub.rstrip().endswith("]"):
+            attempts.append(sub.rstrip().rstrip(",") + "]")
+    elif start_obj != -1:
+        attempts.append(candidate[start_obj:])
 
-    try:
-        parsed = json.loads(json_candidate)
-        if isinstance(parsed, dict):
-            parsed = [parsed]
-        if isinstance(parsed, list):
-            blocks: list[OutputBlock] = []
-            for item in parsed:
-                if not isinstance(item, dict):
+    parsed_items: list[dict] = []
+    for att in attempts:
+        try:
+            parsed = json.loads(att)
+            if isinstance(parsed, dict):
+                parsed_items = [parsed]
+                break
+            if isinstance(parsed, list):
+                parsed_items = [x for x in parsed if isinstance(x, dict)]
+                break
+        except (json.JSONDecodeError, TypeError):
+            continue
+
+    if not parsed_items:
+        for m in re.finditer(r"\{[^{}]*\"content\"\s*:\s*\"(?:\\.|[^\"\\])*\"[^{}]*\}", cleaned, flags=re.DOTALL):
+            try:
+                obj = json.loads(m.group(0))
+                if isinstance(obj, dict):
+                    parsed_items.append(obj)
+            except (json.JSONDecodeError, TypeError):
+                continue
+
+    if parsed_items:
+        blocks: list[OutputBlock] = []
+        for item in parsed_items:
+            btype = str(item.get("type", "speech")).lower().strip()
+            content = str(item.get("content", "")).strip()
+            if not content:
+                continue
+            if btype == "narration":
+                clean_narration = re.sub(
+                    r"^\s*\[?(?:Scene Action|Plot & Scene Action|Narration)\]?\s*:\s*",
+                    "",
+                    content,
+                    flags=re.IGNORECASE,
+                ).strip()
+                if not clean_narration:
                     continue
-                btype = str(item.get("type", "speech")).lower().strip()
-                content = str(item.get("content", "")).strip()
-                if not content:
-                    continue
-                if btype == "narration":
-                    clean_narration = re.sub(
-                        r"^\s*\[?(?:Scene Action|Plot & Scene Action|Narration)\]?\s*:\s*",
-                        "",
-                        content,
-                        flags=re.IGNORECASE,
-                    ).strip()
-                    if not clean_narration:
-                        continue
-                    blocks.append(
-                        OutputBlock(
-                            sender_type="narrator",
-                            message_type="narration",
-                            speaker_name="Scene",
-                            content=clean_narration,
-                        )
+                blocks.append(
+                    OutputBlock(
+                        sender_type="narrator",
+                        message_type="narration",
+                        speaker_name="Scene",
+                        content=clean_narration,
                     )
-                else:
-                    blocks.append(
-                        OutputBlock(
-                            sender_type="character",
-                            message_type="speech",
-                            speaker_name=str(item.get("speaker") or char_name).strip(),
-                            content=content.strip('"'),
-                        )
+                )
+            else:
+                blocks.append(
+                    OutputBlock(
+                        sender_type="character",
+                        message_type="speech",
+                        speaker_name=str(item.get("speaker") or char_name).strip(),
+                        content=content.strip('"'),
                     )
-            if blocks:
-                return blocks
-    except (json.JSONDecodeError, TypeError):
-        pass
+                )
+        if blocks:
+            return blocks
 
     # Fallback heuristic: split *narration* segments and spoken text cleanly
     narration_parts = [m.strip() for m in re.findall(r"\*(.+?)\*", cleaned, flags=re.DOTALL) if m.strip()]

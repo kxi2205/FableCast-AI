@@ -104,6 +104,7 @@ def build_story_system_prompt(
         "- Some roles in this story have been RECAST with guest character bots from across the platform, while unfilled roles use the author's default characters.\n"
         "- Every RECAST character MUST stay 100% faithful to their OWN personality, morals, flaws, backstory, and speaking style.\n"
         "- If a recast character's authentic personality would make them react differently than the original story script expects, ORGANICALLY ADAPT the scene, dialogue, and downstream plot beats so the story evolves logically around who they truly are!\n"
+        "- ACTIVE PLOT PACING (DO NOT SKIP PLOT BEATS): Follow the active chapter's Original Plot Anchor Beats in order! Never skip key story events or stall waiting for the user to do an NPC's job. If an NPC is supposed to draw a name, make an announcement, reveal a secret, or trigger an inciting incident, HAVE THAT NPC ACTUALLY DO IT right away so the user can react to it!\n"
         "- ANTI-REPETITION RULE: NEVER repeat dialogue, threats, or plot beats already spoken earlier in the conversation history. Always react directly to the user's latest message and advance the scene forward with fresh lines.",
     ]
 
@@ -248,6 +249,46 @@ def _match_speaker_to_cast(
     return next((m for m in cast if not m.is_user_role), None)
 
 
+def _extract_json_items(raw_text: str) -> list[dict]:
+    """Resiliently parses JSON arrays, single objects, or truncated JSON arrays of {type, speaker, content}."""
+    cleaned = raw_text.strip()
+    fence = re.search(r"```(?:json)?\s*([\[{].*?)(?:```|$)", cleaned, flags=re.DOTALL)
+    candidate = fence.group(1).strip() if fence else cleaned
+
+    # Try normal load, then auto-close a missing trailing ']' or '}]'
+    attempts = [candidate]
+    start_arr = candidate.find("[")
+    start_obj = candidate.find("{")
+    if start_arr != -1:
+        sub = candidate[start_arr:]
+        attempts.append(sub)
+        if not sub.rstrip().endswith("]"):
+            attempts.append(sub.rstrip().rstrip(",") + "]")
+    elif start_obj != -1:
+        attempts.append(candidate[start_obj:])
+
+    for att in attempts:
+        try:
+            parsed = json.loads(att)
+            if isinstance(parsed, dict):
+                return [parsed]
+            if isinstance(parsed, list):
+                return [x for x in parsed if isinstance(x, dict)]
+        except (json.JSONDecodeError, TypeError):
+            continue
+
+    # Last-resort object-by-object regex extraction so truncated JSON never leaks into UI
+    items: list[dict] = []
+    for m in re.finditer(r"\{[^{}]*\"content\"\s*:\s*\"(?:\\.|[^\"\\])*\"[^{}]*\}", cleaned, flags=re.DOTALL):
+        try:
+            obj = json.loads(m.group(0))
+            if isinstance(obj, dict):
+                items.append(obj)
+        except (json.JSONDecodeError, TypeError):
+            continue
+    return items
+
+
 def _parse_story_blocks(
     raw_text: str, cast: list[ResolvedCastMember], narrative_mode: str
 ) -> list[StoryOutputBlock]:
@@ -266,68 +307,48 @@ def _parse_story_blocks(
             )
         ]
 
-    candidate = cleaned
-    fence = re.search(r"```(?:json)?\s*([\[{].*?[\]}])\s*```", cleaned, flags=re.DOTALL)
-    if fence:
-        candidate = fence.group(1)
-    else:
-        bracket = re.search(r"\[.*\]", cleaned, flags=re.DOTALL)
-        if bracket:
-            candidate = bracket.group(0)
-        else:
-            brace = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
-            if brace:
-                candidate = brace.group(0)
-
-    try:
-        parsed = json.loads(candidate)
-        if isinstance(parsed, dict):
-            parsed = [parsed]
-        if isinstance(parsed, list):
-            blocks: list[StoryOutputBlock] = []
-            for item in parsed:
-                if not isinstance(item, dict):
+    parsed_items = _extract_json_items(cleaned)
+    if parsed_items:
+        blocks: list[StoryOutputBlock] = []
+        for item in parsed_items:
+            btype = str(item.get("type", "speech")).lower().strip()
+            content = str(item.get("content", "")).strip()
+            if not content:
+                continue
+            if btype == "narration":
+                clean_narration = re.sub(
+                    r"^\s*\[?(?:Scene Action|Plot & Scene Action|Narration)\]?\s*:\s*",
+                    "",
+                    content,
+                    flags=re.IGNORECASE,
+                ).strip()
+                if not clean_narration:
                     continue
-                btype = str(item.get("type", "speech")).lower().strip()
-                content = str(item.get("content", "")).strip()
-                if not content:
-                    continue
-                if btype == "narration":
-                    clean_narration = re.sub(
-                        r"^\s*\[?(?:Scene Action|Plot & Scene Action|Narration)\]?\s*:\s*",
-                        "",
-                        content,
-                        flags=re.IGNORECASE,
-                    ).strip()
-                    if not clean_narration:
-                        continue
-                    blocks.append(
-                        StoryOutputBlock(
-                            sender_type="narrator",
-                            message_type="narration",
-                            speaker_name="Scene",
-                            role_id=None,
-                            character_bot_id=None,
-                            content=clean_narration,
-                        )
+                blocks.append(
+                    StoryOutputBlock(
+                        sender_type="narrator",
+                        message_type="narration",
+                        speaker_name="Scene",
+                        role_id=None,
+                        character_bot_id=None,
+                        content=clean_narration,
                     )
-                else:
-                    raw_speaker = str(item.get("speaker") or "").strip()
-                    matched = _match_speaker_to_cast(raw_speaker, cast)
-                    blocks.append(
-                        StoryOutputBlock(
-                            sender_type="character",
-                            message_type="speech",
-                            speaker_name=matched.active_name if matched else (raw_speaker or "Character"),
-                            role_id=matched.role.id if matched else None,
-                            character_bot_id=matched.bot.id if matched and matched.bot else None,
-                            content=content.strip('"'),
-                        )
+                )
+            else:
+                raw_speaker = str(item.get("speaker") or "").strip()
+                matched = _match_speaker_to_cast(raw_speaker, cast)
+                blocks.append(
+                    StoryOutputBlock(
+                        sender_type="character",
+                        message_type="speech",
+                        speaker_name=matched.active_name if matched else (raw_speaker or "Character"),
+                        role_id=matched.role.id if matched else None,
+                        character_bot_id=matched.bot.id if matched and matched.bot else None,
+                        content=content.strip('"'),
                     )
-            if blocks:
-                return blocks
-    except (json.JSONDecodeError, TypeError):
-        pass
+                )
+        if blocks:
+            return blocks
 
     return [
         StoryOutputBlock(

@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  BookOpen,
   Brain,
   CheckCircle2,
   ChevronLeft,
@@ -7,6 +8,7 @@ import {
   Clapperboard,
   Crown,
   ExternalLink,
+  FastForward,
   Feather,
   Globe,
   MessageCircle,
@@ -288,6 +290,47 @@ export function ChatPage() {
     if (!session) return;
     await api.deleteSessionMemory(session.id, chunkId);
     await loadMemory(session.id);
+  };
+
+  const handleChapterChange = async (nextIdx: number) => {
+    if (!session || !session.story_chapters?.length) return;
+    if (nextIdx < 0 || nextIdx >= session.story_chapters.length) return;
+    try {
+      const updated = await api.updateChat(session.id, { current_chapter_index: nextIdx });
+      setSession(updated);
+      showToast(`Switched to Chapter ${session.story_chapters[nextIdx].chapter_number}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not switch chapter.");
+    }
+  };
+
+  const handleAdvanceScene = async () => {
+    if (!session || sending) return;
+    setError("");
+    setSending(true);
+    try {
+      const res = await api.sendMessage(session.id, {
+        content: "*Watches quietly as the scene unfolds and waits for the next event to happen.*",
+        message_type: "narration",
+      });
+      setProviderUsed(res.provider_used);
+      setRetryLimitHit(false);
+      setSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              messages: [...prev.messages, res.user_message, ...res.assistant_messages],
+              last_turn_group_id: res.assistant_messages[0]?.turn_group_id ?? null,
+              last_turn_variant_index: 0,
+              last_turn_variant_count: 1,
+            }
+          : prev
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not advance scene.");
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleRegenerate = async () => {
@@ -708,6 +751,20 @@ export function ChatPage() {
               </span>
             )}
 
+            {isStory && (
+              <button
+                type="button"
+                onClick={handleAdvanceScene}
+                disabled={sending || regenerating || switchingVariant}
+                title="Let the cast & story advance the next plot beat"
+                className="inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50 sm:gap-1.5 sm:px-3"
+              >
+                <FastForward className="h-3 w-3" />
+                <span className="sm:hidden">Continue</span>
+                <span className="hidden sm:inline">Advance Scene</span>
+              </button>
+            )}
+
             {hasUserMessages && (
               <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 {session.last_turn_group_id && variantCount > 1 && (
@@ -838,6 +895,65 @@ export function ChatPage() {
               : session.character?.tagline || "1-on-1 character roleplay"}
           </p>
         </div>
+
+        {/* V2: Story Chapter & Plot Beats Guide */}
+        {isStory && session.story_chapters && session.story_chapters.length > 0 && (() => {
+          const chIdx = Math.min(
+            Math.max(0, session.current_chapter_index || 0),
+            session.story_chapters.length - 1
+          );
+          const ch = session.story_chapters[chIdx];
+          return (
+            <div className="shrink-0 rounded-2xl border border-amber-400/25 bg-[#0e1022] px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  <BookOpen className="h-3 w-3" />
+                  Ch {ch.chapter_number} Plot Guide
+                </span>
+                {session.story_chapters.length > 1 && (
+                  <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/10 bg-white/5 px-1 py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleChapterChange(chIdx - 1)}
+                      disabled={chIdx === 0}
+                      title="Previous Chapter"
+                      className="rounded p-0.5 text-zinc-300 hover:text-white disabled:opacity-30"
+                    >
+                      <ChevronLeft className="h-3 w-3" />
+                    </button>
+                    <span className="px-1 text-[10px] font-bold text-zinc-200">
+                      {chIdx + 1}/{session.story_chapters.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleChapterChange(chIdx + 1)}
+                      disabled={chIdx >= session.story_chapters.length - 1}
+                      title="Next Chapter"
+                      className="rounded p-0.5 text-zinc-300 hover:text-white disabled:opacity-30"
+                    >
+                      <ChevronRight className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
+              </div>
+              <p className="mt-1 truncate text-xs font-bold text-white">{ch.title}</p>
+              {ch.plot_beats.length > 0 ? (
+                <ul className="mt-1.5 max-h-32 space-y-1 overflow-y-auto pr-1 text-[11px] leading-snug text-zinc-300">
+                  {ch.plot_beats.map((beat, bi) => (
+                    <li key={bi} className="flex items-start gap-1.5">
+                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400/80" />
+                      <span>{beat}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-[11px] text-zinc-400">
+                  Follow the cast or tap <strong>Advance Scene</strong> to move the story forward.
+                </p>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Cast in Room */}
         <div className="shrink-0">

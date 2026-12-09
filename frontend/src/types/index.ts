@@ -172,9 +172,16 @@ export interface ChatSessionSummary {
   last_message_preview: string;
 }
 
+export interface StoryChapterGuide {
+  chapter_number: number;
+  title: string;
+  plot_beats: string[];
+}
+
 export interface ChatSessionDetail extends ChatSessionSummary {
   messages: ChatMessage[];
   active_cast: ActiveCastMember[];
+  story_chapters?: StoryChapterGuide[];
   active_provider: string;
   last_turn_group_id?: string | null;
   last_turn_variant_index?: number;

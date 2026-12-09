@@ -347,6 +347,17 @@ export function StoryCastingLobbyPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {story.chapters.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPreviewChapterIdx(0)}
+                title="Read as Novel"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/15 px-2.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25 sm:px-3.5"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Read as Novel</span>
+              </button>
+            )}
             {story.status === "published" && (
               <button
                 type="button"
@@ -405,16 +416,102 @@ export function StoryCastingLobbyPage() {
             </div>
 
             {previewChapterIdx !== null && story.chapters[previewChapterIdx] && (
-              <div className="mt-2.5 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-[#0b0b12] p-3.5 font-editorial text-sm leading-relaxed text-zinc-200 sm:mt-3 sm:max-h-72 sm:rounded-2xl sm:p-5 sm:text-base">
-                <h3 className="mb-2 text-base font-bold text-white sm:text-lg">
-                  {story.chapters[previewChapterIdx].title}
-                </h3>
-                <div
-                  className="tiptap-doc space-y-3"
-                  dangerouslySetInnerHTML={{
-                    __html: story.chapters[previewChapterIdx].content_html,
-                  }}
-                />
+              <div
+                className="fixed inset-0 z-50 flex flex-col bg-[#080a16]/95 backdrop-blur-md"
+                role="dialog"
+                aria-label="Novel Reader"
+              >
+                {/* Top Novel Reader Bar */}
+                <div className="flex items-center justify-between gap-3 border-b border-violet-500/20 bg-[#0d1022] px-4 py-3 sm:px-8">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold uppercase tracking-wider text-amber-300">
+                      {story.title} • Novel Mode
+                    </p>
+                    <p className="truncate text-sm font-extrabold text-white sm:text-base">
+                      Chapter {story.chapters[previewChapterIdx].chapter_number}:{" "}
+                      {story.chapters[previewChapterIdx].title}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewChapterIdx(null)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/35 bg-violet-500/15 px-3 py-1.5 text-xs font-bold text-violet-100 hover:bg-violet-500/25"
+                    >
+                      <Clapperboard className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Recast &amp; Play</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewChapterIdx(null)}
+                      title="Close Reader"
+                      className="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-300 hover:bg-white/10 hover:text-white"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Scrollable Book Page */}
+                <div className="min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8 sm:py-12">
+                  <article className="mx-auto max-w-2xl">
+                    <p className="text-xs font-bold uppercase tracking-widest text-violet-300">
+                      Chapter {story.chapters[previewChapterIdx].chapter_number} of{" "}
+                      {story.chapters.length}
+                    </p>
+                    <h2 className="mt-2 font-editorial text-2xl font-bold text-white sm:text-4xl">
+                      {story.chapters[previewChapterIdx].title}
+                    </h2>
+                    <div className="my-6 h-px bg-violet-500/20" />
+                    {story.chapters[previewChapterIdx].content_html ? (
+                      <div
+                        className="tiptap-doc space-y-5 font-editorial text-[16px] leading-[1.9] text-zinc-200 sm:text-[18px]"
+                        dangerouslySetInnerHTML={{
+                          __html: story.chapters[previewChapterIdx].content_html,
+                        }}
+                      />
+                    ) : (
+                      <div className="space-y-5 whitespace-pre-wrap font-editorial text-[16px] leading-[1.9] text-zinc-200 sm:text-[18px]">
+                        {story.chapters[previewChapterIdx].content_text ||
+                          "This chapter has no text yet."}
+                      </div>
+                    )}
+
+                    {/* Chapter Prev / Next Navigation */}
+                    <div className="mt-12 flex items-center justify-between gap-3 border-t border-violet-500/20 pt-6">
+                      <button
+                        type="button"
+                        disabled={previewChapterIdx === 0}
+                        onClick={() => setPreviewChapterIdx((i) => (i !== null && i > 0 ? i - 1 : i))}
+                        className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-bold text-zinc-200 hover:bg-white/10 disabled:opacity-35"
+                      >
+                        ← Previous Chapter
+                      </button>
+                      {previewChapterIdx < story.chapters.length - 1 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewChapterIdx((i) =>
+                              i !== null && i < story.chapters.length - 1 ? i + 1 : i
+                            )
+                          }
+                          className="cosmic-glow-btn rounded-xl px-4 py-2 text-xs font-bold text-white"
+                        >
+                          Next Chapter →
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewChapterIdx(null)}
+                          className="cosmic-glow-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white"
+                        >
+                          <Clapperboard className="h-3.5 w-3.5" />
+                          Recast &amp; Play This Story
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                </div>
               </div>
             )}
           </div>
