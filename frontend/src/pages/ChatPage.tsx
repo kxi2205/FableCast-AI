@@ -16,7 +16,6 @@ import {
   Heart,
   Lock,
   MessageCircle,
-  Pencil,
   Pin,
   RefreshCw,
   Send,
@@ -104,6 +103,7 @@ export function ChatPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const feedRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [toastMsg, setToastMsg] = useState("");
 
   const [session, setSession] = useState<ChatSessionDetail | null>(null);
@@ -868,32 +868,22 @@ export function ChatPage() {
                     const label = typeof choice === "string" ? choice : choice.label;
                     const fullMsg = typeof choice === "string" ? choice : choice.message;
                     return (
-                      <div
+                      <button
                         key={idx}
-                        className="group flex items-stretch overflow-hidden rounded-xl border border-violet-400/25 bg-[#141833]/90 transition hover:border-fuchsia-400/60 hover:bg-[#1b2046]"
+                        type="button"
+                        disabled={sending || regenerating}
+                        onClick={() => {
+                          setInput(fullMsg);
+                          requestAnimationFrame(() => inputRef.current?.focus());
+                        }}
+                        title={fullMsg}
+                        className="group flex items-start gap-2 rounded-xl border border-violet-400/25 bg-[#141833]/90 px-2.5 py-2 text-left text-[11px] font-medium leading-snug text-zinc-200 transition hover:border-fuchsia-400/60 hover:bg-[#1b2046] hover:text-white active:scale-[0.99] disabled:opacity-50 sm:text-xs"
                       >
-                        <button
-                          type="button"
-                          disabled={sending || regenerating}
-                          onClick={() => void submitMessageText(fullMsg, false, "classic_rp")}
-                          title={fullMsg}
-                          className="flex flex-1 items-start gap-2 px-2.5 py-2 text-left text-[11px] font-medium leading-snug text-zinc-200 hover:text-white active:scale-[0.99] disabled:opacity-50 sm:text-xs"
-                        >
-                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-violet-500/25 text-[10px] font-extrabold text-violet-200 group-hover:bg-fuchsia-500/35">
-                            {idx + 1}
-                          </span>
-                          <span className="line-clamp-2">{label}</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={sending || regenerating}
-                          onClick={() => setInput(fullMsg)}
-                          title="Edit this dialogue & scene in the box before sending"
-                          className="flex shrink-0 items-center justify-center border-l border-violet-400/15 px-2 text-zinc-400 transition hover:bg-white/5 hover:text-violet-200 disabled:opacity-40"
-                        >
-                          <Pencil className="h-3 w-3" />
-                        </button>
-                      </div>
+                        <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-violet-500/25 text-[10px] font-extrabold text-violet-200 group-hover:bg-fuchsia-500/35">
+                          {idx + 1}
+                        </span>
+                        <span className="line-clamp-2">{label}</span>
+                      </button>
                     );
                   })}
                 </div>
@@ -1023,6 +1013,7 @@ export function ChatPage() {
 
           <div className="flex items-end gap-2 sm:gap-2.5">
             <textarea
+              ref={inputRef}
               rows={2}
               value={input}
               onChange={(e) => setInput(e.target.value)}
