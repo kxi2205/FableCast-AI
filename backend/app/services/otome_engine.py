@@ -1,4 +1,5 @@
 """Otome / Visual-Novel engine for Lunafable AI:
+- Character Pronoun Detection (he/him, she/her, they/them fallback)
 - 1-Click Trope Starters
 - Live Affinity / Relationship Meter & Milestones
 - Unlockable Character Lore Secrets
@@ -12,6 +13,85 @@ from dataclasses import dataclass
 from typing import Optional
 
 from app.models.character import CharacterBot
+
+
+@dataclass(frozen=True)
+class Pronouns:
+    subj: str      # he / she / they
+    obj: str       # him / her / them
+    poss: str      # his / her / their
+    refl: str      # himself / herself / themselves
+    be: str        # is / is / are
+    be_contr: str  # 's / 's / 're
+    has: str       # has / has / have
+    do: str        # does / does / do
+
+
+MALE_PRONOUNS = Pronouns("he", "him", "his", "himself", "is", "'s", "has", "does")
+FEMALE_PRONOUNS = Pronouns("she", "her", "her", "herself", "is", "'s", "has", "does")
+NEUTRAL_PRONOUNS = Pronouns("they", "them", "their", "themselves", "are", "'re", "have", "do")
+
+_MALE_TAGS = {"male-lead", "male", "boy", "man", "prince", "king", "duke", "boyfriend", "husband", "gentleman"}
+_FEMALE_TAGS = {"female-lead", "female", "girl", "woman", "princess", "queen", "duchess", "girlfriend", "wife", "villainess"}
+_MALE_WORDS_RE = re.compile(r"\b(he|him|his|himself|man|boy|male|prince|king|duke|lord|gentleman|brother|father|husband|boyfriend)\b", re.IGNORECASE)
+_FEMALE_WORDS_RE = re.compile(r"\b(she|her|hers|herself|woman|girl|female|princess|queen|duchess|lady|sister|mother|wife|girlfriend|maiden)\b", re.IGNORECASE)
+
+
+def detect_character_pronouns(
+    bot: Optional[CharacterBot] = None,
+    extra_text: str = "",
+) -> Pronouns:
+    """Detect he/him, she/her, or neutral they/them from character tags & lore."""
+    male_score = 0
+    female_score = 0
+
+    if bot is not None:
+        tags = {str(t).strip().lower() for t in (bot.tags or [])}
+        if tags & _MALE_TAGS:
+            male_score += 8
+        if tags & _FEMALE_TAGS:
+            female_score += 8
+
+        lore_blob = " ".join(
+            p for p in [
+                bot.tagline or "",
+                bot.short_description or "",
+                bot.appearance or "",
+                bot.personality_traits or "",
+                bot.backstory or "",
+                bot.scenario or "",
+                bot.character_definition or "",
+                bot.greeting or "",
+            ]
+            if p
+        )
+        male_score += len(_MALE_WORDS_RE.findall(lore_blob))
+        female_score += len(_FEMALE_WORDS_RE.findall(lore_blob))
+
+    if extra_text:
+        male_score += len(_MALE_WORDS_RE.findall(extra_text))
+        female_score += len(_FEMALE_WORDS_RE.findall(extra_text))
+
+    if male_score > female_score:
+        return MALE_PRONOUNS
+    if female_score > male_score:
+        return FEMALE_PRONOUNS
+    return NEUTRAL_PRONOUNS
+
+
+def apply_pronouns(template: str, p: Pronouns) -> str:
+    return (
+        template.replace("{subj}", p.subj)
+        .replace("{Subj}", p.subj.capitalize())
+        .replace("{obj}", p.obj)
+        .replace("{poss}", p.poss)
+        .replace("{Poss}", p.poss.capitalize())
+        .replace("{refl}", p.refl)
+        .replace("{be}", p.be)
+        .replace("{be_contr}", p.be_contr)
+        .replace("{has}", p.has)
+        .replace("{do}", p.do)
+    )
 
 
 @dataclass(frozen=True)
@@ -32,20 +112,20 @@ TROPE_STARTERS: list[TropeStarter] = [
         title="Woke Up as the Villainess",
         short_title="Villainess",
         badge="Otome Isekai",
-        tagline="You open your eyes right before the royal banquet — and the male lead is already at your door.",
+        tagline="You open your eyes right before the royal banquet — and the lead is already at your door.",
         scene_narration=(
             "Candles flicker across a gilded bedroom you only recognize from the novel you fell asleep reading. "
             "In ten minutes, the royal engagement banquet begins — the exact scene where the villainess is ruined. "
             "A sharp knock echoes at the door, and {{char}} steps inside before you can answer."
         ),
         opening_line=(
-            '"Still hiding behind velvet curtains, {{user}}? The entire court is waiting downstairs. '
-            'Tell me — are you going to play the villain tonight, or surprise me for once?"'
+            "Still hiding behind velvet curtains, {{user}}? The entire court is waiting downstairs. "
+            "Tell me — are you going to play the villain tonight, or surprise me for once?"
         ),
         starter_choices=(
-            "Meet their gaze calmly and rewrite the script on the spot",
-            "Ask why they came to warn you instead of the heroine",
-            "Smirk and invite them to strike a secret deal before the banquet",
+            "Meet {poss} gaze calmly and rewrite the script on the spot",
+            "Ask why {subj} came to warn you instead of the heroine",
+            "Smirk and invite {obj} to strike a secret deal before the banquet",
         ),
     ),
     TropeStarter(
@@ -60,12 +140,12 @@ TROPE_STARTERS: list[TropeStarter] = [
             "High on the curved rooftop, {{char}} leans back lazily, looking down at you with half-lidded eyes."
         ),
         opening_line=(
-            '"So you\'re the new caretaker they sent up the mountain? '
-            'Hmph. Don\'t expect me to go easy on you, {{user}} — if you can\'t keep up by dawn, you\'re on your own."'
+            "So you're the new caretaker they sent up the mountain? "
+            "Hmph. Don't expect me to go easy on you, {{user}} — if you can't keep up by dawn, you're on your own."
         ),
         starter_choices=(
-            "Call up to them and challenge their attitude with a grin",
-            "Raise your lantern higher and ask what they're guarding up there",
+            "Call up to {obj} and challenge {poss} attitude with a grin",
+            "Raise your lantern higher and ask what {subj}{be_contr} guarding up there",
             "Ignore the teasing and calmly begin tending the shrine",
         ),
     ),
@@ -81,12 +161,12 @@ TROPE_STARTERS: list[TropeStarter] = [
             "who has outmaneuvered you at every turn. {{char}} tosses a dry cloak across the fire toward you."
         ),
         opening_line=(
-            '"Put it on before you catch a fever, {{user}}. '
-            'If anyone is going to defeat you, it\'s going to be me — not a thunderstorm."'
+            "Put it on before you catch a fever, {{user}}. "
+            "If anyone is going to defeat you, it's going to be me — not a thunderstorm."
         ),
         starter_choices=(
-            "Catch the cloak and tease them for secretly caring",
-            "Sit closer to the fire and ask why they really chose this truce",
+            "Catch the cloak and tease {obj} for secretly caring",
+            "Sit closer to the fire and ask why {subj} really chose this truce",
             "Toss a sharp retort back while keeping one hand near your blade",
         ),
     ),
@@ -102,13 +182,13 @@ TROPE_STARTERS: list[TropeStarter] = [
             "checking every corner with quiet precision before turning back to face you."
         ),
         opening_line=(
-            '"You\'re safe inside, {{user}}, and I\'m not leaving this room until morning. '
-            'Next time you slip past my perimeter, at least tell me where you\'re running."'
+            "You're safe inside, {{user}}, and I'm not leaving this room until morning. "
+            "Next time you slip past my perimeter, at least tell me where you're running."
         ),
         starter_choices=(
             "Step closer and ask if this is just duty — or something personal",
-            "Apologize softly and invite them to sit and rest for a moment",
-            "Insist you can handle yourself and test how strict their rules are",
+            "Apologize softly and invite {obj} to sit and rest for a moment",
+            "Insist you can handle yourself and test how strict {poss} rules are",
         ),
     ),
     TropeStarter(
@@ -123,13 +203,13 @@ TROPE_STARTERS: list[TropeStarter] = [
             "resting a warm hand at your waist and leaning close to your ear."
         ),
         opening_line=(
-            '"Don\'t look now, {{user}}, but half the room is watching us. '
-            'Pretend you\'re madly in love with me for ten minutes, and I\'ll owe you any favor you name."'
+            "Don't look now, {{user}}, but half the room is watching us. "
+            "Pretend you're madly in love with me for ten minutes, and I'll owe you any favor you name."
         ),
         starter_choices=(
-            "Play along effortlessly and lean in even closer to make them blush",
+            "Play along effortlessly and lean in even closer to make {obj} blush",
             "Whisper back asking what kind of favor is on the table",
-            "Raise an eyebrow and make them earn your cooperation first",
+            "Raise an eyebrow and make {obj} earn your cooperation first",
         ),
     ),
     TropeStarter(
@@ -137,20 +217,20 @@ TROPE_STARTERS: list[TropeStarter] = [
         title="Rainy Classroom After School",
         short_title="Rainy Classroom",
         badge="Anime Slice",
-        tagline="Thunder rolls outside the empty classroom — and they drop their blazer over your shoulders.",
+        tagline="Thunder rolls outside the empty classroom — and a dry blazer lands over your shoulders.",
         scene_narration=(
             "Late afternoon storm clouds turn the empty classroom windows deep twilight blue. "
             "Rain drums against the glass as you realize you forgot your umbrella. "
-            "Without a word, {{char}} walks past your desk and drapes their dry blazer over your shoulders."
+            "Without a word, {{char}} walks past your desk and drapes {poss} dry blazer over your shoulders."
         ),
         opening_line=(
-            '"Don\'t read too much into it, {{user}}. I just didn\'t feel like listening to you sneeze all week. '
-            '...Come on, we can share my umbrella to the station."'
+            "Don't read too much into it, {{user}}. I just didn't feel like listening to you sneeze all week. "
+            "...Come on, we can share my umbrella to the station."
         ),
         starter_choices=(
-            "Smile and tease them for being secretly soft",
-            "Thank them warmly and walk beside them under the umbrella",
-            "Hold the blazer back and dare them to admit they waited for you",
+            "Smile and tease {obj} for being secretly soft",
+            "Thank {obj} warmly and walk beside {obj} under the umbrella",
+            "Hold the blazer back and dare {obj} to admit {subj} waited for you",
         ),
     ),
 ]
@@ -227,18 +307,18 @@ def build_character_secrets(bot: Optional[CharacterBot], affinity_score: int) ->
         return []
 
     name = bot.name
+    p = detect_character_pronouns(bot)
     raw_pool = " ".join(
-        p.strip()
-        for p in [
+        part.strip()
+        for part in [
             bot.backstory or "",
             bot.personality_traits or "",
             bot.character_definition or "",
             bot.scenario or "",
             bot.tagline or "",
         ]
-        if p and p.strip()
+        if part and part.strip()
     )
-    # Split into clean sentences for lore snippets
     sentences = [
         s.strip()
         for s in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", raw_pool))
@@ -249,7 +329,7 @@ def build_character_secrets(bot: Optional[CharacterBot], affinity_score: int) ->
         if idx < len(sentences):
             snippet = sentences[idx]
             return snippet[:200] + ("..." if len(snippet) > 200 else "")
-        return fallback
+        return apply_pronouns(fallback, p)
 
     milestones = [
         (
@@ -258,7 +338,7 @@ def build_character_secrets(bot: Optional[CharacterBot], affinity_score: int) ->
             "First Crack in the Armor",
             _pick(
                 0,
-                f"Behind {name}'s composed exterior, they quietly notice every small detail you say and remember it long after the scene ends.",
+                f"Behind {name}'s composed exterior, {{subj}} quietly notices every small detail you say and remembers it long after the scene ends.",
             ),
         ),
         (
@@ -267,7 +347,7 @@ def build_character_secrets(bot: Optional[CharacterBot], affinity_score: int) ->
             "Hidden Motive",
             _pick(
                 1,
-                f"{name} rarely lets anyone this close — their guarded habits exist because of a past promise they swore never to break again.",
+                f"{name} rarely lets anyone this close — {{poss}} guarded habits exist because of a past promise {{subj}} swore never to break again.",
             ),
         ),
         (
@@ -276,7 +356,7 @@ def build_character_secrets(bot: Optional[CharacterBot], affinity_score: int) ->
             "Innermost Confession",
             _pick(
                 2,
-                f"More than anything, {name} fears losing the quiet refuge they've started to find whenever you are in the room.",
+                f"More than anything, {name} fears losing the quiet refuge {{subj}} {{has}} started to find whenever you are in the room.",
             ),
         ),
     ]
@@ -302,10 +382,12 @@ def generate_turn_choices(
     assistant_text: str,
     affinity_score: int = 15,
     is_story: bool = False,
+    bot: Optional[CharacterBot] = None,
 ) -> list[str]:
-    """Build 3 crisp, contextual Visual-Novel quick choices in 0ms."""
+    """Build 3 crisp, contextual Visual-Novel quick choices using the character's pronouns."""
+    p = detect_character_pronouns(bot, extra_text=assistant_text)
     text = (assistant_text or "").lower()
-    target = speaker_name.strip() if speaker_name and speaker_name.lower() != "scene" else "them"
+    target = speaker_name.strip() if speaker_name and speaker_name.lower() != "scene" else p.obj
     is_question = "?" in assistant_text
     has_offer = any(w in text for w in ("hand", "come", "follow", "join", "take", "offer", "deal", "promise", "stay"))
     has_tension = any(w in text for w in ("blade", "danger", "warning", "enemy", "secret", "shadow", "trap", "lie", "hide"))
@@ -318,16 +400,16 @@ def generate_turn_choices(
             else f"Play along with {target} and push the scene forward"
         )
         c2 = (
-            f"Ask {target} what they're really hiding"
+            f"Ask {target} what {{subj}}{{be_contr}} really hiding"
             if is_question or has_tension
-            else f"Look around the room for a hidden clue or opening"
+            else "Look around the room for a hidden clue or opening"
         )
         c3 = (
             f"Take {target}'s hand and see where this leads"
             if has_offer or is_close
             else f"Keep your guard up and test {target}'s reaction"
         )
-        return [c1, c2, c3]
+        return [apply_pronouns(c1, p), apply_pronouns(c2, p), apply_pronouns(c3, p)]
 
     # 1-on-1 Otome / Character Chat choices
     if has_offer:
@@ -335,20 +417,24 @@ def generate_turn_choices(
     elif is_close:
         c1 = f"Lean in slightly and tease {target} with a soft smile"
     else:
-        c1 = f"Hold {target}'s gaze and call their bluff playfully"
+        c1 = f"Hold {target}'s gaze and call {{poss}} bluff playfully"
 
     if is_question:
         c2 = f"Answer {target} honestly, then ask a bold question back"
     elif has_tension:
-        c2 = f"Ask {target} what they're really trying to protect"
+        c2 = f"Ask {target} what {{subj}}{{be_contr}} really trying to protect"
     else:
-        c2 = f"Ask {target} what's really on their mind right now"
+        c2 = f"Ask {target} what's really on {{poss}} mind right now"
 
     if has_tension:
-        c3 = f"Stand your ground and refuse to back down"
+        c3 = "Stand your ground and refuse to back down"
     elif is_close:
-        c3 = f"Brush past {target} softly to see if they stop you"
+        c3 = f"Brush past {target} softly to see if {{subj}} stops you"
     else:
         c3 = f"Act unbothered and turn away to test {target}'s reaction"
 
-    return [c1, c2, c3]
+    # Handle plural conjugation for "stop" when neutral they/them is used
+    if p is NEUTRAL_PRONOUNS:
+        c3 = c3.replace("{subj} stops you", "{subj} stop you")
+
+    return [apply_pronouns(c1, p), apply_pronouns(c2, p), apply_pronouns(c3, p)]

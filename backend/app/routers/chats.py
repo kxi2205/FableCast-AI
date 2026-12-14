@@ -48,8 +48,10 @@ from app.services.rag_service import (
 )
 from app.services.otome_engine import (
     TROPE_STARTERS,
+    apply_pronouns,
     build_character_secrets,
     compute_affinity_delta,
+    detect_character_pronouns,
     generate_turn_choices,
     get_affinity_meta,
     get_trope,
@@ -220,10 +222,15 @@ async def create_chat(
     trope = get_trope(payload.trope_id)
     greetings = [bot.greeting] + list(bot.alternate_greetings or [])
     g_index = payload.greeting_index if 0 <= payload.greeting_index < len(greetings) else 0
+    bot_pronouns = detect_character_pronouns(bot)
     if trope:
-        opening_scene = expand_macros(trope.scene_narration, bot.name, user_name)
-        opening_text = expand_macros(trope.opening_line, bot.name, user_name)
-        initial_choices = list(trope.starter_choices)
+        opening_scene = apply_pronouns(
+            expand_macros(trope.scene_narration, bot.name, user_name), bot_pronouns
+        )
+        opening_text = apply_pronouns(
+            expand_macros(trope.opening_line, bot.name, user_name), bot_pronouns
+        )
+        initial_choices = [apply_pronouns(c, bot_pronouns) for c in trope.starter_choices]
         session_title = f"{bot.name} — {trope.short_title}"
     else:
         opening_scene = expand_macros(bot.scenario, bot.name, user_name) if bot.scenario else ""
@@ -233,6 +240,7 @@ async def create_chat(
             assistant_text=opening_text,
             affinity_score=15,
             is_story=False,
+            bot=bot,
         )
         session_title = f"Chat with {bot.name}"
 
@@ -480,6 +488,7 @@ async def get_chat(
             assistant_text=last_non_user.content,
             affinity_score=aff_score,
             is_story=(session.mode == "story_playthrough"),
+            bot=session.character,
         )
     secrets_out = [
         CharacterSecretOut(**s)
@@ -732,6 +741,7 @@ async def send_message(
         assistant_text=combined_assistant_text,
         affinity_score=new_affinity,
         is_story=(session.mode == "story_playthrough"),
+        bot=session.character,
     )
     session.suggested_choices = new_choices
 
