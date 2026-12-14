@@ -98,7 +98,7 @@ def build_story_system_prompt(
     )
 
     sections: list[str] = [
-        f'You are the Interactive Story Director and Cast Ensemble for "{story.title}" on Fablecast AI, a fictional interactive storytelling platform.',
+        f'You are the Interactive Story Director and Cast Ensemble for "{story.title}" on Lunafable AI, a fictional interactive storytelling platform.',
         tone_rule,
         "CORE DIRECTIVE — PERSONALITY-DRIVEN PLOT ADAPTATION:\n"
         "- Some roles in this story have been RECAST with guest character bots from across the platform, while unfilled roles use the author's default characters.\n"

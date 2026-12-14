@@ -689,7 +689,7 @@ export function ChatPage() {
                 <Crown className="h-4 w-4 shrink-0 text-amber-300" />
                 <span>
                   Free plan includes up to <strong>{freeRetryLimit} retries</strong> per response.
-                  Upgrade to <strong>Fablecast Plus</strong> for unlimited retries.
+                  Upgrade to <strong>Lunafable Plus</strong> for unlimited retries.
                 </span>
               </div>
               <div className="flex items-center gap-2">

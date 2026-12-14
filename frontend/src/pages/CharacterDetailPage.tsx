@@ -403,7 +403,7 @@ export function CharacterDetailPage() {
       <ShareModal
         open={shareOpen}
         title={bot.name}
-        subtitle={bot.tagline || `Chat with ${bot.name} on Fablecast AI`}
+        subtitle={bot.tagline || `Chat with ${bot.name} on Lunafable AI`}
         url={window.location.href}
         onClose={() => setShareOpen(false)}
       />

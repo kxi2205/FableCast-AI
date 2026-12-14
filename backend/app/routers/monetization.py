@@ -106,14 +106,14 @@ async def boost_creation(
             detail="Creation not found or you are not the creator.",
         )
 
-    # Option B: Included on Fablecast Plus, or spend 1 Reward Pass (earned via 15s opt-in clip)
+    # Option B: Included on Lunafable Plus, or spend 1 Reward Pass (earned via 15s opt-in clip)
     if (current_user.plan_tier or "free") != "plus":
         if (current_user.reward_credits or 0) < 1:
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
                 detail=(
                     "REWARD_OR_PLUS_REQUIRED: Featuring your creation at the top of Discover "
-                    "for 24 hours requires Fablecast Plus or 1 Reward Pass."
+                    "for 24 hours requires Lunafable Plus or 1 Reward Pass."
                 ),
             )
         current_user.reward_credits -= 1

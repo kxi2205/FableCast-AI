@@ -325,7 +325,7 @@ async def consolidate_session_memory(
     )
 
     system_prompt = (
-        "You are the Storyline Continuity Archivist for Fablecast AI. "
+        "You are the Storyline Continuity Archivist for Lunafable AI. "
         "Summarize the key canon facts, character decisions, relationship shifts, promises, "
         "and plot developments from this scene excerpt in 3-5 crisp bullet points (under 140 words). "
         "Focus strictly on facts that matter for future continuity."

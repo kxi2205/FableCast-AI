@@ -94,7 +94,7 @@ export function StoriesDiscoverPage() {
             <span className="hidden sm:inline">Pick a Story. Recast Any Role.</span>
           </h1>
           <p className="mt-1 hidden max-w-2xl text-sm text-zinc-400 sm:block">
-            Slot any Character Bot from across Fablecast AI into a story&apos;s Male Lead, Female
+            Slot any Character Bot from across Lunafable AI into a story&apos;s Male Lead, Female
             Lead, or Supporting roles—or leave slots open to play with the author&apos;s defaults.
           </p>
         </div>

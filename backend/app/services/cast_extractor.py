@@ -117,7 +117,7 @@ async def scan_chapter_for_cast(
     ]
 
     system_prompt = (
-        "You are an editorial story analyst for Fablecast AI. "
+        "You are an editorial story analyst for Lunafable AI. "
         "Your job is to inspect ONE story chapter and extract:\n"
         "1. Named characters present in this chapter (distinguishing leads, supporting cast, and antagonists).\n"
         "2. 2 to 5 concise plot beats summarizing what happens in this chapter.\n"

@@ -1,8 +1,8 @@
-# Fablecast AI
+# Lunafable AI
 
 **Create AI characters. Write worlds. Recast any story.**
 
-Fablecast AI is a free-to-build, startup-ready interactive AI character & recastable storytelling platform combining Character.ai-style bots, doc-style story writing with hybrid character/role extraction, dynamic role recasting, Hybrid Vector + Lexical RAG memory, `.txt`/`.pdf`/`.epub` book importing, and publishable playthroughs.
+Lunafable AI is a free-to-build, startup-ready interactive AI character & recastable storytelling platform combining Character.ai-style bots, doc-style story writing with hybrid character/role extraction, dynamic role recasting, Hybrid Vector + Lexical RAG memory, `.txt`/`.pdf`/`.epub` book importing, and publishable playthroughs.
 
 ---
 

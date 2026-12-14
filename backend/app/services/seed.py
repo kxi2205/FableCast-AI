@@ -602,18 +602,21 @@ STARTER_STORIES = [
 
 
 async def seed_starter_data(db: AsyncSession) -> None:
-    res = await db.execute(select(User).where(User.username == "fablecast"))
+    res = await db.execute(select(User).where(User.username.in_(["lunafable", "fablecast"])))
     system_user = res.scalar_one_or_none()
     if system_user is None:
         system_user = User(
-            username="fablecast",
-            email="studio@fablecast.ai",
+            username="lunafable",
+            email="studio@lunafable.ai",
             password_hash=hash_password("FablecastSystem!2026"),
-            display_name="Fablecast Studio",
+            display_name="Lunafable Studio",
             avatar_url="/logo.jpg",
             bio="Official showcase character bots and recastable starter stories.",
         )
         db.add(system_user)
+        await db.flush()
+    elif system_user.display_name == "Fablecast Studio":
+        system_user.display_name = "Lunafable Studio"
         await db.flush()
 
     # 1. Additive idempotent seeding for all starter bots (+ upgrade Dicebear avatars to custom art)

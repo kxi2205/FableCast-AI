@@ -102,7 +102,7 @@ export function RewardUnlockModal({
               </div>
             </button>
 
-            {/* Option 2: Upgrade to Fablecast Plus */}
+            {/* Option 2: Upgrade to Lunafable Plus */}
             <Link
               to="/plus"
               onClick={onClose}
@@ -110,7 +110,7 @@ export function RewardUnlockModal({
             >
               <Crown className="h-8 w-8 shrink-0 text-amber-200" />
               <div>
-                <p className="text-sm font-extrabold">Upgrade to Fablecast Plus</p>
+                <p className="text-sm font-extrabold">Upgrade to Lunafable Plus</p>
                 <p className="text-[11px] text-violet-100/85">
                   Unlimited full-cast recasting, flagship AI models &amp; 100% Ad-Free.
                 </p>
@@ -138,7 +138,7 @@ export function RewardUnlockModal({
         ) : (
           <div className="mt-5 rounded-2xl border border-violet-400/30 bg-[#0b0d1a] p-5 text-center">
             <p className="text-[10px] font-bold uppercase tracking-widest text-violet-300">
-              Sponsor Preview • Keeps Fablecast AI Free
+              Sponsor Preview • Keeps Lunafable AI Free
             </p>
             <p className="mt-3 text-3xl font-extrabold text-white">{secondsLeft}s</p>
             <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10">

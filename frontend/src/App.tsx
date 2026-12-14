@@ -54,7 +54,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-sm text-zinc-400">
-        Loading Fablecast AI...
+        Loading Lunafable AI...
       </div>
     );
   }
@@ -89,7 +89,7 @@ function AppRoutes() {
         <Suspense
           fallback={
             <div className="flex min-h-[50vh] items-center justify-center text-sm text-zinc-400">
-              Loading Fablecast AI...
+              Loading Lunafable AI...
             </div>
           }
         >

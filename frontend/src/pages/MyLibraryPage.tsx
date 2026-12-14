@@ -132,7 +132,7 @@ export function MyLibraryPage() {
         setRewardReason(
           `Featuring "${name}" pins it to the top of ${
             target_type === "story" ? "Stories" : "Discover"
-          } for 24 hours. Use Fablecast Plus or watch a quick 15s clip to earn 1 Reward Pass:`
+          } for 24 hours. Use Lunafable Plus or watch a quick 15s clip to earn 1 Reward Pass:`
         );
         setRewardOpen(true);
       } else {

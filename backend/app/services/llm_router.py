@@ -566,7 +566,7 @@ async def generate_raw_text(
                 temperature=temperature,
                 extra_headers={
                     "HTTP-Referer": "https://fable-cast-ai.vercel.app",
-                    "X-Title": "Fablecast AI",
+                    "X-Title": "Lunafable AI",
                 },
             )
             if hit:

@@ -44,7 +44,7 @@ export function PricingPage() {
       await refreshUser();
       setNote(
         res.plan_tier === "plus"
-          ? "Switched to Fablecast Plus (Demo Mode) — public ads are now hidden & full-cast recasting is unlocked!"
+          ? "Switched to Lunafable Plus (Demo Mode) — public ads are now hidden & full-cast recasting is unlocked!"
           : "Switched back to Free tier."
       );
     } finally {
@@ -62,7 +62,7 @@ export function PricingPage() {
           Chatting Is Always Free
         </span>
         <h1 className="mt-2 text-xl font-extrabold text-white sm:mt-3 sm:text-4xl">
-          <span className="sm:hidden">Fablecast Plus</span>
+          <span className="sm:hidden">Lunafable Plus</span>
           <span className="hidden sm:inline">Upgrade Your Storytelling Superpowers</span>
         </h1>
         <p className="mx-auto mt-1 max-w-2xl text-xs text-zinc-400 sm:mt-2 sm:text-sm">
@@ -71,8 +71,8 @@ export function PricingPage() {
             Reward Passes.
           </span>
           <span className="hidden sm:inline">
-            We never paywall chatting with bots. Support Fablecast AI with{" "}
-            <strong className="text-violet-200">Fablecast Plus</strong> for flagship models,
+            We never paywall chatting with bots. Support Lunafable AI with{" "}
+            <strong className="text-violet-200">Lunafable Plus</strong> for flagship models,
             full-cast recasting, and an ad-free reading experience — or unlock perks free with
             Reward Passes.
           </span>
@@ -86,7 +86,7 @@ export function PricingPage() {
             <span className="rounded-full bg-violet-500/20 px-2.5 py-0.5 font-bold uppercase text-violet-200 sm:px-3 sm:py-1">
               <span className="sm:hidden">{isPlus ? "Plus" : "Free"}</span>
               <span className="hidden sm:inline">
-                Current Plan: {isPlus ? "Fablecast Plus" : "Free"}
+                Current Plan: {isPlus ? "Lunafable Plus" : "Free"}
               </span>
             </span>
             <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 font-bold text-amber-200 sm:px-3 sm:py-1">
@@ -124,7 +124,7 @@ export function PricingPage() {
           }`}
         >
           <Crown className="h-3.5 w-3.5 text-amber-300" />
-          Fablecast Plus
+          Lunafable Plus
         </button>
         <button
           type="button"
@@ -171,7 +171,7 @@ export function PricingPage() {
           </Link>
         </div>
 
-        {/* Fablecast Plus */}
+        {/* Lunafable Plus */}
         <div
           className={`${
             mobilePlanTab === "plus" ? "flex" : "hidden md:flex"
@@ -181,7 +181,7 @@ export function PricingPage() {
             <div className="flex items-center justify-between gap-2">
               <h2 className="inline-flex items-center gap-1.5 text-base font-extrabold text-white sm:gap-2 sm:text-xl">
                 <Crown className="h-4 w-4 text-amber-300 sm:h-5 sm:w-5" />
-                Fablecast Plus
+                Lunafable Plus
               </h2>
               <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[9px] font-bold uppercase text-amber-200 sm:px-2.5 sm:text-[10px]">
                 100% Ad-Free
@@ -214,7 +214,7 @@ export function PricingPage() {
                 rel="noopener noreferrer"
                 className="cosmic-glow-btn block w-full rounded-xl py-2.5 text-center text-xs font-bold text-white sm:py-3 sm:text-sm"
               >
-                {isPlus ? "Manage Subscription" : "Upgrade to Fablecast Plus →"}
+                {isPlus ? "Manage Subscription" : "Upgrade to Lunafable Plus →"}
               </a>
             ) : user && cfg?.allow_demo_billing ? (
               <button
@@ -227,7 +227,7 @@ export function PricingPage() {
                   ? "Updating..."
                   : isPlus
                     ? "Switch Back to Free (Preview Mode)"
-                    : "Preview Fablecast Plus Now (Demo Toggle)"}
+                    : "Preview Lunafable Plus Now (Demo Toggle)"}
               </button>
             ) : (
               <Link

@@ -19,7 +19,7 @@ interface AdSlotProps {
 /**
  * Non-intrusive Google AdSense reader slot.
  * - ONLY mounted on public reading pages (Stories / Playthroughs), NEVER inside private chats.
- * - Automatically hidden for Fablecast Plus subscribers (100% Ad-Free).
+ * - Automatically hidden for Lunafable Plus subscribers (100% Ad-Free).
  */
 export function AdSlot({ slotId = "auto", label = "Reader Sponsor", className = "" }: AdSlotProps) {
   const { user } = useAuth();
@@ -51,7 +51,7 @@ export function AdSlot({ slotId = "auto", label = "Reader Sponsor", className = 
     }
   }, [clientId, user?.plan_tier]);
 
-  // 100% Ad-Free for Fablecast Plus subscribers
+  // 100% Ad-Free for Lunafable Plus subscribers
   if (user?.plan_tier === "plus") {
     return null;
   }
@@ -83,7 +83,7 @@ export function AdSlot({ slotId = "auto", label = "Reader Sponsor", className = 
     >
       <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">{label}</p>
       <p className="mt-1 text-xs text-zinc-400">
-        Chatting on Fablecast AI is always 100% free. Support the platform for flagship models &amp;
+        Chatting on Lunafable AI is always 100% free. Support the platform for flagship models &amp;
         full-cast recasting.
       </p>
       <Link
@@ -91,7 +91,7 @@ export function AdSlot({ slotId = "auto", label = "Reader Sponsor", className = 
         className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 hover:underline"
       >
         <Crown className="h-3 w-3" />
-        Explore Fablecast Plus
+        Explore Lunafable Plus
       </Link>
     </div>
   );

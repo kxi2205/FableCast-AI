@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
@@ -44,6 +44,16 @@ app.include_router(chats.router)
 app.include_router(community.router)
 app.include_router(monetization.router)
 app.include_router(uploads.router)
+
+
+@app.api_route("/api/ping", methods=["GET", "HEAD"])
+async def ping():
+    return Response(status_code=204)
+
+
+@app.head("/api/health")
+async def health_head():
+    return Response(status_code=200)
 
 
 @app.get("/api/health")

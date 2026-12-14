@@ -303,7 +303,7 @@ export function CharacterStudioPage() {
                       src={
                         form.avatar_url ||
                         `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(
-                          form.name || "Fablecast"
+                          form.name || "Lunafable"
                         )}&backgroundColor=1e1b4b`
                       }
                       alt="Preview"

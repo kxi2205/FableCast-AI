@@ -488,7 +488,7 @@ export function StoryStudioPage() {
           </h1>
           <p className="mt-1 hidden text-sm text-zinc-400 sm:block">
             Write chapters in a rich doc editor, track cast roles live in a side panel, and let
-            readers recast any character bot on Fablecast AI into your world.
+            readers recast any character bot on Lunafable AI into your world.
           </p>
         </div>
 

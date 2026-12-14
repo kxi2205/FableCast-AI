@@ -132,7 +132,7 @@ export function Navbar() {
           <div className="hidden shrink-0 items-center gap-2.5 md:flex">
             <Link
               to="/plus"
-              title={user?.plan_tier === "plus" ? "Fablecast Plus" : "Upgrade to Plus"}
+              title={user?.plan_tier === "plus" ? "Lunafable Plus" : "Upgrade to Plus"}
               className={`inline-flex items-center justify-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
                 user?.plan_tier === "plus"
                   ? "border-amber-400/50 bg-amber-400/15 text-amber-200"
@@ -298,7 +298,7 @@ export function Navbar() {
                 className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 py-2.5 text-xs font-bold text-amber-200"
               >
                 <Crown className="h-4 w-4" />
-                {user?.plan_tier === "plus" ? "Manage Fablecast Plus" : "Upgrade to Fablecast Plus"}
+                {user?.plan_tier === "plus" ? "Manage Lunafable Plus" : "Upgrade to Lunafable Plus"}
               </Link>
 
               {user ? (

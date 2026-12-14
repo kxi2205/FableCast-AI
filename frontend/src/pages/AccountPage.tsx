@@ -619,7 +619,7 @@ export function AccountPage() {
             <div className="cosmic-card flex items-center justify-between gap-3 rounded-2xl p-4 sm:rounded-3xl sm:p-5">
               <div>
                 <p className="text-xs font-bold text-white">
-                  {user.plan_tier === "plus" ? "Fablecast Plus Active" : "Fablecast Free Plan"}
+                  {user.plan_tier === "plus" ? "Lunafable Plus Active" : "Lunafable Free Plan"}
                 </p>
                 <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-zinc-400">
                   <Flame className="h-3 w-3 text-amber-300" />

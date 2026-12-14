@@ -35,7 +35,7 @@ async def test_health_and_starter_discover(client: AsyncClient):
     res = await client.get("/api/health")
     assert res.status_code == 200
     body = res.json()
-    assert body["app_name"] == "Fablecast AI"
+    assert body["app_name"] == "Lunafable AI"
     assert body["active_llm_provider"] == "demo"
 
     disc = await client.get("/api/characters/discover")

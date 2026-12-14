@@ -7,7 +7,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
-    app_name: str = "Fablecast AI"
+    app_name: str = "Lunafable AI"
     app_tagline: str = "Create AI characters. Write worlds. Recast any story."
     database_url: str = f"sqlite+aiosqlite:///{(BACKEND_ROOT / 'data' / 'fablecast.db').as_posix()}"
     jwt_secret: str = "fablecast-dev-secret-change-in-production-9f8e7d6c5b4a"

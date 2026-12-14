@@ -285,7 +285,7 @@ async def create_story_playthrough(
         else:
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
-                detail="REWARD_OR_PLUS_REQUIRED:Free users can recast up to 2 roles. Watch a quick 15s unlock clip for a free Reward Pass or upgrade to Fablecast Plus to recast 3+ roles at once.",
+                detail="REWARD_OR_PLUS_REQUIRED:Free users can recast up to 2 roles. Watch a quick 15s unlock clip for a free Reward Pass or upgrade to Lunafable Plus to recast 3+ roles at once.",
             )
 
     bots_by_id = await _load_bots_for_cast(db, cleaned_assignments)
@@ -707,7 +707,7 @@ async def regenerate_last_turn(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
                 detail=(
                     f"Free plan includes up to {FREE_RETRY_LIMIT} retries per response. "
-                    "Upgrade to Fablecast Plus for unlimited retries."
+                    "Upgrade to Lunafable Plus for unlimited retries."
                 ),
             )
 

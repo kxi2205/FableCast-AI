@@ -72,7 +72,7 @@ async def detect_published_book_url(title: str) -> str:
             res = await client.get(
                 "https://openlibrary.org/search.json",
                 params={"title": title.strip(), "limit": 5},
-                headers={"User-Agent": "FablecastAI/1.0"},
+                headers={"User-Agent": "LunafableAI/1.0"},
             )
             if res.status_code != 200:
                 return ""

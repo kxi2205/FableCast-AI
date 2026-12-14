@@ -1,5 +1,5 @@
 export const BRAND = {
-  name: "Fablecast AI",
-  shortName: "Fablecast",
+  name: "Lunafable AI",
+  shortName: "Lunafable",
   tagline: "Create AI characters. Write worlds. Recast any story.",
 } as const;

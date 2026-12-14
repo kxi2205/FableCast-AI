@@ -1004,7 +1004,7 @@ export function StoryCastingLobbyPage() {
       <ShareModal
         open={shareOpen}
         title={story.title}
-        subtitle={`Recast any character bot into "${story.title}" on Fablecast AI`}
+        subtitle={`Recast any character bot into "${story.title}" on Lunafable AI`}
         url={window.location.href}
         onClose={() => setShareOpen(false)}
       />

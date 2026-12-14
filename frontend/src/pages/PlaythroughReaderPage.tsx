@@ -294,8 +294,8 @@ export function PlaythroughReaderPage() {
         subtitle={
           item.published_summary ||
           (isStory
-            ? `Check out this recast playthrough of ${item.story?.title} on Fablecast AI`
-            : `Read this chat with ${item.character?.name} on Fablecast AI`)
+            ? `Check out this recast playthrough of ${item.story?.title} on Lunafable AI`
+            : `Read this chat with ${item.character?.name} on Lunafable AI`)
         }
         url={window.location.href}
         onClose={() => setShareOpen(false)}
