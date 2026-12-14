@@ -178,6 +178,22 @@ export interface StoryChapterGuide {
   plot_beats: string[];
 }
 
+export interface CharacterSecret {
+  level: number;
+  required_affinity: number;
+  title: string;
+  unlocked: boolean;
+  content: string;
+}
+
+export interface TropeStarter {
+  id: string;
+  title: string;
+  short_title: string;
+  badge: string;
+  tagline: string;
+}
+
 export interface ChatSessionDetail extends ChatSessionSummary {
   messages: ChatMessage[];
   active_cast: ActiveCastMember[];
@@ -187,12 +203,25 @@ export interface ChatSessionDetail extends ChatSessionSummary {
   last_turn_variant_index?: number;
   last_turn_variant_count?: number;
   free_retry_limit?: number;
+  affinity_score?: number;
+  affinity_stage?: string;
+  affinity_next_milestone?: number;
+  suggested_choices?: string[];
+  character_secrets?: CharacterSecret[];
+  trope_id?: string;
 }
 
 export interface SendMessageResponse {
   user_message: ChatMessage;
   assistant_messages: ChatMessage[];
   provider_used: string;
+  affinity_score?: number;
+  affinity_delta?: number;
+  affinity_stage?: string;
+  affinity_next_milestone?: number;
+  suggested_choices?: string[];
+  character_secrets?: CharacterSecret[];
+  newly_unlocked_secret?: string | null;
 }
 
 export interface StoryChapter {

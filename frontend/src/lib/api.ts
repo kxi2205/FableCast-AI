@@ -23,6 +23,7 @@ import type {
   StoryDetail,
   StoryRole,
   ToggleReactionResponse,
+  TropeStarter,
   User,
   UserPersona,
 } from "../types";
@@ -187,6 +188,7 @@ export const api = {
   exportCCv2: (id: string) => request<Record<string, unknown>>(`/api/characters/${id}/export-ccv2`),
 
   // Chats & Story Playthroughs
+  listTropeStarters: () => request<TropeStarter[]>("/api/chats/tropes"),
   listChats: (params?: { character_id?: string; story_id?: string }) => {
     const qs = new URLSearchParams();
     if (params?.character_id) qs.set("character_id", params.character_id);
@@ -199,6 +201,7 @@ export const api = {
     narrative_mode?: NarrativeMode;
     user_persona_id?: string | null;
     greeting_index?: number;
+    trope_id?: string | null;
   }) => request<ChatSessionDetail>("/api/chats", { method: "POST", body: JSON.stringify(body) }),
   createStoryPlaythrough: (body: {
     story_id: string;

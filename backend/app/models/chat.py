@@ -44,6 +44,9 @@ class ChatSession(Base):
     title: Mapped[str] = mapped_column(String(160), default="New Chat")
     greeting_index: Mapped[int] = mapped_column(Integer, default=0)
     current_chapter_index: Mapped[int] = mapped_column(Integer, default=0)
+    affinity_score: Mapped[int] = mapped_column(Integer, default=15)
+    suggested_choices: Mapped[list] = mapped_column(JSON, default=list)
+    trope_id: Mapped[str] = mapped_column(String(60), default="")
     cast_assignments: Mapped[dict] = mapped_column(JSON, default=dict)
     rolling_summary: Mapped[str] = mapped_column(Text, default="")
 

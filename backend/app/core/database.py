@@ -95,6 +95,9 @@ async def init_db() -> None:
                 ("chat_sessions", "story_id", "VARCHAR(36)"),
                 ("chat_sessions", "user_role_id", "VARCHAR(36)"),
                 ("chat_sessions", "current_chapter_index", "INTEGER DEFAULT 0"),
+                ("chat_sessions", "affinity_score", "INTEGER DEFAULT 15"),
+                ("chat_sessions", "suggested_choices", "JSON DEFAULT '[]'"),
+                ("chat_sessions", "trope_id", "VARCHAR(60) DEFAULT ''"),
                 ("chat_sessions", "published_summary", "TEXT DEFAULT ''"),
                 ("chat_sessions", "published_at", "DATETIME"),
                 ("chat_sessions", "view_count", "INTEGER DEFAULT 0"),
@@ -109,3 +112,11 @@ async def init_db() -> None:
                     await conn.execute(
                         text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
                     )
+        else:
+            # Safe additive migrations for hosted PostgreSQL (Neon / Supabase / Render)
+            for stmt in [
+                "ALTER TABLE chat_sessions ADD COLUMN IF NOT EXISTS affinity_score INTEGER DEFAULT 15",
+                "ALTER TABLE chat_sessions ADD COLUMN IF NOT EXISTS suggested_choices JSONB DEFAULT '[]'::jsonb",
+                "ALTER TABLE chat_sessions ADD COLUMN IF NOT EXISTS trope_id VARCHAR(60) DEFAULT ''",
+            ]:
+                await conn.execute(text(stmt))

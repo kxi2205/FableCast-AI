@@ -3,20 +3,25 @@ import {
   BookOpen,
   Brain,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clapperboard,
   Crown,
   ExternalLink,
   FastForward,
   Feather,
   Globe,
+  Heart,
+  Lock,
   MessageCircle,
   Pin,
   RefreshCw,
   Send,
   SlidersHorizontal,
   Trash2,
+  Unlock,
   Users,
   X,
 } from "lucide-react";
@@ -124,6 +129,8 @@ export function ChatPage() {
   // Publish Playthrough Modal & Mobile Scene Drawer
   const [publishOpen, setPublishOpen] = useState(false);
   const [scenePanelOpen, setScenePanelOpen] = useState(false);
+  const [choicesExpanded, setChoicesExpanded] = useState(true);
+  const [affinityFlash, setAffinityFlash] = useState<{ delta: number; key: number } | null>(null);
   const [pubTitle, setPubTitle] = useState("");
   const [pubSummary, setPubSummary] = useState("");
   const [publishing, setPublishing] = useState(false);
@@ -188,11 +195,10 @@ export function ChatPage() {
     }
   };
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session || !input.trim() || sending) return;
+  const submitMessageText = async (rawText: string, clearInput = false) => {
+    if (!session || !rawText.trim() || sending) return;
 
-    const text = input.trim();
+    const text = rawText.trim();
     const resolvedMsgType =
       session.narrative_mode === "classic_rp" ? "classic_rp" : userInputType;
     const activePersona = personas.find((p) => p.id === session.user_persona_id);
@@ -212,7 +218,7 @@ export function ChatPage() {
     };
 
     // Instant optimistic display before reply arrives
-    setInput("");
+    if (clearInput) setInput("");
     setError("");
     setSending(true);
     setSession((prev) =>
@@ -238,9 +244,24 @@ export function ChatPage() {
               last_turn_group_id: res.assistant_messages[0]?.turn_group_id ?? null,
               last_turn_variant_index: 0,
               last_turn_variant_count: 1,
+              affinity_score: res.affinity_score ?? prev.affinity_score,
+              affinity_stage: res.affinity_stage ?? prev.affinity_stage,
+              affinity_next_milestone: res.affinity_next_milestone ?? prev.affinity_next_milestone,
+              suggested_choices: res.suggested_choices ?? prev.suggested_choices,
+              character_secrets: res.character_secrets ?? prev.character_secrets,
             }
           : prev
       );
+      if (res.affinity_delta && res.affinity_delta !== 0) {
+        const key = Date.now();
+        setAffinityFlash({ delta: res.affinity_delta, key });
+        window.setTimeout(() => {
+          setAffinityFlash((curr) => (curr && curr.key === key ? null : curr));
+        }, 2600);
+      }
+      if (res.newly_unlocked_secret) {
+        showToast(`Secret Unlocked: ${res.newly_unlocked_secret}`);
+      }
       if (memoryOpen || (session.messages.length > 0 && session.messages.length % 8 === 0)) {
         void loadMemory(session.id);
       }
@@ -248,11 +269,16 @@ export function ChatPage() {
       setSession((prev) =>
         prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== tempId) } : prev
       );
-      setInput(text);
+      if (clearInput) setInput(text);
       setError(err instanceof Error ? err.message : "Failed to send message.");
     } finally {
       setSending(false);
     }
+  };
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitMessageText(input, true);
   };
 
   const handlePinMemory = async (e: React.FormEvent) => {
@@ -536,10 +562,91 @@ export function ChatPage() {
     };
   };
 
+  const affinityScore = session.affinity_score ?? 15;
+  const affinityStage = session.affinity_stage || "Stranger";
+  const affinityPct = Math.max(0, Math.min(100, affinityScore));
+  const suggestedChoices = session.suggested_choices ?? [];
+  const characterSecrets = session.character_secrets ?? [];
+  const unlockedSecretCount = characterSecrets.filter((s) => s.unlocked).length;
+
+  const renderRelationshipCard = () => (
+    <div className="shrink-0 rounded-2xl border border-rose-400/25 bg-gradient-to-br from-[#16122c] to-[#0e1022] px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-rose-300">
+          <Heart className="h-3 w-3 fill-rose-400/30 text-rose-300" />
+          Bond • {affinityStage}
+        </span>
+        <div className="flex items-center gap-1.5">
+          {affinityFlash && (
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                affinityFlash.delta > 0
+                  ? "bg-emerald-500/20 text-emerald-300"
+                  : "bg-rose-500/20 text-rose-300"
+              }`}
+            >
+              {affinityFlash.delta > 0 ? `+${affinityFlash.delta}` : affinityFlash.delta}
+            </span>
+          )}
+          <span className="text-[11px] font-extrabold tabular-nums text-white">
+            {affinityScore}/100
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-rose-500 via-fuchsia-500 to-violet-400 transition-all duration-500"
+          style={{ width: `${affinityPct}%` }}
+        />
+      </div>
+
+      {characterSecrets.length > 0 && (
+        <div className="mt-2.5 space-y-1.5">
+          <div className="flex items-center justify-between text-[10px] font-semibold text-zinc-400">
+            <span>Unlockable Secrets</span>
+            <span className="text-rose-200">
+              {unlockedSecretCount}/{characterSecrets.length}
+            </span>
+          </div>
+          {characterSecrets.map((sec) => (
+            <div
+              key={sec.level}
+              className={`rounded-xl border px-2.5 py-1.5 text-[11px] leading-snug ${
+                sec.unlocked
+                  ? "border-rose-400/30 bg-rose-500/10 text-zinc-200"
+                  : "border-white/10 bg-black/25 text-zinc-500"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="inline-flex items-center gap-1 font-bold text-zinc-200">
+                  {sec.unlocked ? (
+                    <Unlock className="h-3 w-3 text-rose-300" />
+                  ) : (
+                    <Lock className="h-3 w-3 text-zinc-500" />
+                  )}
+                  <span className={sec.unlocked ? "text-rose-100" : "text-zinc-400"}>
+                    {sec.title}
+                  </span>
+                </span>
+                {!sec.unlocked && (
+                  <span className="shrink-0 text-[9px] font-bold uppercase text-zinc-500">
+                    Lv.{sec.required_affinity}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-[10px] leading-relaxed">{sec.content}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="mx-auto grid h-full w-full max-w-[1600px] grid-cols-1 gap-3 overflow-hidden px-1.5 py-1.5 sm:px-5 sm:py-2.5 lg:grid-cols-12 lg:gap-4">
+    <div className="mx-auto grid h-full w-full max-w-[1600px] grid-cols-1 gap-0 overflow-hidden px-0 py-0 sm:gap-3 sm:px-5 sm:py-2.5 lg:grid-cols-12 lg:gap-4">
       {/* Main Chat / Roleplay Column */}
-      <div className="cosmic-card flex min-h-0 flex-col overflow-hidden rounded-2xl sm:rounded-3xl lg:col-span-8 xl:col-span-9">
+      <div className="cosmic-card flex min-h-0 flex-col overflow-hidden rounded-none border-x-0 border-b-0 sm:rounded-3xl sm:border lg:col-span-8 xl:col-span-9">
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-violet-500/15 bg-[#12152a]/90 px-2.5 py-2 sm:px-5 sm:py-3">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -573,8 +680,18 @@ export function ChatPage() {
             </div>
           </div>
 
-          {/* Quick Actions (Mobile Scene/Cast + Memory + Publish) */}
+          {/* Quick Actions (Mobile Affinity + Scene/Cast + Memory + Publish) */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setScenePanelOpen(true)}
+              title={`Bond: ${affinityStage} (${affinityScore}/100) — tap for secrets & scene`}
+              className="inline-flex items-center gap-1 rounded-xl border border-rose-400/30 bg-rose-500/15 px-2 py-1.5 text-[11px] font-bold text-rose-200 hover:border-rose-400/60 lg:hidden"
+            >
+              <Heart className="h-3.5 w-3.5 fill-rose-400/35 text-rose-300" />
+              <span className="tabular-nums">{affinityScore}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setScenePanelOpen(true)}
@@ -675,7 +792,7 @@ export function ChatPage() {
         {/* Composer */}
         <form
           onSubmit={handleSend}
-          className="border-t border-violet-500/15 bg-[#111428]/95 p-2 sm:p-4"
+          className="border-t border-violet-500/15 bg-[#111428]/95 px-2.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4"
         >
           {error && (
             <div className="mb-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-200 sm:mb-2.5 sm:py-2">
@@ -708,6 +825,55 @@ export function ChatPage() {
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* Visual-Novel Quick Choice Buttons (1-tap Otome choices — optional, user can still type freely) */}
+          {suggestedChoices.length > 0 && !sending && (
+            <div className="mb-2">
+              <div className="mb-1 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setChoicesExpanded((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-violet-300/90 hover:text-violet-200"
+                >
+                  <span>Quick Choices</span>
+                  {choicesExpanded ? (
+                    <ChevronDown className="h-3 w-3" />
+                  ) : (
+                    <ChevronUp className="h-3 w-3" />
+                  )}
+                </button>
+                {affinityFlash && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      affinityFlash.delta > 0
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "bg-rose-500/20 text-rose-300"
+                    }`}
+                  >
+                    Bond {affinityFlash.delta > 0 ? `+${affinityFlash.delta}` : affinityFlash.delta}
+                  </span>
+                )}
+              </div>
+              {choicesExpanded && (
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                  {suggestedChoices.slice(0, 3).map((choice, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={sending || regenerating}
+                      onClick={() => void submitMessageText(choice, false)}
+                      className="group flex items-start gap-2 rounded-xl border border-violet-400/25 bg-[#141833]/90 px-2.5 py-2 text-left text-[11px] font-medium leading-snug text-zinc-200 transition hover:border-fuchsia-400/60 hover:bg-[#1b2046] hover:text-white active:scale-[0.99] disabled:opacity-50 sm:text-xs"
+                    >
+                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-violet-500/25 text-[10px] font-extrabold text-violet-200 group-hover:bg-fuchsia-500/35">
+                        {idx + 1}
+                      </span>
+                      <span className="line-clamp-2">{choice}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -895,6 +1061,9 @@ export function ChatPage() {
               : session.character?.tagline || "1-on-1 character roleplay"}
           </p>
         </div>
+
+        {/* V3: Live Affinity & Unlockable Character Secrets */}
+        {renderRelationshipCard()}
 
         {/* V2: Story Chapter & Plot Beats Guide */}
         {isStory && session.story_chapters && session.story_chapters.length > 0 && (() => {
@@ -1102,7 +1271,7 @@ export function ChatPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-violet-500/15 pb-3">
-              <h2 className="text-sm font-extrabold text-white">Active Scene &amp; Cast</h2>
+              <h2 className="text-sm font-extrabold text-white">Bond, Scene &amp; Cast</h2>
               <button
                 type="button"
                 onClick={() => setScenePanelOpen(false)}
@@ -1111,6 +1280,8 @@ export function ChatPage() {
                 <X className="h-4 w-4" />
               </button>
             </div>
+
+            {renderRelationshipCard()}
 
             <div>
               <p className="mb-2 flex items-center text-[11px] font-bold uppercase tracking-wider text-zinc-400">

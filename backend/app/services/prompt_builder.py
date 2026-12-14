@@ -4,6 +4,7 @@ from typing import Optional
 from app.models.character import CharacterBot
 from app.models.chat import Message
 from app.models.user import User, UserPersona
+from app.services.otome_engine import affinity_prompt_directive
 
 
 def expand_macros(text: str, char_name: str, user_name: str) -> str:
@@ -38,6 +39,7 @@ def build_character_system_prompt(
     latest_input: str,
     rag_character_snippets: Optional[list[str]] = None,
     rag_session_memories: Optional[list[str]] = None,
+    affinity_score: int = 15,
 ) -> str:
     user_name = persona.name if persona else user.display_name
     char_name = bot.name
@@ -56,6 +58,7 @@ def build_character_system_prompt(
         f"You are roleplaying as {char_name} inside Lunafable AI, a fictional interactive storytelling platform.",
         "Stay 100% faithful to this character's personality, morals, flaws, and voice at all times. Never break character, lecture the user, or mention being an AI. Never repeat lines or phrasing already used earlier in this conversation—always react fresh to the user's latest message.",
         romance_guidance,
+        _m(affinity_prompt_directive(affinity_score)),
     ]
 
     if bot.short_description:

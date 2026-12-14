@@ -12,6 +12,7 @@ class ChatSessionCreate(BaseModel):
     narrative_mode: NarrativeMode = "split_scene"
     user_persona_id: Optional[str] = None
     greeting_index: int = Field(default=0, ge=0)
+    trope_id: Optional[str] = None
 
 
 class StoryPlaythroughCreate(BaseModel):
@@ -120,6 +121,14 @@ class StoryChapterGuideOut(BaseModel):
     plot_beats: list[str] = Field(default_factory=list)
 
 
+class CharacterSecretOut(BaseModel):
+    level: int
+    required_affinity: int
+    title: str
+    unlocked: bool
+    content: str
+
+
 class ChatSessionDetail(ChatSessionSummary):
     messages: list[MessageOut] = Field(default_factory=list)
     active_cast: list[ActiveCastMemberOut] = Field(default_factory=list)
@@ -129,6 +138,12 @@ class ChatSessionDetail(ChatSessionSummary):
     last_turn_variant_index: int = 0
     last_turn_variant_count: int = 1
     free_retry_limit: int = 20
+    affinity_score: int = 15
+    affinity_stage: str = "Stranger"
+    affinity_next_milestone: int = 25
+    suggested_choices: list[str] = Field(default_factory=list)
+    character_secrets: list[CharacterSecretOut] = Field(default_factory=list)
+    trope_id: str = ""
 
 
 class SendMessageResponse(BaseModel):
@@ -136,6 +151,13 @@ class SendMessageResponse(BaseModel):
     assistant_messages: list[MessageOut]
     provider_used: str
     memory_consolidated: bool = False
+    affinity_score: int = 15
+    affinity_delta: int = 0
+    affinity_stage: str = "Stranger"
+    affinity_next_milestone: int = 25
+    suggested_choices: list[str] = Field(default_factory=list)
+    character_secrets: list[CharacterSecretOut] = Field(default_factory=list)
+    newly_unlocked_secret: Optional[str] = None
 
 
 class MemoryChunkOut(BaseModel):

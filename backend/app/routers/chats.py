@@ -17,6 +17,7 @@ from app.models.story import Story
 from app.models.user import User, UserPersona
 from app.schemas.chat import (
     ActiveCastMemberOut,
+    CharacterSecretOut,
     ChatCharacterSummary,
     ChatSessionCreate,
     ChatSessionDetail,
@@ -44,6 +45,14 @@ from app.services.rag_service import (
     add_session_memory,
     consolidate_session_memory,
     retrieve_relevant_chunks,
+)
+from app.services.otome_engine import (
+    TROPE_STARTERS,
+    build_character_secrets,
+    compute_affinity_delta,
+    generate_turn_choices,
+    get_affinity_meta,
+    get_trope,
 )
 from app.services.story_engine import (
     generate_story_opening,
@@ -143,6 +152,20 @@ def _serialize_summary(session: ChatSession) -> ChatSessionSummary:
     )
 
 
+@router.get("/tropes")
+async def list_trope_starters():
+    return [
+        {
+            "id": t.id,
+            "title": t.title,
+            "short_title": t.short_title,
+            "badge": t.badge,
+            "tagline": t.tagline,
+        }
+        for t in TROPE_STARTERS
+    ]
+
+
 @router.get("", response_model=list[ChatSessionSummary])
 async def list_chats(
     character_id: Optional[str] = None,
@@ -194,9 +217,24 @@ async def create_chat(
     persona = await _resolve_persona(db, current_user, payload.user_persona_id)
     user_name = persona.name if persona else current_user.display_name
 
+    trope = get_trope(payload.trope_id)
     greetings = [bot.greeting] + list(bot.alternate_greetings or [])
     g_index = payload.greeting_index if 0 <= payload.greeting_index < len(greetings) else 0
-    opening_text = expand_macros(greetings[g_index], bot.name, user_name)
+    if trope:
+        opening_scene = expand_macros(trope.scene_narration, bot.name, user_name)
+        opening_text = expand_macros(trope.opening_line, bot.name, user_name)
+        initial_choices = list(trope.starter_choices)
+        session_title = f"{bot.name} — {trope.short_title}"
+    else:
+        opening_scene = expand_macros(bot.scenario, bot.name, user_name) if bot.scenario else ""
+        opening_text = expand_macros(greetings[g_index], bot.name, user_name)
+        initial_choices = generate_turn_choices(
+            speaker_name=bot.name,
+            assistant_text=opening_text,
+            affinity_score=15,
+            is_story=False,
+        )
+        session_title = f"Chat with {bot.name}"
 
     session = ChatSession(
         user_id=current_user.id,
@@ -204,14 +242,17 @@ async def create_chat(
         narrative_mode=payload.narrative_mode,
         character_id=bot.id,
         user_persona_id=persona.id if persona else None,
-        title=f"Chat with {bot.name}",
+        title=session_title[:160],
         greeting_index=g_index,
+        affinity_score=15,
+        suggested_choices=initial_choices,
+        trope_id=trope.id if trope else "",
     )
     db.add(session)
     await db.flush()
 
     turn_id = str(uuid.uuid4())
-    if payload.narrative_mode == "split_scene" and bot.scenario:
+    if payload.narrative_mode == "split_scene" and opening_scene:
         db.add(
             Message(
                 session_id=session.id,
@@ -220,7 +261,7 @@ async def create_chat(
                 sender_type="narrator",
                 message_type="narration",
                 speaker_name="Scene",
-                content=expand_macros(bot.scenario, bot.name, user_name),
+                content=opening_scene,
             )
         )
         db.add(
@@ -236,6 +277,7 @@ async def create_chat(
             )
         )
     else:
+        combined_opening = f"*{opening_scene}*\n\n{opening_text}" if (trope and opening_scene) else opening_text
         db.add(
             Message(
                 session_id=session.id,
@@ -245,7 +287,7 @@ async def create_chat(
                 message_type="classic_rp" if payload.narrative_mode == "classic_rp" else "speech",
                 speaker_name=bot.name,
                 character_bot_id=bot.id,
-                content=opening_text,
+                content=combined_opening,
             )
         )
 
@@ -428,6 +470,22 @@ async def get_chat(
                     plot_beats=beats[:6],
                 )
             )
+    aff_score = 15 if session.affinity_score is None else int(session.affinity_score)
+    aff_stage, aff_next = get_affinity_meta(aff_score)
+    stored_choices = list(session.suggested_choices or [])
+    if not stored_choices and active_msgs:
+        last_non_user = next((m for m in reversed(active_msgs) if m.sender_type != "user"), active_msgs[-1])
+        stored_choices = generate_turn_choices(
+            speaker_name=last_non_user.speaker_name or (session.character.name if session.character else "them"),
+            assistant_text=last_non_user.content,
+            affinity_score=aff_score,
+            is_story=(session.mode == "story_playthrough"),
+        )
+    secrets_out = [
+        CharacterSecretOut(**s)
+        for s in build_character_secrets(session.character, aff_score)
+    ]
+
     return ChatSessionDetail(
         **summary,
         messages=[MessageOut.model_validate(m) for m in active_msgs],
@@ -438,6 +496,12 @@ async def get_chat(
         last_turn_variant_index=last_var_idx,
         last_turn_variant_count=last_var_count,
         free_retry_limit=FREE_RETRY_LIMIT,
+        affinity_score=aff_score,
+        affinity_stage=aff_stage,
+        affinity_next_milestone=aff_next,
+        suggested_choices=stored_choices[:3],
+        character_secrets=secrets_out,
+        trope_id=session.trope_id or "",
     )
 
 
@@ -620,6 +684,7 @@ async def send_message(
             latest_input=user_msg.content,
             rag_character_snippets=[f"[{c.title}] {c.content}" for c in rag_chars],
             rag_session_memories=[f"[{c.title}] {c.content}" for c in rag_mem],
+            affinity_score=15 if session.affinity_score is None else int(session.affinity_score),
         )
         history = format_history_for_llm(all_messages)
         gen = await generate_character_reply(
@@ -651,6 +716,33 @@ async def send_message(
             db.add(msg)
             assistant_msgs.append(msg)
 
+    combined_assistant_text = " ".join(m.content for m in assistant_msgs)
+    old_affinity = 15 if session.affinity_score is None else int(session.affinity_score)
+    affinity_delta = compute_affinity_delta(user_msg.content, combined_assistant_text)
+    new_affinity = max(-50, min(100, old_affinity + affinity_delta))
+    session.affinity_score = new_affinity
+    aff_stage, aff_next = get_affinity_meta(new_affinity)
+
+    primary_speaker = next(
+        (m.speaker_name for m in assistant_msgs if m.sender_type == "character" and m.speaker_name),
+        session.character.name if session.character else "them",
+    )
+    new_choices = generate_turn_choices(
+        speaker_name=primary_speaker,
+        assistant_text=combined_assistant_text,
+        affinity_score=new_affinity,
+        is_story=(session.mode == "story_playthrough"),
+    )
+    session.suggested_choices = new_choices
+
+    old_secrets = build_character_secrets(session.character, old_affinity)
+    new_secrets = build_character_secrets(session.character, new_affinity)
+    newly_unlocked_secret = None
+    for prev_s, curr_s in zip(old_secrets, new_secrets):
+        if not prev_s["unlocked"] and curr_s["unlocked"]:
+            newly_unlocked_secret = curr_s["title"]
+            break
+
     session.updated_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(user_msg)
@@ -664,6 +756,13 @@ async def send_message(
         assistant_messages=[MessageOut.model_validate(m) for m in assistant_msgs],
         provider_used=provider_used,
         memory_consolidated=False,
+        affinity_score=new_affinity,
+        affinity_delta=affinity_delta,
+        affinity_stage=aff_stage,
+        affinity_next_milestone=aff_next,
+        suggested_choices=new_choices,
+        character_secrets=[CharacterSecretOut(**s) for s in new_secrets],
+        newly_unlocked_secret=newly_unlocked_secret,
     )
 
 

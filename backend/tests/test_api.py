@@ -627,3 +627,77 @@ async def test_retry_variants_navigation_and_free_limit(client: AsyncClient):
     assert unblocked.status_code == 200
     final_detail = (await client.get(f"/api/chats/{sid}", headers=headers)).json()
     assert final_detail["last_turn_variant_count"] == 22
+
+
+@pytest.mark.asyncio
+async def test_otome_tropes_choices_and_affinity(client: AsyncClient):
+    # 1. Public trope starters endpoint
+    tropes_res = await client.get("/api/chats/tropes")
+    assert tropes_res.status_code == 200
+    tropes = tropes_res.json()
+    assert len(tropes) == 6
+    assert any(t["id"] == "midnight_shrine" for t in tropes)
+
+    # 2. Register user and launch a 1-click trope chat
+    reg = await client.post(
+        "/api/auth/signup",
+        json={
+            "username": "otomefan",
+            "email": "otome@lunafable.ai",
+            "password": "StrongPassword!2026",
+            "display_name": "Otome Fan",
+        },
+    )
+    assert reg.status_code == 201
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    bots = (await client.get("/api/characters/discover")).json()
+    bot_id = bots[0]["id"]
+
+    chat_res = await client.post(
+        "/api/chats",
+        json={
+            "character_id": bot_id,
+            "narrative_mode": "split_scene",
+            "trope_id": "midnight_shrine",
+        },
+        headers=headers,
+    )
+    assert chat_res.status_code == 201
+    detail = chat_res.json()
+    assert detail["trope_id"] == "midnight_shrine"
+    assert detail["affinity_score"] == 15
+    assert detail["affinity_stage"] == "Stranger"
+    assert len(detail["suggested_choices"]) == 3
+    assert len(detail["character_secrets"]) == 3
+    assert detail["character_secrets"][0]["unlocked"] is False
+
+    # 3. Send warm turns to raise affinity and unlock Lv.1 secret (>= 25)
+    sid = detail["id"]
+    turn1 = await client.post(
+        f"/api/chats/{sid}/messages",
+        json={
+            "content": "I smile warmly, step closer, and thank you gently for protecting me tonight.",
+            "message_type": "speech",
+        },
+        headers=headers,
+    )
+    assert turn1.status_code == 200
+    t1 = turn1.json()
+    assert t1["affinity_delta"] > 0
+    assert t1["affinity_score"] > 15
+    assert len(t1["suggested_choices"]) == 3
+
+    turn2 = await client.post(
+        f"/api/chats/{sid}/messages",
+        json={
+            "content": "I trust you completely and hold your hand softly under the moonlight, promising to stay.",
+            "message_type": "speech",
+        },
+        headers=headers,
+    )
+    assert turn2.status_code == 200
+    t2 = turn2.json()
+    assert t2["affinity_score"] >= 25
+    assert t2["affinity_stage"] == "Intriguing"
+    assert t2["character_secrets"][0]["unlocked"] is True
