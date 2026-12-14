@@ -194,6 +194,11 @@ export interface TropeStarter {
   tagline: string;
 }
 
+export interface SuggestedChoice {
+  label: string;
+  message: string;
+}
+
 export interface ChatSessionDetail extends ChatSessionSummary {
   messages: ChatMessage[];
   active_cast: ActiveCastMember[];
@@ -206,7 +211,7 @@ export interface ChatSessionDetail extends ChatSessionSummary {
   affinity_score?: number;
   affinity_stage?: string;
   affinity_next_milestone?: number;
-  suggested_choices?: string[];
+  suggested_choices?: SuggestedChoice[];
   character_secrets?: CharacterSecret[];
   trope_id?: string;
 }
@@ -219,7 +224,7 @@ export interface SendMessageResponse {
   affinity_delta?: number;
   affinity_stage?: string;
   affinity_next_milestone?: number;
-  suggested_choices?: string[];
+  suggested_choices?: SuggestedChoice[];
   character_secrets?: CharacterSecret[];
   newly_unlocked_secret?: string | null;
 }

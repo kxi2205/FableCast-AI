@@ -129,6 +129,11 @@ class CharacterSecretOut(BaseModel):
     content: str
 
 
+class SuggestedChoiceOut(BaseModel):
+    label: str
+    message: str
+
+
 class ChatSessionDetail(ChatSessionSummary):
     messages: list[MessageOut] = Field(default_factory=list)
     active_cast: list[ActiveCastMemberOut] = Field(default_factory=list)
@@ -141,7 +146,7 @@ class ChatSessionDetail(ChatSessionSummary):
     affinity_score: int = 15
     affinity_stage: str = "Stranger"
     affinity_next_milestone: int = 25
-    suggested_choices: list[str] = Field(default_factory=list)
+    suggested_choices: list[SuggestedChoiceOut] = Field(default_factory=list)
     character_secrets: list[CharacterSecretOut] = Field(default_factory=list)
     trope_id: str = ""
 
@@ -155,7 +160,7 @@ class SendMessageResponse(BaseModel):
     affinity_delta: int = 0
     affinity_stage: str = "Stranger"
     affinity_next_milestone: int = 25
-    suggested_choices: list[str] = Field(default_factory=list)
+    suggested_choices: list[SuggestedChoiceOut] = Field(default_factory=list)
     character_secrets: list[CharacterSecretOut] = Field(default_factory=list)
     newly_unlocked_secret: Optional[str] = None
 

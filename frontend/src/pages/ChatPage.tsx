@@ -16,6 +16,7 @@ import {
   Heart,
   Lock,
   MessageCircle,
+  Pencil,
   Pin,
   RefreshCw,
   Send,
@@ -195,12 +196,17 @@ export function ChatPage() {
     }
   };
 
-  const submitMessageText = async (rawText: string, clearInput = false) => {
+  const submitMessageText = async (
+    rawText: string,
+    clearInput = false,
+    overrideMessageType?: "speech" | "narration" | "classic_rp"
+  ) => {
     if (!session || !rawText.trim() || sending) return;
 
     const text = rawText.trim();
     const resolvedMsgType =
-      session.narrative_mode === "classic_rp" ? "classic_rp" : userInputType;
+      overrideMessageType ||
+      (session.narrative_mode === "classic_rp" ? "classic_rp" : userInputType);
     const activePersona = personas.find((p) => p.id === session.user_persona_id);
     const speakerName = activePersona?.name || user?.display_name || "You";
     const tempId = `optimistic-${Date.now()}`;
@@ -858,20 +864,38 @@ export function ChatPage() {
               </div>
               {choicesExpanded && (
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-                  {suggestedChoices.slice(0, 3).map((choice, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      disabled={sending || regenerating}
-                      onClick={() => void submitMessageText(choice, false)}
-                      className="group flex items-start gap-2 rounded-xl border border-violet-400/25 bg-[#141833]/90 px-2.5 py-2 text-left text-[11px] font-medium leading-snug text-zinc-200 transition hover:border-fuchsia-400/60 hover:bg-[#1b2046] hover:text-white active:scale-[0.99] disabled:opacity-50 sm:text-xs"
-                    >
-                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-violet-500/25 text-[10px] font-extrabold text-violet-200 group-hover:bg-fuchsia-500/35">
-                        {idx + 1}
-                      </span>
-                      <span className="line-clamp-2">{choice}</span>
-                    </button>
-                  ))}
+                  {suggestedChoices.slice(0, 3).map((choice, idx) => {
+                    const label = typeof choice === "string" ? choice : choice.label;
+                    const fullMsg = typeof choice === "string" ? choice : choice.message;
+                    return (
+                      <div
+                        key={idx}
+                        className="group flex items-stretch overflow-hidden rounded-xl border border-violet-400/25 bg-[#141833]/90 transition hover:border-fuchsia-400/60 hover:bg-[#1b2046]"
+                      >
+                        <button
+                          type="button"
+                          disabled={sending || regenerating}
+                          onClick={() => void submitMessageText(fullMsg, false, "classic_rp")}
+                          title={fullMsg}
+                          className="flex flex-1 items-start gap-2 px-2.5 py-2 text-left text-[11px] font-medium leading-snug text-zinc-200 hover:text-white active:scale-[0.99] disabled:opacity-50 sm:text-xs"
+                        >
+                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-violet-500/25 text-[10px] font-extrabold text-violet-200 group-hover:bg-fuchsia-500/35">
+                            {idx + 1}
+                          </span>
+                          <span className="line-clamp-2">{label}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={sending || regenerating}
+                          onClick={() => setInput(fullMsg)}
+                          title="Edit this dialogue & scene in the box before sending"
+                          className="flex shrink-0 items-center justify-center border-l border-violet-400/15 px-2 text-zinc-400 transition hover:bg-white/5 hover:text-violet-200 disabled:opacity-40"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

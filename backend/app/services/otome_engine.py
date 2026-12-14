@@ -1,6 +1,6 @@
 """Otome / Visual-Novel engine for Lunafable AI:
 - Character Pronoun Detection (he/him, she/her, they/them fallback)
-- 1-Click Trope Starters
+- 1-Click Trope Starters with rich dialogue + scene choices
 - Live Affinity / Relationship Meter & Milestones
 - Unlockable Character Lore Secrets
 - Context-aware 3-option Visual-Novel Choice Suggestions (0ms, zero extra LLM cost)
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Optional
 
 from app.models.character import CharacterBot
 
@@ -103,7 +103,8 @@ class TropeStarter:
     tagline: str
     scene_narration: str
     opening_line: str
-    starter_choices: tuple[str, str, str]
+    # Each entry is (short_button_label, rich_dialogue_and_scene_message)
+    starter_choices: tuple[tuple[str, str], tuple[str, str], tuple[str, str]]
 
 
 TROPE_STARTERS: list[TropeStarter] = [
@@ -123,9 +124,24 @@ TROPE_STARTERS: list[TropeStarter] = [
             "Tell me — are you going to play the villain tonight, or surprise me for once?"
         ),
         starter_choices=(
-            "Meet {poss} gaze calmly and rewrite the script on the spot",
-            "Ask why {subj} came to warn you instead of the heroine",
-            "Smirk and invite {obj} to strike a secret deal before the banquet",
+            (
+                "Meet {poss} gaze & rewrite the script",
+                '"Hiding? Hardly. I was just deciding how to ruin everyone\'s expectations tonight."\n\n'
+                "{{user}} steps away from the velvet curtains and meets {{char}}'s gaze calmly, smoothing down the banquet attire before walking right up to {obj}.\n\n"
+                '"Let\'s go downstairs. Try to keep up."',
+            ),
+            (
+                "Ask why {subj} came to warn you",
+                '"Wait — why are you even up here instead of waiting by the heroine\'s side?"\n\n'
+                "{{user}} tilts a head suspiciously, studying {{char}}'s expression in the candlelight while keeping a careful step between them.\n\n"
+                '"Don\'t tell me you actually came to warn me."',
+            ),
+            (
+                "Propose a secret deal before the banquet",
+                '"Before we walk into that viper\'s nest, how about we make a deal?"\n\n'
+                "{{user}} smirks faintly and steps closer to {{char}}, lowering a voice so no servant outside the hall can hear.\n\n"
+                '"Back me up tonight, and I\'ll give you something far more useful than a scandal."',
+            ),
         ),
     ),
     TropeStarter(
@@ -144,9 +160,24 @@ TROPE_STARTERS: list[TropeStarter] = [
             "Hmph. Don't expect me to go easy on you, {{user}} — if you can't keep up by dawn, you're on your own."
         ),
         starter_choices=(
-            "Call up to {obj} and challenge {poss} attitude with a grin",
-            "Raise your lantern higher and ask what {subj}{be_contr} guarding up there",
-            "Ignore the teasing and calmly begin tending the shrine",
+            (
+                "Grin up & challenge {poss} attitude",
+                '"Big talk for someone lounging on the roof while I\'m the one carrying the lantern."\n\n'
+                "{{user}} plants a hand on a hip and grins up at {{char}} under the moonlight, completely unfazed by {poss} sharp tone.\n\n"
+                '"Come down here and show me what \'keeping up\' looks like."',
+            ),
+            (
+                "Ask what {subj}{be_contr} guarding up there",
+                '"And who exactly put you in charge of watching the shrine at midnight?"\n\n'
+                "{{user}} lifts the lantern higher, letting the warm glow spill up toward {{char}}'s perch on the eaves.\n\n"
+                '"Are you actually guarding this place, or just bored?"',
+            ),
+            (
+                "Ignore {poss} teasing & tend the shrine",
+                '"Noted. Feel free to stay up there and supervise, then."\n\n'
+                "{{user}} sets the lantern neatly on the stone steps and calmly begins straightening the fallen talismans, pretending not to notice {{char}} watching.\n\n"
+                '"Unless you plan on helping instead of lecturing."',
+            ),
         ),
     ),
     TropeStarter(
@@ -165,9 +196,22 @@ TROPE_STARTERS: list[TropeStarter] = [
             "If anyone is going to defeat you, it's going to be me — not a thunderstorm."
         ),
         starter_choices=(
-            "Catch the cloak and tease {obj} for secretly caring",
-            "Sit closer to the fire and ask why {subj} really chose this truce",
-            "Toss a sharp retort back while keeping one hand near your blade",
+            (
+                "Catch the cloak & tease {obj}",
+                '"Careful — if you keep acting this thoughtful, people might think you\'ve gone soft on me."\n\n'
+                "{{user}} catches the cloak cleanly and wraps it around soaked shoulders, shooting {{char}} an amused sidelong glance across the firelight.",
+            ),
+            (
+                "Ask why {subj} really chose this truce",
+                '"You could\'ve left me out in the storm and made your job easier."\n\n'
+                "{{user}} moves a little closer to the crackling fire, eyes fixed steadily on {{char}} as thunder rumbles overhead.\n\n"
+                '"So why call a truce tonight?"',
+            ),
+            (
+                "Fire back a sharp retort",
+                '"Bold of you to assume you\'re the one who\'ll win next time."\n\n'
+                "{{user}} drapes the cloak over one shoulder without letting a guard drop, resting a hand casually near a weapon while meeting {{char}}'s eyes.",
+            ),
         ),
     ),
     TropeStarter(
@@ -186,9 +230,22 @@ TROPE_STARTERS: list[TropeStarter] = [
             "Next time you slip past my perimeter, at least tell me where you're running."
         ),
         starter_choices=(
-            "Step closer and ask if this is just duty — or something personal",
-            "Apologize softly and invite {obj} to sit and rest for a moment",
-            "Insist you can handle yourself and test how strict {poss} rules are",
+            (
+                "Ask if it's just duty — or personal",
+                '"You looked terrified back there. Tell me honestly — is that just your job talking, or something else?"\n\n'
+                "{{user}} takes a slow step toward {{char}}, the city rain flickering across the glass behind them.",
+            ),
+            (
+                "Apologize softly & invite {obj} to rest",
+                '"...I\'m sorry for scaring you. I didn\'t think anyone followed me."\n\n'
+                "{{user}} exhales quietly and gestures toward the sofa beside the window, looking up at {{char}} with genuine warmth.\n\n"
+                '"Sit down for a minute. You\'ve been on edge all night."',
+            ),
+            (
+                "Test how strict {poss} rules really are",
+                '"You can\'t lock me in a tower forever, you know."\n\n'
+                "{{user}} crosses arms with a stubborn little smirk, stepping closer to test whether {{char}} will actually block the door.",
+            ),
         ),
     ),
     TropeStarter(
@@ -207,9 +264,22 @@ TROPE_STARTERS: list[TropeStarter] = [
             "Pretend you're madly in love with me for ten minutes, and I'll owe you any favor you name."
         ),
         starter_choices=(
-            "Play along effortlessly and lean in even closer to make {obj} blush",
-            "Whisper back asking what kind of favor is on the table",
-            "Raise an eyebrow and make {obj} earn your cooperation first",
+            (
+                "Play along & lean in to make {obj} blush",
+                '"Oh, darling — you\'re going to regret making that offer so casually."\n\n'
+                "{{user}} slips a hand smoothly onto {{char}}'s arm and leans in just a fraction closer than necessary, flashing a dazzling smile for the watching crowd.",
+            ),
+            (
+                "Whisper back about the favor",
+                '"Any favor? Be careful — I have a very good memory."\n\n'
+                "{{user}} keeps a poised smile for the ballroom while murmuring softly beside {{char}}'s ear, playing the devoted partner effortlessly.",
+            ),
+            (
+                "Make {obj} earn your cooperation first",
+                '"Ten minutes is a long time to act impressed by you."\n\n'
+                "{{user}} raises a playful eyebrow without pulling away from {{char}}'s hand.\n\n"
+                '"Start convincing me, then — what\'s our cover story?"',
+            ),
         ),
     ),
     TropeStarter(
@@ -228,9 +298,22 @@ TROPE_STARTERS: list[TropeStarter] = [
             "...Come on, we can share my umbrella to the station."
         ),
         starter_choices=(
-            "Smile and tease {obj} for being secretly soft",
-            "Thank {obj} warmly and walk beside {obj} under the umbrella",
-            "Hold the blazer back and dare {obj} to admit {subj} waited for you",
+            (
+                "Tease {obj} for being secretly soft",
+                '"Uh-huh, totally not because you waited for me until the rain started, right?"\n\n'
+                "{{user}} pulls {{char}}'s warm blazer closer around shoulders and stands up with a knowing smile.\n\n"
+                '"Lead the way, then."',
+            ),
+            (
+                "Thank {obj} warmly & walk together",
+                '"...Thanks. Really. I thought I was going to be stuck here all evening."\n\n'
+                "{{user}} grabs a bag and steps quietly beside {{char}} toward the doorway, glancing over with a soft smile as the rain pours outside.",
+            ),
+            (
+                "Dare {obj} to admit {subj} waited for you",
+                '"You know, you\'re terrible at pretending you don\'t care."\n\n'
+                "{{user}} holds the edge of {{char}}'s blazer and meets {poss} eyes playfully, waiting to see if {subj} will actually look away.",
+            ),
         ),
     ),
 ]
@@ -242,6 +325,23 @@ def get_trope(trope_id: Optional[str]) -> Optional[TropeStarter]:
     if not trope_id:
         return None
     return TROPE_MAP.get(trope_id.strip().lower())
+
+
+def normalize_choices(raw_choices: Any) -> list[dict[str, str]]:
+    """Backwards-compatible normalizer: supports both legacy string choices and {label, message} objects."""
+    out: list[dict[str, str]] = []
+    if not isinstance(raw_choices, list):
+        return out
+    for item in raw_choices[:3]:
+        if isinstance(item, dict):
+            label = str(item.get("label") or "").strip()
+            msg = str(item.get("message") or label).strip()
+            if label and msg:
+                out.append({"label": label, "message": msg})
+        elif isinstance(item, str) and item.strip():
+            s = item.strip()
+            out.append({"label": s, "message": s})
+    return out
 
 
 def get_affinity_meta(score: int) -> tuple[str, int]:
@@ -383,58 +483,127 @@ def generate_turn_choices(
     affinity_score: int = 15,
     is_story: bool = False,
     bot: Optional[CharacterBot] = None,
-) -> list[str]:
-    """Build 3 crisp, contextual Visual-Novel quick choices using the character's pronouns."""
+    user_name: str = "You",
+) -> list[dict[str, str]]:
+    """Build 3 crisp Visual-Novel choice buttons, each expanding into a rich dialogue + scene message."""
     p = detect_character_pronouns(bot, extra_text=assistant_text)
     text = (assistant_text or "").lower()
     target = speaker_name.strip() if speaker_name and speaker_name.lower() != "scene" else p.obj
+    actor = user_name.strip() if user_name and user_name.strip() else "You"
     is_question = "?" in assistant_text
     has_offer = any(w in text for w in ("hand", "come", "follow", "join", "take", "offer", "deal", "promise", "stay"))
     has_tension = any(w in text for w in ("blade", "danger", "warning", "enemy", "secret", "shadow", "trap", "lie", "hide"))
     is_close = affinity_score >= 50
 
-    if is_story:
-        c1 = (
-            f"Step forward and confront {target} directly"
-            if has_tension
-            else f"Play along with {target} and push the scene forward"
-        )
-        c2 = (
-            f"Ask {target} what {{subj}}{{be_contr}} really hiding"
-            if is_question or has_tension
-            else "Look around the room for a hidden clue or opening"
-        )
-        c3 = (
-            f"Take {target}'s hand and see where this leads"
-            if has_offer or is_close
-            else f"Keep your guard up and test {target}'s reaction"
-        )
-        return [apply_pronouns(c1, p), apply_pronouns(c2, p), apply_pronouns(c3, p)]
+    def _opt(label: str, message: str) -> dict[str, str]:
+        return {
+            "label": apply_pronouns(label, p),
+            "message": apply_pronouns(message, p),
+        }
 
-    # 1-on-1 Otome / Character Chat choices
+    if is_story:
+        o1 = (
+            _opt(
+                f"Confront {target} directly",
+                f'"Enough games, {target}. Say what you actually mean."\n\n'
+                f"{actor} steps forward into the open, refusing to blink as tension tightens across the room.",
+            )
+            if has_tension
+            else _opt(
+                f"Play along with {target}",
+                f'"Alright, {target} — let\'s see where this leads."\n\n'
+                f"{actor} flashes a composed smile and moves right along with {target}, quietly watching everyone else's reactions.",
+            )
+        )
+        o2 = (
+            _opt(
+                f"Ask what {target} is hiding",
+                f'"You\'re leaving something out, {target}. What aren\'t you telling me?"\n\n'
+                f"{actor} narrows eyes slightly, studying {target}'s face for the slightest slip.",
+            )
+            if is_question or has_tension
+            else _opt(
+                "Scan the scene for a clue",
+                f"{actor} pauses for a beat, letting eyes sweep quietly across the room for anything out of place before turning back to {target}.\n\n"
+                '"Wait — did you notice that just now?"',
+            )
+        )
+        o3 = (
+            _opt(
+                f"Take {target}'s hand & move",
+                f'"Fine — I\'m trusting you on this."\n\n'
+                f"{actor} reaches out and takes {target}'s hand without hesitating, stepping forward into the next turn of the story.",
+            )
+            if has_offer or is_close
+            else _opt(
+                f"Keep your guard up",
+                f'"Slow down. I\'m not walking into this blind."\n\n'
+                f"{actor} holds ground calmly, watching {target} closely to see how {{subj}} reacts.",
+            )
+        )
+        return [o1, o2, o3]
+
+    # 1-on-1 Otome / Character Chat choices (short button label + full dialogue & scene message)
     if has_offer:
-        c1 = f"Accept {target}'s offer and step a little closer"
+        o1 = _opt(
+            f"Accept {target}'s offer & step closer",
+            f'"Alright... you\'ve got a deal."\n\n'
+            f"{actor} steps a little closer to {target}, meeting {{poss}} eyes with a quiet smile that lingers a beat longer than expected.",
+        )
     elif is_close:
-        c1 = f"Lean in slightly and tease {target} with a soft smile"
+        o1 = _opt(
+            f"Lean in & tease {target} softly",
+            f'"You know, you\'re surprisingly easy to read when you look at me like that."\n\n'
+            f"{actor} leans in slightly with a soft, teasing smile, watching closely to see if {target} will keep {{poss}} composure.",
+        )
     else:
-        c1 = f"Hold {target}'s gaze and call {{poss}} bluff playfully"
+        o1 = _opt(
+            f"Hold {{poss}} gaze & call {{poss}} bluff",
+            f'"Oh, please — you\'re trying way too hard to sound unbothered."\n\n'
+            f"{actor} holds {target}'s gaze without flinching, a playful smirk tugging at the corner of the mouth as silence stretches between them.",
+        )
 
     if is_question:
-        c2 = f"Answer {target} honestly, then ask a bold question back"
+        o2 = _opt(
+            f"Answer honestly & flip the question",
+            f'"If you really want the truth, I\'m still figuring it out myself."\n\n'
+            f"{actor} lets out a quiet breath and looks straight back at {target}.\n\n"
+            f'"Your turn — why are you watching me so closely?"',
+        )
     elif has_tension:
-        c2 = f"Ask {target} what {{subj}}{{be_contr}} really trying to protect"
+        o2 = _opt(
+            f"Ask what {{subj}}{{be_contr}} protecting",
+            f'"You don\'t guard yourself like that for no reason, {target}."\n\n'
+            f"{actor} softens the tone slightly, stepping just close enough to read the flicker in {target}'s eyes.\n\n"
+            '"What are you really trying to protect?"',
+        )
     else:
-        c2 = f"Ask {target} what's really on {{poss}} mind right now"
+        o2 = _opt(
+            f"Ask what's really on {{poss}} mind",
+            f'"You\'ve been quiet for a second there — what are you actually thinking?"\n\n'
+            f"{actor} tilts a head curiously, resting an arm loosely and waiting for {target} to drop the rehearsed answer.",
+        )
 
     if has_tension:
-        c3 = "Stand your ground and refuse to back down"
+        o3 = _opt(
+            "Stand your ground & push back",
+            f'"Don\'t try to intimidate me, {target}. It won\'t work."\n\n'
+            f"{actor} stands firm without stepping back an inch, chin lifted and gaze locked steadily onto {{obj}}.",
+        )
     elif is_close:
-        c3 = f"Brush past {target} softly to see if {{subj}} stops you"
+        o3 = _opt(
+            f"Brush past {target} to see if {{subj}} stops you",
+            f'"Well, if that\'s all you have to say, I guess I\'ll head out."\n\n'
+            f"{actor} turns smoothly and brushes just past {target}'s shoulder, half-smiling — clearly testing whether {{subj}} will reach out and stop it.",
+        )
     else:
-        c3 = f"Act unbothered and turn away to test {target}'s reaction"
+        o3 = _opt(
+            f"Act unbothered & test {{poss}} reaction",
+            f'"Suit yourself. I wasn\'t asking for your approval anyway."\n\n'
+            f"{actor} turns half-away with an unbothered shrug, glancing back over a shoulder just enough to catch {target}'s reaction.",
+        )
 
-    # Handle plural conjugation for "stop" when neutral they/them is used
     if p is NEUTRAL_PRONOUNS:
-        c3 = c3.replace("{subj} stops you", "{subj} stop you")
+        o3["label"] = o3["label"].replace("they stops you", "they stop you")
 
-    return [apply_pronouns(c1, p), apply_pronouns(c2, p), apply_pronouns(c3, p)]
+    return [o1, o2, o3]

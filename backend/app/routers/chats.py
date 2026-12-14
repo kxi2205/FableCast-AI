@@ -33,6 +33,7 @@ from app.schemas.chat import (
     SessionMemoryOverview,
     StoryChapterGuideOut,
     StoryPlaythroughCreate,
+    SuggestedChoiceOut,
     SwitchVariantRequest,
 )
 from app.services.llm_router import generate_character_reply
@@ -55,6 +56,7 @@ from app.services.otome_engine import (
     generate_turn_choices,
     get_affinity_meta,
     get_trope,
+    normalize_choices,
 )
 from app.services.story_engine import (
     generate_story_opening,
@@ -230,7 +232,13 @@ async def create_chat(
         opening_text = apply_pronouns(
             expand_macros(trope.opening_line, bot.name, user_name), bot_pronouns
         )
-        initial_choices = [apply_pronouns(c, bot_pronouns) for c in trope.starter_choices]
+        initial_choices = [
+            {
+                "label": apply_pronouns(expand_macros(lbl, bot.name, user_name), bot_pronouns),
+                "message": apply_pronouns(expand_macros(msg, bot.name, user_name), bot_pronouns),
+            }
+            for lbl, msg in trope.starter_choices
+        ]
         session_title = f"{bot.name} — {trope.short_title}"
     else:
         opening_scene = expand_macros(bot.scenario, bot.name, user_name) if bot.scenario else ""
@@ -241,6 +249,7 @@ async def create_chat(
             affinity_score=15,
             is_story=False,
             bot=bot,
+            user_name=user_name,
         )
         session_title = f"Chat with {bot.name}"
 
@@ -480,15 +489,18 @@ async def get_chat(
             )
     aff_score = 15 if session.affinity_score is None else int(session.affinity_score)
     aff_stage, aff_next = get_affinity_meta(aff_score)
-    stored_choices = list(session.suggested_choices or [])
+    stored_choices = normalize_choices(session.suggested_choices)
     if not stored_choices and active_msgs:
         last_non_user = next((m for m in reversed(active_msgs) if m.sender_type != "user"), active_msgs[-1])
+        persona = await _resolve_persona(db, current_user, session.user_persona_id)
+        u_name = persona.name if persona else current_user.display_name
         stored_choices = generate_turn_choices(
             speaker_name=last_non_user.speaker_name or (session.character.name if session.character else "them"),
             assistant_text=last_non_user.content,
             affinity_score=aff_score,
             is_story=(session.mode == "story_playthrough"),
             bot=session.character,
+            user_name=u_name,
         )
     secrets_out = [
         CharacterSecretOut(**s)
@@ -508,7 +520,7 @@ async def get_chat(
         affinity_score=aff_score,
         affinity_stage=aff_stage,
         affinity_next_milestone=aff_next,
-        suggested_choices=stored_choices[:3],
+        suggested_choices=[SuggestedChoiceOut(**c) for c in stored_choices[:3]],
         character_secrets=secrets_out,
         trope_id=session.trope_id or "",
     )
@@ -742,6 +754,7 @@ async def send_message(
         affinity_score=new_affinity,
         is_story=(session.mode == "story_playthrough"),
         bot=session.character,
+        user_name=user_name,
     )
     session.suggested_choices = new_choices
 
@@ -770,7 +783,7 @@ async def send_message(
         affinity_delta=affinity_delta,
         affinity_stage=aff_stage,
         affinity_next_milestone=aff_next,
-        suggested_choices=new_choices,
+        suggested_choices=[SuggestedChoiceOut(**c) for c in new_choices],
         character_secrets=[CharacterSecretOut(**s) for s in new_secrets],
         newly_unlocked_secret=newly_unlocked_secret,
     )
