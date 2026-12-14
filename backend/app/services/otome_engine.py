@@ -543,65 +543,191 @@ def generate_turn_choices(
         )
         return [o1, o2, o3]
 
-    # 1-on-1 Otome / Character Chat choices (short button label + full dialogue & scene message)
+    # 1-on-1 Otome / Character Chat choices — varied lengths & rhythms, rotating across turns
+    seed = (len(assistant_text) + affinity_score) % 3
+
     if has_offer:
-        o1 = _opt(
-            f"Accept {target}'s offer & step closer",
-            f'"Alright... you\'ve got a deal."\n\n'
-            f"{actor} steps a little closer to {target}, meeting {{poss}} eyes with a quiet smile that lingers a beat longer than expected.",
-        )
+        pool1 = [
+            (
+                f"Accept {target}'s offer & step closer",
+                f'"Alright... you\'ve got yourself a deal. Just don\'t expect me to go easy on you if you regret it later."\n\n'
+                f"{actor} steps closer to {target}, closing the quiet space between them with a faint, lingering smile. "
+                f"For a brief second, the tension in the room softens into something far more dangerous than a truce.\n\n"
+                f'"So — what\'s our first move?"',
+            ),
+            (
+                f"Take {target}'s hand & play along",
+                f'"Fine. If you\'re really offering, I\'d be a fool to turn you down."\n\n'
+                f"{actor} reaches out smoothly without breaking eye contact, watching {target}'s expression closely to see if {{subj}} expected that answer.",
+            ),
+            (
+                f"Agree — on one condition",
+                f'"I\'ll accept... on one condition. No more half-truths, {target}. If we\'re doing this, I want to know what you\'re actually thinking."\n\n'
+                f"{actor} tilts a head and takes a deliberate half-step forward, holding {{poss}} gaze steadily until the silence answers first.",
+            ),
+        ]
+        o1 = _opt(*pool1[seed])
     elif is_close:
-        o1 = _opt(
-            f"Lean in & tease {target} softly",
-            f'"You know, you\'re surprisingly easy to read when you look at me like that."\n\n'
-            f"{actor} leans in slightly with a soft, teasing smile, watching closely to see if {target} will keep {{poss}} composure.",
-        )
+        pool1 = [
+            (
+                f"Lean in & tease {target} softly",
+                f'"You know, you\'re surprisingly easy to read when you look at me like that. Were you always this bad at hiding it, or is it just around me?"\n\n'
+                f"{actor} leans in just close enough to catch the faint shift in {target}'s composure, a warm, teasing smile curving at the corner of the mouth.",
+            ),
+            (
+                f"Close the distance & soften the mood",
+                f'"Hey... breathe for a second. You don\'t have to carry all of this by yourself anymore."\n\n'
+                f"{actor} steps into {target}'s space and gently brushes a hand against {{poss}} sleeve, voice dropping into something quiet and unmistakably sincere.\n\n"
+                f'"Stay here with me a little longer."',
+            ),
+            (
+                f"Hold {{poss}} gaze with a quiet smile",
+                f'"Say that again — and this time, actually look at me while you say it."\n\n'
+                f"{actor} doesn't back away an inch, letting the warmth between them linger while waiting to see how {target} responds.",
+            ),
+        ]
+        o1 = _opt(*pool1[seed])
     else:
-        o1 = _opt(
-            f"Hold {{poss}} gaze & call {{poss}} bluff",
-            f'"Oh, please — you\'re trying way too hard to sound unbothered."\n\n'
-            f"{actor} holds {target}'s gaze without flinching, a playful smirk tugging at the corner of the mouth as silence stretches between them.",
-        )
+        pool1 = [
+            (
+                f"Hold {{poss}} gaze & call {{poss}} bluff",
+                f'"Oh, please — you\'re trying way too hard to sound unbothered right now."\n\n'
+                f"{actor} holds {target}'s gaze without flinching, folding arms loosely as an amused smirk breaks the quiet between them. "
+                f"Whatever wall {target} was trying to keep up, {actor} has no intention of stepping around it politely.\n\n"
+                f'"Go on, then. Tell me what you\'re actually hoping I\'ll do."',
+            ),
+            (
+                f"Match {{poss}} sarcasm playfully",
+                f'"Bold of you to assume you\'ve already got me figured out, {target}."\n\n'
+                f"{actor} raises an eyebrow and takes an unhurried step closer, clearly enjoying the flicker of surprise behind {{poss}} composed expression.",
+            ),
+            (
+                f"Surprise {target} with a sudden smile",
+                f'"Honestly? I was expecting a much colder lecture than that. Are you losing your edge, or are you actually enjoying this?"\n\n'
+                f"{actor} laughs softly under a breath and leans casually against the nearest edge, watching {target} with bright, unguarded curiosity.",
+            ),
+        ]
+        o1 = _opt(*pool1[seed])
 
     if is_question:
-        o2 = _opt(
-            f"Answer honestly & flip the question",
-            f'"If you really want the truth, I\'m still figuring it out myself."\n\n'
-            f"{actor} lets out a quiet breath and looks straight back at {target}.\n\n"
-            f'"Your turn — why are you watching me so closely?"',
-        )
+        pool2 = [
+            (
+                "Answer honestly & flip the question",
+                f'"If you really want the honest answer? I\'m making half of this up as I go — and somehow it\'s still working."\n\n'
+                f"{actor} lets out a quiet, candid breath and looks straight back at {target}, dropping the usual act for a heartbeat.\n\n"
+                f'"Your turn, {target}. Why are you watching me so closely?"',
+            ),
+            (
+                f"Dodge the question & tease {target}",
+                f'"Wouldn\'t you like to know? Where\'s the fun if I hand you every answer on a silver platter?"\n\n'
+                f"{actor} flashes a knowing glance over a shoulder, deliberately leaving just enough mystery hanging in the air to pull {target} in.",
+            ),
+            (
+                "Give a quiet, heartfelt reply",
+                f'"...Because for once, I didn\'t want to run away from what happens next."\n\n'
+                f"The words come out softer than {actor} meant them to. Silence settles around them as {actor} waits to see whether {target} will mock it — or meet it halfway.",
+            ),
+        ]
+        o2 = _opt(*pool2[(seed + 1) % 3])
     elif has_tension:
-        o2 = _opt(
-            f"Ask what {{subj}}{{be_contr}} protecting",
-            f'"You don\'t guard yourself like that for no reason, {target}."\n\n'
-            f"{actor} softens the tone slightly, stepping just close enough to read the flicker in {target}'s eyes.\n\n"
-            '"What are you really trying to protect?"',
-        )
+        pool2 = [
+            (
+                f"Ask what {{subj}}{{be_contr}} protecting",
+                f'"You don\'t guard yourself like that for no reason, {target}. Every time we get close to the truth, you put that wall right back up."\n\n'
+                f"{actor} softens the tone and takes a quiet step closer, close enough to read the slightest flicker in {target}'s eyes before {{subj}} can hide it.\n\n"
+                f'"What are you really trying to protect?"',
+            ),
+            (
+                f"Press {target} for the real story",
+                f'"Stop talking in riddles and just tell me. Whatever is coming, I\'d rather face it with my eyes open."\n\n'
+                f"{actor} holds ground steadily, refusing to let {target} deflect the moment with another careful half-truth.",
+            ),
+            (
+                "Lower your voice & read between the lines",
+                f'"Wait... you\'re not warning me off because you think I\'ll fail. You\'re worried about what happens if I don\'t."\n\n'
+                f"{actor} watches {target}'s reaction closely, letting the quiet realization hang between them.",
+            ),
+        ]
+        o2 = _opt(*pool2[(seed + 1) % 3])
     else:
-        o2 = _opt(
-            f"Ask what's really on {{poss}} mind",
-            f'"You\'ve been quiet for a second there — what are you actually thinking?"\n\n'
-            f"{actor} tilts a head curiously, resting an arm loosely and waiting for {target} to drop the rehearsed answer.",
-        )
+        pool2 = [
+            (
+                f"Ask what's really on {{poss}} mind",
+                f'"You\'ve had that look in your eyes for the last five minutes — like you\'re calculating ten steps ahead and still not sure about one of them."\n\n'
+                f"{actor} tilts a head curiously, stepping a fraction closer to {target}.\n\n"
+                f'"Drop the rehearsed answer for once. What are you actually thinking?"',
+            ),
+            (
+                f"Invite {target} to open up a little",
+                f'"You always make everything sound so effortless, {target}. Tell me something real — what do you actually want out of tonight?"\n\n'
+                f"{actor} studies {{obj}} quietly, giving {target} space to answer without any of the usual pressure.",
+            ),
+            (
+                f"Catch a subtle detail about {target}",
+                f'"Hold on — don\'t look away yet. You just hesitated."\n\n'
+                f"{actor} notices the tiny shift in {target}'s posture and smiles faintly, curiosity winning out over caution.",
+            ),
+        ]
+        o2 = _opt(*pool2[(seed + 1) % 3])
 
     if has_tension:
-        o3 = _opt(
-            "Stand your ground & push back",
-            f'"Don\'t try to intimidate me, {target}. It won\'t work."\n\n'
-            f"{actor} stands firm without stepping back an inch, chin lifted and gaze locked steadily onto {{obj}}.",
-        )
+        pool3 = [
+            (
+                "Stand your ground & push back",
+                f'"Don\'t try to intimidate me, {target}. You should know by now that backing down isn\'t really my style."\n\n'
+                f"{actor} stands firm without giving up an inch of ground, chin lifted and eyes locked steadily onto {{obj}} as the air crackles between them.",
+            ),
+            (
+                f"Turn the tables on {target}",
+                f'"Interesting theory. Too bad you forgot one small detail — I\'m not the one cornered here."\n\n'
+                f"{actor} steps right past {target}'s warning with calm defiance, watching to see whether {{subj}} will actually try to stop it.",
+            ),
+            (
+                "Call a tense truce for now",
+                f'"Look — we can keep trading threats all night, or we can actually get through this alive first. Your choice."\n\n'
+                f"{actor} exhales slowly and lowers a guard just a fraction, keeping sharp eyes on {target}.",
+            ),
+        ]
+        o3 = _opt(*pool3[(seed + 2) % 3])
     elif is_close:
-        o3 = _opt(
-            f"Brush past {target} to see if {{subj}} stops you",
-            f'"Well, if that\'s all you have to say, I guess I\'ll head out."\n\n'
-            f"{actor} turns smoothly and brushes just past {target}'s shoulder, half-smiling — clearly testing whether {{subj}} will reach out and stop it.",
-        )
+        pool3 = [
+            (
+                f"Brush past {target} to see if {{subj}} stops you",
+                f'"Well, if you\'re really going to pretend you have nothing else to say, I guess I\'ll head out before I overstay my welcome."\n\n'
+                f"{actor} turns smoothly and brushes just past {target}'s shoulder with a faint, knowing half-smile — clearly testing whether {{subj}} will reach out and catch a wrist.",
+            ),
+            (
+                f"Whisper a daring challenge",
+                f'"Keep staring at me like that and I might start thinking you actually missed me."\n\n'
+                f"{actor} murmurs it just loud enough for {target} to hear, then takes a playful step back before {{subj}} can recover.",
+            ),
+            (
+                "Pretend to leave — then look back",
+                f"{actor} takes two slow steps toward the doorway, pauses with a hand on the frame, and glances back over a shoulder at {target}.\n\n"
+                f'"...Are you coming, or are you really going to let me walk away?"',
+            ),
+        ]
+        o3 = _opt(*pool3[(seed + 2) % 3])
     else:
-        o3 = _opt(
-            f"Act unbothered & test {{poss}} reaction",
-            f'"Suit yourself. I wasn\'t asking for your approval anyway."\n\n'
-            f"{actor} turns half-away with an unbothered shrug, glancing back over a shoulder just enough to catch {target}'s reaction.",
-        )
+        pool3 = [
+            (
+                f"Act unbothered & test {{poss}} reaction",
+                f'"Suit yourself, {target}. I wasn\'t asking for your permission — or your approval — anyway."\n\n'
+                f"{actor} turns half-away with an unbothered shrug, pretending to lose interest while glancing back just enough to catch {target}'s reaction.",
+            ),
+            (
+                "Change the pace & take the lead",
+                f'"Tch — fine, if you\'re just going to stand there analyzing me, I\'m moving on without you."\n\n'
+                f"{actor} brushes past {target} with sudden determination, heading straight toward the next doorway — though not quite fast enough to leave {{obj}} behind.\n\n"
+                f'"Well? Coming or not?"',
+            ),
+            (
+                f"Keep a cool distance & watch {target}",
+                f'"Noted. Let\'s see how long that confidence lasts once things actually get interesting."\n\n'
+                f"{actor} leans back calmly with a composed half-smile, letting {target} make the next move.",
+            ),
+        ]
+        o3 = _opt(*pool3[(seed + 2) % 3])
 
     if p is NEUTRAL_PRONOUNS:
         o3["label"] = o3["label"].replace("they stops you", "they stop you")

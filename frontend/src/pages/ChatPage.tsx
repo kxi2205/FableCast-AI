@@ -162,6 +162,13 @@ export function ChatPage() {
   }, [sessionId]);
 
   useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+  }, [input]);
+
+  useEffect(() => {
     if (!user) return;
     api.listPersonas().then(setPersonas).catch(() => {});
   }, [user]);
@@ -1029,7 +1036,7 @@ export function ChatPage() {
                     ? `Direct the next plot beat...`
                     : `Say something in-character...`
               }
-              className="max-h-32 min-h-[42px] flex-1 resize-none rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-[13px] text-white placeholder-zinc-500 outline-none focus:border-violet-400/70 sm:max-h-36 sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm"
+              className="max-h-44 min-h-[42px] flex-1 resize-none rounded-xl border border-violet-400/25 bg-[#0c0e1e] px-3 py-2 text-[13px] text-white placeholder-zinc-500 outline-none focus:border-violet-400/70 sm:max-h-48 sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm"
             />
             <button
               type="submit"
