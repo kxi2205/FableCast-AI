@@ -876,7 +876,6 @@ export function ChatPage() {
                           setInput(fullMsg);
                           requestAnimationFrame(() => inputRef.current?.focus());
                         }}
-                        title={fullMsg}
                         className="group flex items-start gap-2 rounded-xl border border-violet-400/25 bg-[#141833]/90 px-2.5 py-2 text-left text-[11px] font-medium leading-snug text-zinc-200 transition hover:border-fuchsia-400/60 hover:bg-[#1b2046] hover:text-white active:scale-[0.99] disabled:opacity-50 sm:text-xs"
                       >
                         <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-violet-500/25 text-[10px] font-extrabold text-violet-200 group-hover:bg-fuchsia-500/35">
