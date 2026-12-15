@@ -264,7 +264,7 @@ async def create_chat(
         user_persona_id=persona.id if persona else None,
         title=session_title[:160],
         greeting_index=g_index,
-        affinity_score=15,
+        affinity_score=10,
         suggested_choices=initial_choices,
         trope_id=trope.id if trope else "",
     )
@@ -746,8 +746,16 @@ async def send_message(
             assistant_msgs.append(msg)
 
     combined_assistant_text = " ".join(m.content for m in assistant_msgs)
-    old_affinity = 15 if session.affinity_score is None else int(session.affinity_score)
-    affinity_delta = compute_affinity_delta(user_msg.content, combined_assistant_text)
+    old_affinity = 10 if session.affinity_score is None else int(session.affinity_score)
+    prev_user_msgs = [m for m in all_messages[:-1] if m.sender_type == "user"]
+    prev_user_text = prev_user_msgs[-1].content if prev_user_msgs else ""
+    affinity_delta = compute_affinity_delta(
+        user_msg.content,
+        combined_assistant_text,
+        current_score=old_affinity,
+        bot=session.character,
+        previous_user_message=prev_user_text,
+    )
     new_affinity = max(-50, min(100, old_affinity + affinity_delta))
     session.affinity_score = new_affinity
     aff_stage, aff_next = get_affinity_meta(new_affinity)

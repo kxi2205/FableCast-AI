@@ -665,38 +665,41 @@ async def test_otome_tropes_choices_and_affinity(client: AsyncClient):
     assert chat_res.status_code == 201
     detail = chat_res.json()
     assert detail["trope_id"] == "midnight_shrine"
-    assert detail["affinity_score"] == 15
+    assert detail["affinity_score"] == 10
     assert detail["affinity_stage"] == "Stranger"
     assert len(detail["suggested_choices"]) == 3
     assert len(detail["character_secrets"]) == 3
     assert detail["character_secrets"][0]["unlocked"] is False
 
-    # 3. Send warm turns to raise affinity and unlock Lv.1 secret (>= 25)
+    # 3. Low-effort message earns 0 bond; premature love-bombing loses trust; thoughtful RP earns slow +1..+2
     sid = detail["id"]
-    turn1 = await client.post(
+    low_effort = await client.post(
         f"/api/chats/{sid}/messages",
-        json={
-            "content": "I smile warmly, step closer, and thank you gently for protecting me tonight.",
-            "message_type": "speech",
-        },
+        json={"content": "hi", "message_type": "speech"},
         headers=headers,
     )
-    assert turn1.status_code == 200
-    t1 = turn1.json()
-    assert t1["affinity_delta"] > 0
-    assert t1["affinity_score"] > 15
-    assert len(t1["suggested_choices"]) == 3
+    assert low_effort.status_code == 200
+    assert low_effort.json()["affinity_delta"] == 0
 
-    turn2 = await client.post(
+    premature = await client.post(
+        f"/api/chats/{sid}/messages",
+        json={"content": "I love you so much, kiss me right now and marry me!", "message_type": "speech"},
+        headers=headers,
+    )
+    assert premature.status_code == 200
+    assert premature.json()["affinity_delta"] < 0
+    after_drop = premature.json()["affinity_score"]
+
+    thoughtful = await client.post(
         f"/api/chats/{sid}/messages",
         json={
-            "content": "I trust you completely and hold your hand softly under the moonlight, promising to stay.",
+            "content": "I smile gently and listen with honest respect, promising to help keep this shrine safe tonight. Why did you really stay up here alone?",
             "message_type": "speech",
         },
         headers=headers,
     )
-    assert turn2.status_code == 200
-    t2 = turn2.json()
-    assert t2["affinity_score"] >= 25
-    assert t2["affinity_stage"] == "Intriguing"
-    assert t2["character_secrets"][0]["unlocked"] is True
+    assert thoughtful.status_code == 200
+    t_body = thoughtful.json()
+    assert 1 <= t_body["affinity_delta"] <= 3
+    assert t_body["affinity_score"] > after_drop
+    assert len(t_body["suggested_choices"]) == 3

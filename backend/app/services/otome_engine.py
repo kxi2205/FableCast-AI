@@ -404,31 +404,102 @@ def affinity_prompt_directive(score: int) -> str:
 
 
 _WARM_RE = re.compile(
-    r"\b(smile|smiling|blush|softly|gently|thank|trust|protect|care|stay|closer|hand|hug|kiss|love|miss|promise|help|laugh|tease|teasing|warm|safe|sorry|forgive|admire|beautiful|handsome|cute|sweet|hold|lean|whisper)\b",
+    r"\b(smile|smiling|softly|gently|thank|trust|protect|care|stay|help|laugh|tease|teasing|warm|safe|sorry|forgive|understand|listen|honest|promise|respect|admire|remember|quietly)\b",
+    re.IGNORECASE,
+)
+_LOVEBOMB_RE = re.compile(
+    r"\b(i love you|love you|marry me|kiss me|be mine|obsessed with you|soulmate|kiss|make out|bedroom)\b",
     re.IGNORECASE,
 )
 _COLD_RE = re.compile(
-    r"\b(hate|idiot|stupid|shut up|leave me alone|betray|kill|attack|punch|slap|disgusting|ugly|boring|go away|never trust|liar|pathetic|useless|enemy)\b",
+    r"\b(hate|idiot|stupid|shut up|leave me alone|betray|kill|attack|punch|slap|disgusting|ugly|boring|go away|never trust|liar|pathetic|useless|enemy|annoying|loser)\b",
+    re.IGNORECASE,
+)
+_GUARDED_TRAITS_RE = re.compile(
+    r"\b(cold|stoic|guarded|blunt|cynical|brooding|ruthless|rational|haunted|aloof|sarcastic|rival|skeptical|suspicious)\b",
     re.IGNORECASE,
 )
 
 
-def compute_affinity_delta(user_message: str, assistant_text: str) -> int:
-    """Fast 0ms heuristic that shifts affinity based on player tone and scene energy."""
+def compute_affinity_delta(
+    user_message: str,
+    assistant_text: str,
+    *,
+    current_score: int = 10,
+    bot: Optional[CharacterBot] = None,
+    previous_user_message: str = "",
+) -> int:
+    """Realistic slow-burn affinity scoring:
+    - Zero free points for low-effort or repeated replies
+    - Premature love-bombing when still a Stranger loses trust (-2 to -3)
+    - Guarded/cold characters require thoughtful, genuine conversation (+1 to +2 max)
+    - Trust is slow to earn (+0..+3 max) and faster to lose (-2..-6)
+    """
     u = (user_message or "").strip()
     a = (assistant_text or "").strip()
-    warm_hits = len(_WARM_RE.findall(u))
-    cold_hits = len(_COLD_RE.findall(u))
-    bot_warm_hits = len(_WARM_RE.findall(a))
+    u_low = u.lower()
 
-    if cold_hits > warm_hits:
+    # 1. Hostility / insults / betrayal break trust quickly
+    cold_hits = len(_COLD_RE.findall(u))
+    warm_hits = len(_WARM_RE.findall(u))
+    if cold_hits > 0 and cold_hits >= warm_hits:
         return -min(6, 2 + cold_hits)
-    delta = 2  # Engaged turn baseline
-    if len(u) >= 40:
-        delta += 1
-    if warm_hits > 0:
-        delta += min(4, warm_hits + (1 if bot_warm_hits > 0 else 0))
-    return max(-6, min(7, delta))
+
+    # 2. Low-effort messages ("hi", "ok", "lol") or repeated spam earn 0 trust
+    if len(u) < 20:
+        return 0
+    if previous_user_message and u_low == previous_user_message.strip().lower():
+        return 0
+
+    # 3. Real humans find instant love-bombing suspicious when they barely know you
+    lovebomb_hits = len(_LOVEBOMB_RE.findall(u))
+    if lovebomb_hits > 0 and current_score < 30:
+        return -2 if lovebomb_hits == 1 else -3
+
+    # Check if this character has a guarded / cold / slow-burn personality
+    is_guarded = False
+    if bot is not None:
+        trait_blob = f"{bot.personality_traits or ''} {bot.short_description or ''} {bot.tagline or ''}"
+        is_guarded = bool(_GUARDED_TRAITS_RE.search(trait_blob))
+
+    # 4. Earned trust: requires genuine engagement, nuance, or emotional resonance
+    has_question = "?" in u
+    bot_warm_hits = len(_WARM_RE.findall(a))
+    depth_points = 0
+
+    if len(u) >= 45:
+        depth_points += 1
+    if len(u) >= 110:
+        depth_points += 1
+    if warm_hits >= 2:
+        depth_points += 1
+    elif warm_hits == 1 and (has_question or bot_warm_hits >= 1):
+        depth_points += 1
+    if lovebomb_hits > 0 and current_score >= 50:
+        depth_points += 1
+
+    # Guarded characters resist easy flattery early on
+    if is_guarded and current_score < 40:
+        if depth_points <= 1:
+            return 0
+        delta = 1 if depth_points <= 3 else 2
+    else:
+        if depth_points == 0:
+            return 0
+        if depth_points == 1:
+            delta = 1
+        elif depth_points <= 3:
+            delta = 2
+        else:
+            delta = 3
+
+    # Diminishing returns at high bond stages so Soulbound (90+) truly feels earned
+    if current_score >= 80:
+        delta = min(delta, 1)
+    elif current_score >= 55:
+        delta = min(delta, 2)
+
+    return max(-6, min(3, delta))
 
 
 def build_character_secrets(
