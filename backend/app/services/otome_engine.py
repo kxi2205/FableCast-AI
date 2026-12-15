@@ -13,6 +13,31 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from app.models.character import CharacterBot
+from app.models.chat import Message
+from app.models.story import Story
+from app.models.user import UserPersona
+from app.services.llm_router import generate_raw_text
+
+
+_TITLE_PREFIXES = ("duke ", "lord ", "lady ", "commander ", "professor ", "prof. ", "prince ", "princess ", "king ", "queen ", "sir ", "dr. ")
+
+
+def short_character_name(raw_name: str) -> str:
+    """Turn 'Vaelor, Starlight Kitsune' or 'Duke Cassian Veyron' into natural 'Vaelor' / 'Cassian' for narration."""
+    name = (raw_name or "").strip()
+    if not name:
+        return "them"
+    if "," in name:
+        name = name.split(",", 1)[0].strip()
+    low = name.lower()
+    for pref in _TITLE_PREFIXES:
+        if low.startswith(pref):
+            name = name[len(pref):].strip()
+            break
+    parts = name.split()
+    if len(parts) >= 2 and parts[0].lower() not in ("dan", "hu", "xiao"):
+        return parts[0]
+    return name
 
 
 @dataclass(frozen=True)
@@ -126,21 +151,23 @@ TROPE_STARTERS: list[TropeStarter] = [
         starter_choices=(
             (
                 "Meet {poss} gaze & rewrite the script",
-                '"Hiding? Hardly. I was just deciding how to ruin everyone\'s expectations tonight."\n\n'
-                "{{user}} steps away from the velvet curtains and meets {{char}}'s gaze calmly, smoothing down the banquet attire before walking right up to {obj}.\n\n"
-                '"Let\'s go downstairs. Try to keep up."',
+                '"Hiding? Hardly. I was just deciding how to ruin everyone\'s carefully rehearsed expectations tonight."\n\n'
+                "{{user}} steps away from the velvet curtains and meets {{char}}'s gaze without flinching, smoothing down the banquet attire before walking right up to {obj}. "
+                "Whatever tragic villainess arc the court thinks is coming next, {{user}} has zero intention of playing along.\n\n"
+                '"Let\'s go downstairs, {{char}}. Try to keep up — you might actually be surprised tonight."',
             ),
             (
                 "Ask why {subj} came to warn you",
-                '"Wait — why are you even up here instead of waiting by the heroine\'s side?"\n\n'
-                "{{user}} tilts a head suspiciously, studying {{char}}'s expression in the candlelight while keeping a careful step between them.\n\n"
-                '"Don\'t tell me you actually came to warn me."',
+                '"Wait a second — why are you even up here instead of waiting downstairs by the heroine\'s side?"\n\n'
+                "{{user}} tilts a head suspiciously, studying {{char}}'s face in the warm candlelight while keeping a deliberate step between them. "
+                "In the original story, {subj} never once came to this room before the banquet.\n\n"
+                '"Don\'t tell me you actually came all this way just to warn me."',
             ),
             (
                 "Propose a secret deal before the banquet",
-                '"Before we walk into that viper\'s nest, how about we make a deal?"\n\n'
-                "{{user}} smirks faintly and steps closer to {{char}}, lowering a voice so no servant outside the hall can hear.\n\n"
-                '"Back me up tonight, and I\'ll give you something far more useful than a scandal."',
+                '"Before we walk into that viper\'s nest downstairs, how about we strike a little deal?"\n\n'
+                "{{user}} smirks faintly and steps closer to {{char}}, lowering a voice so no eavesdropping servant outside the hall can catch a single word.\n\n"
+                '"Back me up tonight when the court turns on me, and I\'ll give you something far more useful than a petty noble scandal. Interested?"',
             ),
         ),
     ),
@@ -162,21 +189,21 @@ TROPE_STARTERS: list[TropeStarter] = [
         starter_choices=(
             (
                 "Grin up & challenge {poss} attitude",
-                '"Big talk for someone lounging on the roof while I\'m the one carrying the lantern."\n\n'
-                "{{user}} plants a hand on a hip and grins up at {{char}} under the moonlight, completely unfazed by {poss} sharp tone.\n\n"
-                '"Come down here and show me what \'keeping up\' looks like."',
+                '"Big talk for someone lounging lazily on the roof while I\'m the one hauling a lantern up three hundred mountain steps."\n\n'
+                "{{user}} plants a hand on a hip and grins straight up at {{char}} under the silver moonlight, completely unfazed by {poss} sharp, dismissive tone.\n\n"
+                '"Come down here and show me what \'keeping up\' actually looks like — unless you\'re all talk."',
             ),
             (
                 "Ask what {subj}{be_contr} guarding up there",
-                '"And who exactly put you in charge of watching the shrine at midnight?"\n\n'
-                "{{user}} lifts the lantern higher, letting the warm glow spill up toward {{char}}'s perch on the eaves.\n\n"
-                '"Are you actually guarding this place, or just bored?"',
+                '"And who exactly put you in charge of judging the shrine\'s new caretaker at midnight?"\n\n'
+                "{{user}} lifts the lantern higher, letting the warm golden glow spill up across the carved eaves toward {{char}}'s perch.\n\n"
+                '"Are you actually guarding something sacred up there, or are you just that bored?"',
             ),
             (
                 "Ignore {poss} teasing & tend the shrine",
-                '"Noted. Feel free to stay up there and supervise, then."\n\n'
-                "{{user}} sets the lantern neatly on the stone steps and calmly begins straightening the fallen talismans, pretending not to notice {{char}} watching.\n\n"
-                '"Unless you plan on helping instead of lecturing."',
+                '"Noted. Feel free to sit up there and supervise like royalty, then."\n\n'
+                "{{user}} sets the lantern neatly on the mossy stone steps and calmly begins straightening the wind-scattered talismans, pointedly pretending not to feel {{char}}'s eyes tracking every move.\n\n"
+                '"Though if you\'re planning to lecture me all night, you might as well make yourself useful."',
             ),
         ),
     ),
@@ -198,19 +225,22 @@ TROPE_STARTERS: list[TropeStarter] = [
         starter_choices=(
             (
                 "Catch the cloak & tease {obj}",
-                '"Careful — if you keep acting this thoughtful, people might think you\'ve gone soft on me."\n\n'
-                "{{user}} catches the cloak cleanly and wraps it around soaked shoulders, shooting {{char}} an amused sidelong glance across the firelight.",
+                '"Careful, {{char}} — if you keep acting this thoughtful, people might start thinking my worst rival has gone soft on me."\n\n'
+                "{{user}} catches the dry cloak cleanly and pulls it over soaked shoulders, shooting {{char}} an amused sidelong glance across the crackling firelight as rain lashes the stone archway behind them.\n\n"
+                '"Relax, I won\'t tell your faction. Probably."',
             ),
             (
                 "Ask why {subj} really chose this truce",
-                '"You could\'ve left me out in the storm and made your job easier."\n\n'
-                "{{user}} moves a little closer to the crackling fire, eyes fixed steadily on {{char}} as thunder rumbles overhead.\n\n"
-                '"So why call a truce tonight?"',
+                '"You could\'ve left me out in the storm and made your job a whole lot easier tonight."\n\n'
+                "{{user}} moves closer to the fire, holding chilled hands near the embers while keeping eyes fixed steadily on {{char}} as thunder rumbles overhead. "
+                "After everything between their two sides, a sudden ceasefire feels far too deliberate.\n\n"
+                '"Drop the sharp act for one second — why did you really call a truce?"',
             ),
             (
                 "Fire back a sharp retort",
-                '"Bold of you to assume you\'re the one who\'ll win next time."\n\n'
-                "{{user}} drapes the cloak over one shoulder without letting a guard drop, resting a hand casually near a weapon while meeting {{char}}'s eyes.",
+                '"Bold of you to assume you\'re the one who\'ll be standing at the end of our next fight."\n\n'
+                "{{user}} drapes the cloak over one shoulder without letting a guard drop for a second, resting a hand casually near a blade while meeting {{char}}'s eyes with an unbothered smirk.\n\n"
+                '"Still... I\'ll take the dry cloak. Wouldn\'t want to beat you with a fever."',
             ),
         ),
     ),
@@ -401,79 +431,170 @@ def compute_affinity_delta(user_message: str, assistant_text: str) -> int:
     return max(-6, min(7, delta))
 
 
-def build_character_secrets(bot: Optional[CharacterBot], affinity_score: int) -> list[dict]:
-    """Generate 3 milestone-gated unlockable character secrets from the character's lore."""
-    if bot is None:
+def build_character_secrets(
+    bot: Optional[CharacterBot],
+    affinity_score: int,
+    *,
+    stored_secrets: Optional[dict] = None,
+    story: Optional[Story] = None,
+) -> list[dict]:
+    """Return 3 milestone-gated secrets tailored to the live story or individual chat (never public wiki bios)."""
+    if bot is None and story is None:
         return []
 
-    name = bot.name
+    saved = stored_secrets if isinstance(stored_secrets, dict) else {}
+    is_story = story is not None
+    name = short_character_name(bot.name) if bot is not None else (story.title if story else "Your Lead")
     p = detect_character_pronouns(bot)
-    raw_pool = " ".join(
-        part.strip()
-        for part in [
-            bot.backstory or "",
-            bot.personality_traits or "",
-            bot.character_definition or "",
-            bot.scenario or "",
-            bot.tagline or "",
-        ]
-        if part and part.strip()
-    )
-    sentences = [
-        s.strip()
-        for s in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", raw_pool))
-        if len(s.strip()) >= 22
-    ]
 
-    def _pick(idx: int, fallback: str) -> str:
-        if idx < len(sentences):
-            snippet = sentences[idx]
-            return snippet[:200] + ("..." if len(snippet) > 200 else "")
-        return apply_pronouns(fallback, p)
-
-    milestones = [
-        (
-            1,
-            25,
-            "First Crack in the Armor",
-            _pick(
-                0,
-                f"Behind {name}'s composed exterior, {{subj}} quietly notices every small detail you say and remembers it long after the scene ends.",
-            ),
-        ),
-        (
-            2,
-            55,
-            "Hidden Motive",
-            _pick(
+    if is_story and story is not None:
+        milestones = [
+            (
                 1,
-                f"{name} rarely lets anyone this close — {{poss}} guarded habits exist because of a past promise {{subj}} swore never to break again.",
+                25,
+                "Unspoken Tension",
+                f"Hidden within '{story.title}', your latest choice quietly shifted how the cast views you — someone in the room is already recalculating their next move around you.",
             ),
-        ),
-        (
-            3,
-            85,
-            "Innermost Confession",
-            _pick(
+            (
                 2,
-                f"More than anything, {name} fears losing the quiet refuge {{subj}} {{has}} started to find whenever you are in the room.",
+                55,
+                "Behind the Plot",
+                f"Beneath the surface of '{story.title}', a key character is hiding a personal motive tied directly to your presence in this chapter.",
             ),
-        ),
-    ]
+            (
+                3,
+                85,
+                "The True Confession",
+                f"By now, the storyline has bent irreversibly around your bond — what started as a role in '{story.title}' has become something they refuse to lose.",
+            ),
+        ]
+    else:
+        milestones = [
+            (
+                1,
+                25,
+                "First Crack in the Armor",
+                apply_pronouns(
+                    f"Despite {name}'s composed front, {{subj}} caught {{refl}} paying far closer attention to you than {{subj}} ever intended to admit.",
+                    p,
+                ),
+            ),
+            (
+                2,
+                55,
+                "What They Won't Say Out Loud",
+                apply_pronouns(
+                    f"{name} keeps {{poss}} guard up around almost everyone — yet your recent conversation quietly lingered in {{poss}} mind long after the words were spoken.",
+                    p,
+                ),
+            ),
+            (
+                3,
+                85,
+                "Innermost Confession",
+                apply_pronouns(
+                    f"More than anything, {name} has begun to dread the thought of this story ending — and would quietly rewrite {{poss}} own rules just to keep you close.",
+                    p,
+                ),
+            ),
+        ]
 
     out: list[dict] = []
-    for level, req, title, secret_text in milestones:
+    for level, req, title, fallback_text in milestones:
         unlocked = affinity_score >= req
+        custom_text = str(saved.get(str(level)) or "").strip()
+        if unlocked:
+            content = custom_text or fallback_text
+        else:
+            content = (
+                f"Reach {req} Bond in this story to uncover a hidden plot secret."
+                if is_story
+                else f"Reach {req} Bond to unlock a secret {name} is hiding from you."
+            )
         out.append(
             {
                 "level": level,
                 "required_affinity": req,
                 "title": title,
                 "unlocked": unlocked,
-                "content": secret_text if unlocked else f"Reach {req} Affinity to unlock this secret.",
+                "content": content,
             }
         )
     return out
+
+
+async def generate_unlocked_secret(
+    *,
+    level: int,
+    bot: Optional[CharacterBot],
+    story: Optional[Story],
+    persona: Optional[UserPersona],
+    user_name: str,
+    recent_messages: list[Message],
+    current_chapter_index: int = 0,
+) -> Optional[str]:
+    """Use the AI (only on milestone unlock: 25/55/85) to craft a genuine secret from the live chat or story."""
+    recent_lines = []
+    for m in recent_messages[-8:]:
+        who = m.speaker_name or m.sender_type
+        recent_lines.append(f"{who}: {m.content[:240]}")
+    transcript = "\n".join(recent_lines)
+
+    depth_label = {
+        1: "a subtle, intriguing first secret or unguarded inner thought",
+        2: "a deeper hidden motive, vulnerability, or secret confession",
+        3: "an intense, heartfelt innermost secret or devotion confession",
+    }.get(level, "a hidden secret")
+
+    if story is not None:
+        chapters = sorted(story.chapters or [], key=lambda c: c.chapter_number)
+        ch_title = ""
+        if chapters:
+            idx = min(max(0, current_chapter_index), len(chapters) - 1)
+            ch_title = f"Chapter {chapters[idx].chapter_number}: {chapters[idx].title}"
+        sys_prompt = (
+            "You are the narrative secret-keeper for Lunafable AI, an interactive otome & story platform. "
+            f"Write {depth_label} (2-3 vivid sentences, max 55 words) grounded STRICTLY in the story being played and what just happened with {user_name}. "
+            "Reveal a hidden behind-the-scenes motive, unspoken feeling from a cast member, or story twist connected to this exact moment. "
+            "Do NOT repeat public synopsis lines or generic wiki facts. Output plain prose only (no quotes, no bullet points, no markdown headings)."
+        )
+        user_ctx = (
+            f"Story: {story.title} ({story.genre})\n"
+            f"Current Chapter: {ch_title}\n"
+            f"Synopsis: {(story.synopsis or '')[:300]}\n"
+            f"Player ({user_name}) Persona: {(persona.description if persona and persona.description else 'Not specified')[:260]}\n"
+            f"Recent Scene:\n{transcript}"
+        )
+    elif bot is not None:
+        sys_prompt = (
+            "You are the inner-thought secret-keeper for Lunafable AI, an interactive otome & character roleplay platform. "
+            f"Write {depth_label} (2-3 vivid sentences, max 55 words) about what {bot.name} is secretly thinking or hiding regarding {user_name} RIGHT NOW. "
+            "Base it on the character's personality, the user's persona/description, and what actually happened in their recent chat. "
+            "NEVER recite public franchise/wiki bio facts or generic background lore — reveal a personal, intimate secret born from this specific conversation. "
+            "Output plain prose only (no quotes, no bullet points, no markdown)."
+        )
+        user_ctx = (
+            f"Character: {bot.name}\n"
+            f"Personality: {(bot.personality_traits or bot.short_description or '')[:300]}\n"
+            f"User ({user_name}) Description/Persona: {(persona.description if persona and persona.description else 'Not specified')[:300]}\n"
+            f"Recent Chat:\n{transcript}"
+        )
+    else:
+        return None
+
+    try:
+        raw, provider = await generate_raw_text(
+            system_prompt=sys_prompt,
+            history=[{"role": "user", "content": user_ctx}],
+            max_tokens=150,
+            temperature=0.85,
+        )
+        if provider == "demo" or not raw:
+            return None
+        cleaned = re.sub(r"\s+", " ", raw).strip().strip('"').strip("'")
+        return cleaned[:320] if len(cleaned) >= 20 else None
+    except Exception:
+        return None
 
 
 def generate_turn_choices(
@@ -488,7 +609,7 @@ def generate_turn_choices(
     """Build 3 crisp Visual-Novel choice buttons, each expanding into a rich dialogue + scene message."""
     p = detect_character_pronouns(bot, extra_text=assistant_text)
     text = (assistant_text or "").lower()
-    target = speaker_name.strip() if speaker_name and speaker_name.lower() != "scene" else p.obj
+    target = short_character_name(speaker_name) if speaker_name and speaker_name.lower() != "scene" else p.obj
     actor = user_name.strip() if user_name and user_name.strip() else "You"
     is_question = "?" in assistant_text
     has_offer = any(w in text for w in ("hand", "come", "follow", "join", "take", "offer", "deal", "promise", "stay"))

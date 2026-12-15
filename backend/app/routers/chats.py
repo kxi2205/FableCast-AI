@@ -54,9 +54,11 @@ from app.services.otome_engine import (
     compute_affinity_delta,
     detect_character_pronouns,
     generate_turn_choices,
+    generate_unlocked_secret,
     get_affinity_meta,
     get_trope,
     normalize_choices,
+    short_character_name,
 )
 from app.services.story_engine import (
     generate_story_opening,
@@ -232,10 +234,11 @@ async def create_chat(
         opening_text = apply_pronouns(
             expand_macros(trope.opening_line, bot.name, user_name), bot_pronouns
         )
+        short_bot = short_character_name(bot.name)
         initial_choices = [
             {
-                "label": apply_pronouns(expand_macros(lbl, bot.name, user_name), bot_pronouns),
-                "message": apply_pronouns(expand_macros(msg, bot.name, user_name), bot_pronouns),
+                "label": apply_pronouns(expand_macros(lbl, short_bot, user_name), bot_pronouns),
+                "message": apply_pronouns(expand_macros(msg, short_bot, user_name), bot_pronouns),
             }
             for lbl, msg in trope.starter_choices
         ]
@@ -504,7 +507,12 @@ async def get_chat(
         )
     secrets_out = [
         CharacterSecretOut(**s)
-        for s in build_character_secrets(session.character, aff_score)
+        for s in build_character_secrets(
+            session.character,
+            aff_score,
+            stored_secrets=session.unlocked_secrets,
+            story=session.story,
+        )
     ]
 
     return ChatSessionDetail(
@@ -758,13 +766,45 @@ async def send_message(
     )
     session.suggested_choices = new_choices
 
-    old_secrets = build_character_secrets(session.character, old_affinity)
-    new_secrets = build_character_secrets(session.character, new_affinity)
+    saved_secrets = dict(session.unlocked_secrets or {})
+    old_secrets = build_character_secrets(
+        session.character,
+        old_affinity,
+        stored_secrets=saved_secrets,
+        story=session.story,
+    )
+    probe_new = build_character_secrets(
+        session.character,
+        new_affinity,
+        stored_secrets=saved_secrets,
+        story=session.story,
+    )
     newly_unlocked_secret = None
-    for prev_s, curr_s in zip(old_secrets, new_secrets):
+    for prev_s, curr_s in zip(old_secrets, probe_new):
         if not prev_s["unlocked"] and curr_s["unlocked"]:
             newly_unlocked_secret = curr_s["title"]
+            lvl_key = str(curr_s["level"])
+            if lvl_key not in saved_secrets:
+                ai_secret = await generate_unlocked_secret(
+                    level=curr_s["level"],
+                    bot=session.character,
+                    story=session.story,
+                    persona=persona,
+                    user_name=user_name,
+                    recent_messages=all_messages + assistant_msgs,
+                    current_chapter_index=session.current_chapter_index or 0,
+                )
+                if ai_secret:
+                    saved_secrets[lvl_key] = ai_secret
+                    session.unlocked_secrets = saved_secrets
             break
+
+    new_secrets = build_character_secrets(
+        session.character,
+        new_affinity,
+        stored_secrets=saved_secrets,
+        story=session.story,
+    )
 
     session.updated_at = datetime.now(timezone.utc)
     await db.commit()

@@ -97,6 +97,7 @@ async def init_db() -> None:
                 ("chat_sessions", "current_chapter_index", "INTEGER DEFAULT 0"),
                 ("chat_sessions", "affinity_score", "INTEGER DEFAULT 15"),
                 ("chat_sessions", "suggested_choices", "JSON DEFAULT '[]'"),
+                ("chat_sessions", "unlocked_secrets", "JSON DEFAULT '{}'"),
                 ("chat_sessions", "trope_id", "VARCHAR(60) DEFAULT ''"),
                 ("chat_sessions", "published_summary", "TEXT DEFAULT ''"),
                 ("chat_sessions", "published_at", "DATETIME"),
@@ -117,6 +118,7 @@ async def init_db() -> None:
             for stmt in [
                 "ALTER TABLE chat_sessions ADD COLUMN IF NOT EXISTS affinity_score INTEGER DEFAULT 15",
                 "ALTER TABLE chat_sessions ADD COLUMN IF NOT EXISTS suggested_choices JSONB DEFAULT '[]'::jsonb",
+                "ALTER TABLE chat_sessions ADD COLUMN IF NOT EXISTS unlocked_secrets JSONB DEFAULT '{}'::jsonb",
                 "ALTER TABLE chat_sessions ADD COLUMN IF NOT EXISTS trope_id VARCHAR(60) DEFAULT ''",
             ]:
                 await conn.execute(text(stmt))
