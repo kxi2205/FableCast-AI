@@ -1,10 +1,10 @@
-# Fablecast AI — One-Command Auto-Reloading Dev Launcher
+﻿# Lunafable AI — One-Command Auto-Reloading Dev Launcher
 # Launches FastAPI (with --reload) and Vite (with HMR + config auto-restart) together.
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-Write-Host "Starting Fablecast AI (Backend :8000 + Frontend :5173) with auto-reload..." -ForegroundColor Magenta
+Write-Host "Starting Lunafable AI (Backend :8000 + Frontend :5173) with auto-reload..." -ForegroundColor Magenta
 
 $backendProc = Start-Process -FilePath "uv" `
     -ArgumentList @("--directory", "$Root\backend", "run", "uvicorn", "app.main:app", "--reload", "--reload-dir", "app", "--port", "8000") `

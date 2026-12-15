@@ -1,7 +1,7 @@
 [project]
 name = "fablecast-backend"
 version = "0.1.0"
-description = "Fablecast AI — Interactive AI Characters & Recastable Storytelling Platform Backend"
+description = "Lunafable AI — Interactive AI Characters & Recastable Storytelling Platform Backend"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115.0",

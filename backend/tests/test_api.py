@@ -6,7 +6,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 # Use an isolated temporary SQLite database for tests
-_tmp_dir = tempfile.mkdtemp(prefix="fablecast_test_")
+_tmp_dir = tempfile.mkdtemp(prefix="lunafable_test_")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{(Path(_tmp_dir) / 'test.db').as_posix()}"
 os.environ["LLM_PROVIDER"] = "demo"
 
@@ -51,7 +51,7 @@ async def test_auth_personas_character_studio_and_multimode_chat(client: AsyncCl
         "/api/auth/signup",
         json={
             "username": "founder_khush",
-            "email": "founder@fablecast.ai",
+            "email": "founder@lunafable.ai",
             "password": "supersecretpassword",
             "display_name": "Khush",
         },
@@ -549,7 +549,7 @@ async def test_monetization_reward_pass_boost_and_plus_tier(client: AsyncClient)
     assert disc_after[0]["id"] == public_mine["id"]
     assert disc_after[0]["is_featured"] is True
 
-    # 5. Toggle Fablecast Plus demo plan
+    # 5. Toggle Lunafable Plus demo plan
     plus = await client.post("/api/monetization/toggle-plus-demo", headers=headers)
     assert plus.status_code == 200
     assert plus.json()["plan_tier"] == "plus"
@@ -561,7 +561,7 @@ async def test_retry_variants_navigation_and_free_limit(client: AsyncClient):
         "/api/auth/signup",
         json={
             "username": "retry_tester",
-            "email": "retry@fablecast.dev",
+            "email": "retry@lunafable.dev",
             "password": "supersecretpassword",
             "display_name": "Retry Tester",
         },
@@ -620,7 +620,7 @@ async def test_retry_variants_navigation_and_free_limit(client: AsyncClient):
     assert blocked.status_code == 402
     assert "20 retries" in blocked.json()["detail"]
 
-    # Upgrade to Fablecast Plus -> retry #21 succeeds!
+    # Upgrade to Lunafable Plus -> retry #21 succeeds!
     plus = await client.post("/api/monetization/toggle-plus-demo", headers=headers)
     assert plus.status_code == 200
     unblocked = await client.post(f"/api/chats/{sid}/regenerate", headers=headers)
