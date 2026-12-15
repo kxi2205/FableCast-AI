@@ -482,7 +482,7 @@ def build_character_secrets(
             (
                 2,
                 55,
-                "What They Won't Say Out Loud",
+                apply_pronouns("What {Subj} Won't Say Out Loud", p),
                 apply_pronouns(
                     f"{name} keeps {{poss}} guard up around almost everyone — yet your recent conversation quietly lingered in {{poss}} mind long after the words were spoken.",
                     p,

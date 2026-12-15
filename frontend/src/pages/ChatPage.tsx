@@ -1054,7 +1054,7 @@ export function ChatPage() {
       <aside className="cosmic-card hidden h-full min-h-0 flex-col gap-3.5 overflow-y-auto rounded-3xl p-3.5 lg:col-span-4 lg:flex xl:col-span-3">
         <div className="flex shrink-0 items-center justify-between border-b border-violet-500/15 pb-2">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-white">
-            Active Scene &amp; Cast
+            {isStory ? "Active Scene & Cast" : "Scene & Bond"}
           </h2>
           {session.is_published && (
             <Link
@@ -1067,15 +1067,9 @@ export function ChatPage() {
           )}
         </div>
 
-        {/* Active Scene Card */}
+        {/* Scene Summary Card */}
         <div className="shrink-0 rounded-2xl border border-violet-400/20 bg-[#0e1022] px-3 py-2.5">
-          <div className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
-            <span className="text-[10px] font-bold uppercase tracking-widest text-violet-300">
-              Active Scene
-            </span>
-          </div>
-          <h3 className="mt-1 truncate text-xs font-bold text-white">{sceneTitle}</h3>
+          <h3 className="truncate text-xs font-bold text-white">{sceneTitle}</h3>
           <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-400">
             {isStory
               ? session.story?.synopsis
