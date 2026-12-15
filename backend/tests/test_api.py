@@ -629,7 +629,6 @@ async def test_retry_variants_navigation_and_free_limit(client: AsyncClient):
     assert final_detail["last_turn_variant_count"] == 22
 
 
-@pytest.mark.asyncio
 async def test_otome_tropes_choices_and_affinity(client: AsyncClient):
     # 1. Public trope starters endpoint
     tropes_res = await client.get("/api/chats/tropes")

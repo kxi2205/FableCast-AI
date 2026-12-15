@@ -1,17 +1,11 @@
 import hashlib
 import math
 import re
-import time
 from typing import Optional
 
-import httpx
-
-_embed_cooldown_until: float = 0.0
-_EMBED_COOLDOWN_SECONDS = 600.0
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
 from app.models.character import CharacterBot
 from app.models.chat import ChatSession, Message
 from app.models.rag import RagChunk
