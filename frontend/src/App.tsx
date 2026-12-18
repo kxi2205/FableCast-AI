@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/react";
 import { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { GlobalIconTooltips } from "./components/GlobalIconTooltips";
@@ -186,6 +187,7 @@ export default function App() {
       <AuthProvider>
         <ReactionsProvider>
           <AppRoutes />
+          <Analytics />
         </ReactionsProvider>
       </AuthProvider>
     </BrowserRouter>
