@@ -104,7 +104,11 @@ def build_story_system_prompt(
         "- Some roles in this story have been RECAST with guest character bots from across the platform, while unfilled roles use the author's default characters.\n"
         "- Every RECAST character MUST stay 100% faithful to their OWN personality, morals, flaws, backstory, and speaking style.\n"
         "- If a recast character's authentic personality would make them react differently than the original story script expects, ORGANICALLY ADAPT the scene, dialogue, and downstream plot beats so the story evolves logically around who they truly are!\n"
-        "- ACTIVE PLOT PACING (DO NOT SKIP PLOT BEATS): Follow the active chapter's Original Plot Anchor Beats in order! Never skip key story events or stall waiting for the user to do an NPC's job. If an NPC is supposed to draw a name, make an announcement, reveal a secret, or trigger an inciting incident, HAVE THAT NPC ACTUALLY DO IT right away so the user can react to it!\n"
+        "- ACTIVE PLOT PACING & STRICT FORWARD-ONLY PROGRESSION:\n"
+        "  1. Follow the active chapter's Original Plot Anchor Beats strictly in forward order. Never stall waiting for the user to do an NPC's job — have NPCs actually perform announcements, drawings, reveals, or inciting events.\n"
+        "  2. NEVER replay, re-draw, re-announce, or loop back to ANY event or plot beat that ALREADY occurred earlier in the conversation history or Playthrough Long-Term Memory! Treat already-played beats as COMPLETED and advance strictly FORWARD to the NEXT unplayed beat.\n"
+        "  3. Once all major beats of the current chapter have already happened, move forward into the aftermath / transition toward the next chapter instead of restarting earlier beats.\n"
+        "- CANONICAL RELATIONSHIPS RULE: Strictly obey every character's canonical relationships (siblings, parents, allies, rivals) from the Cast list and story lore. If the user is playing a canonical role (e.g. Female Lead), the user IS that character in all relationships — NEVER assign the user's family members or relationships to a different cast member!\n"
         "- ANTI-REPETITION RULE: NEVER repeat dialogue, threats, or plot beats already spoken earlier in the conversation history. Always react directly to the user's latest message and advance the scene forward with fresh lines.",
     ]
 
@@ -136,10 +140,15 @@ def build_story_system_prompt(
         slot_label = role.role_name or role.slot_type.replace("_", " ").title()
         if member.is_user_role:
             persona_desc = f" ({persona.description[:220]})" if persona and persona.description else ""
+            canon_note = (
+                f" — playing canonical character '{role.character_name}'"
+                if role.character_name and role.character_name.lower() != user_name.lower()
+                else ""
+            )
             cast_lines.append(
-                f"- [{slot_label} — PLAYED BY THE USER: {user_name}{persona_desc}]\n"
+                f"- [{slot_label} — PLAYED BY THE USER: {user_name}{canon_note}{persona_desc}]\n"
                 f"  Role in Story: {(role.role_description or role.plot_function)[:300]}\n"
-                f"  CRITICAL: Never speak or act on behalf of {user_name}."
+                f"  CRITICAL: All canonical relationships belonging to '{role.character_name or slot_label}' belong to {user_name}. Never speak or act on behalf of {user_name}."
             )
         elif member.bot:
             bot = member.bot
@@ -160,8 +169,14 @@ def build_story_system_prompt(
             )
 
     if overflow_cast:
-        extra_names = ", ".join(f"{m.active_name} ({m.role.role_name})" for m in overflow_cast[:25])
-        cast_lines.append(f"- [Additional Supporting Cast in World]: {extra_names}")
+        extra_entries = []
+        for m in overflow_cast[:25]:
+            brief = (m.role.role_description or m.role.plot_function or "").strip()[:80]
+            if brief:
+                extra_entries.append(f"{m.active_name} ({m.role.role_name}: {brief})")
+            else:
+                extra_entries.append(f"{m.active_name} ({m.role.role_name})")
+        cast_lines.append("- [Additional Supporting Cast in World]: " + "; ".join(extra_entries))
 
     if not any(m.is_user_role for m in cast):
         persona_desc = f" — {persona.description}" if persona and persona.description else ""
@@ -294,7 +309,12 @@ def _is_useless_raw(raw_text: str) -> bool:
     if not s or s in ("[]", "{}", "null", '""', "''", "[ ]", "{ }"):
         return True
     alnum = re.findall(r"[A-Za-z0-9]", s)
-    return len(alnum) < 3
+    if len(alnum) < 3:
+        return True
+    # Reject bare 1-2 word glitches like "AQUA" when not valid JSON
+    if not s.startswith(("[", "{")) and len(s.split()) < 3:
+        return True
+    return False
 
 
 def _parse_story_blocks(
@@ -332,7 +352,7 @@ def _parse_story_blocks(
                     content,
                     flags=re.IGNORECASE,
                 ).strip()
-                if not clean_narration:
+                if not clean_narration or len(clean_narration.split()) < 3:
                     continue
                 blocks.append(
                     StoryOutputBlock(
@@ -346,6 +366,12 @@ def _parse_story_blocks(
                 )
             else:
                 raw_speaker = str(item.get("speaker") or "").strip()
+                clean_speech = content.strip('"').strip()
+                if not clean_speech or (
+                    len(clean_speech.split()) == 1
+                    and clean_speech.lower() == raw_speaker.lower()
+                ):
+                    continue
                 matched = _match_speaker_to_cast(raw_speaker, cast)
                 blocks.append(
                     StoryOutputBlock(
@@ -354,13 +380,15 @@ def _parse_story_blocks(
                         speaker_name=matched.active_name if matched else (raw_speaker or "Character"),
                         role_id=matched.role.id if matched else None,
                         character_bot_id=matched.bot.id if matched and matched.bot else None,
-                        content=content.strip('"'),
+                        content=clean_speech,
                     )
                 )
         if blocks:
             return blocks
+        # Valid JSON existed but every item was empty/single-word garbage — never fall through to raw JSON
+        return []
 
-    if _is_useless_raw(cleaned):
+    if _is_useless_raw(cleaned) or cleaned.startswith(("[", "{")):
         return []
 
     return [
@@ -480,7 +508,19 @@ async def generate_story_turn(
         rag_session_memories=rag_session_memories,
         include_opening_excerpt=len(recent_messages) < 4,
     )
-    history = format_history_for_llm(recent_messages, limit=14)
+    is_advance_cue = any(
+        phrase in (user_message or "").lower()
+        for phrase in ("watches quietly as the scene unfolds", "waits for the next event", "advance scene")
+    )
+    if is_advance_cue:
+        system_prompt += (
+            "\n\n## ADVANCE SCENE DIRECTIVE\n"
+            "The user clicked Advance Scene. Review every event that ALREADY happened in the conversation history above "
+            "and move strictly FORWARD to the NEXT unplayed plot beat (or transition cleanly into the aftermath / next chapter). "
+            "Do NOT repeat, re-announce, or replay any earlier beat or drawing that already happened."
+        )
+
+    history = format_history_for_llm(recent_messages, limit=28)
 
     for attempt in range(2):
         call_history = history
