@@ -762,8 +762,13 @@ async def send_message(
 
     primary_speaker = next(
         (m.speaker_name for m in assistant_msgs if m.sender_type == "character" and m.speaker_name),
-        session.character.name if session.character else "them",
+        None,
     )
+    if not primary_speaker:
+        primary_speaker = next(
+            (m.speaker_name for m in reversed(all_messages) if m.sender_type == "character" and m.speaker_name),
+            session.character.name if session.character else "",
+        )
     new_choices = generate_turn_choices(
         speaker_name=primary_speaker,
         assistant_text=combined_assistant_text,

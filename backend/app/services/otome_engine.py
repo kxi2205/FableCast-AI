@@ -680,7 +680,11 @@ def generate_turn_choices(
     """Build 3 crisp Visual-Novel choice buttons, each expanding into a rich dialogue + scene message."""
     p = detect_character_pronouns(bot, extra_text=assistant_text)
     text = (assistant_text or "").lower()
-    target = short_character_name(speaker_name) if speaker_name and speaker_name.lower() != "scene" else p.obj
+    raw_sp = (speaker_name or "").strip()
+    has_real_name = bool(raw_sp and raw_sp.lower() not in ("scene", "narrator", "them", "him", "her"))
+    target = short_character_name(raw_sp) if has_real_name else p.obj
+    voc = f", {target}" if has_real_name else ""
+    poss_target = f"{target}'s" if has_real_name else p.poss
     actor = user_name.strip() if user_name and user_name.strip() else "You"
     is_question = "?" in assistant_text
     has_offer = any(w in text for w in ("hand", "come", "follow", "join", "take", "offer", "deal", "promise", "stay"))
@@ -697,21 +701,21 @@ def generate_turn_choices(
         o1 = (
             _opt(
                 f"Confront {target} directly",
-                f'"Enough games, {target}. Say what you actually mean."\n\n'
+                f'"Enough games{voc}. Say what you actually mean."\n\n'
                 f"{actor} steps forward into the open, refusing to blink as tension tightens across the room.",
             )
             if has_tension
             else _opt(
                 f"Play along with {target}",
-                f'"Alright, {target} — let\'s see where this leads."\n\n'
+                f'"Alright{voc} — let\'s see where this leads."\n\n'
                 f"{actor} flashes a composed smile and moves right along with {target}, quietly watching everyone else's reactions.",
             )
         )
         o2 = (
             _opt(
-                f"Ask what {target} is hiding",
-                f'"You\'re leaving something out, {target}. What aren\'t you telling me?"\n\n'
-                f"{actor} narrows eyes slightly, studying {target}'s face for the slightest slip.",
+                f"Ask what {target if has_real_name else p.subj} {p.be if not has_real_name else 'is'} hiding",
+                f'"You\'re leaving something out{voc}. What aren\'t you telling me?"\n\n'
+                f"{actor} narrows eyes slightly, studying {poss_target} face for the slightest slip.",
             )
             if is_question or has_tension
             else _opt(
@@ -722,13 +726,13 @@ def generate_turn_choices(
         )
         o3 = (
             _opt(
-                f"Take {target}'s hand & move",
+                f"Take {poss_target} hand & move",
                 f'"Fine — I\'m trusting you on this."\n\n'
-                f"{actor} reaches out and takes {target}'s hand without hesitating, stepping forward into the next turn of the story.",
+                f"{actor} reaches out and takes {poss_target} hand without hesitating, stepping forward into the next turn of the story.",
             )
             if has_offer or is_close
             else _opt(
-                f"Keep your guard up",
+                "Keep your guard up",
                 f'"Slow down. I\'m not walking into this blind."\n\n'
                 f"{actor} holds ground calmly, watching {target} closely to see how {{subj}} reacts.",
             )

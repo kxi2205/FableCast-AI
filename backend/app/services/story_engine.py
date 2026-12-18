@@ -289,10 +289,20 @@ def _extract_json_items(raw_text: str) -> list[dict]:
     return items
 
 
+def _is_useless_raw(raw_text: str) -> bool:
+    s = re.sub(r"```(?:json)?|```", "", (raw_text or "")).strip()
+    if not s or s in ("[]", "{}", "null", '""', "''", "[ ]", "{ }"):
+        return True
+    alnum = re.findall(r"[A-Za-z0-9]", s)
+    return len(alnum) < 3
+
+
 def _parse_story_blocks(
     raw_text: str, cast: list[ResolvedCastMember], narrative_mode: str
 ) -> list[StoryOutputBlock]:
     cleaned = raw_text.strip()
+    if _is_useless_raw(cleaned):
+        return []
     primary = next((m for m in cast if not m.is_user_role), None)
 
     if narrative_mode == "classic_rp":
@@ -350,6 +360,9 @@ def _parse_story_blocks(
         if blocks:
             return blocks
 
+    if _is_useless_raw(cleaned):
+        return []
+
     return [
         StoryOutputBlock(
             sender_type="narrator",
@@ -357,7 +370,7 @@ def _parse_story_blocks(
             speaker_name="Scene",
             role_id=None,
             character_bot_id=None,
-            content=cleaned or "...",
+            content=cleaned,
         )
     ]
 
@@ -469,14 +482,28 @@ async def generate_story_turn(
     )
     history = format_history_for_llm(recent_messages, limit=14)
 
-    raw, provider = await generate_raw_text(
-        system_prompt=system_prompt,
-        history=history,
-        max_tokens=900,
-        temperature=0.85,
-    )
-    if raw:
-        return _parse_story_blocks(raw, cast, narrative_mode), provider
+    for attempt in range(2):
+        call_history = history
+        if attempt == 1:
+            call_history = history + [
+                {
+                    "role": "user",
+                    "content": (
+                        "Continue the scene now with at least 1 spoken character line and 1 narration beat. "
+                        "NEVER return an empty JSON array [] or blank output."
+                    ),
+                }
+            ]
+        raw, provider = await generate_raw_text(
+            system_prompt=system_prompt,
+            history=call_history,
+            max_tokens=900,
+            temperature=0.85 if attempt == 0 else 0.9,
+        )
+        if raw:
+            blocks = _parse_story_blocks(raw, cast, narrative_mode)
+            if blocks:
+                return blocks, provider
 
     return _demo_story_blocks(story, cast, user_name, user_message, narrative_mode), "demo"
 
@@ -518,7 +545,9 @@ async def generate_story_opening(
         temperature=0.85,
     )
     if raw:
-        return _parse_story_blocks(raw, cast, narrative_mode), provider
+        parsed_open = _parse_story_blocks(raw, cast, narrative_mode)
+        if parsed_open:
+            return parsed_open, provider
 
     # Clean deterministic fallback opening for Demo / Offline mode
     opening_narration = (
